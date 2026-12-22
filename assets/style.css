@@ -86,3 +86,18 @@
  #tip strong{font-family:SnowBody,system-ui,"Malgun Gothic",sans-serif;font-size:.76rem;line-height:1.25;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #tip span{font-size:.69rem;line-height:1.35;margin-top:2px;overflow-wrap:anywhere}
 }
+
+/* Place title only: remove redundant brand and time/mode lines. */
+#hud .location{padding:7px 10px;gap:7px}
+#hud .location img{width:29px;height:29px}
+#tip{top:calc(max(12px,env(safe-area-inset-top,0px)) + 52px)}
+.friends-footer{margin:17px 0 0;border-top:1px solid #d9e3d5;padding-top:10px;justify-content:center}
+@media(pointer:coarse),(max-width:740px){
+ #hud .location{padding:5px 8px;gap:5px}
+ #hud .location img{width:23px;height:23px}
+ #tip{top:calc(max(8px,env(safe-area-inset-top,0px)) + 40px)}
+}
+#session-loading{display:none;position:fixed;inset:0;z-index:30;place-content:center;justify-items:center;gap:15px;background:#e4efe0;color:#4b6e54;font:500 14px/1.5 system-ui,"Malgun Gothic",sans-serif}
+#session-loading img{width:60px;height:60px}
+html.restoring-session #session-loading{display:grid}
+html.restoring-session #cover{visibility:hidden}
