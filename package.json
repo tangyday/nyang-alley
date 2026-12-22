@@ -1,0 +1,1 @@
+{"name":"nyang-alley","version":"0.12.0","private":true,"type":"module","scripts":{"dev":"wrangler dev --local","deploy":"wrangler deploy","build":"esbuild src/client.js --bundle --minify --format=iife --target=chrome85 --outfile=assets/game.bundle.js"},"devDependencies":{"esbuild":"0.27.4","wrangler":"^4.0.0"},"engines":{"node":">=20"}}
