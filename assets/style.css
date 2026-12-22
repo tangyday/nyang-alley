@@ -73,3 +73,16 @@
 .auth-switch{min-height:40px;font-size:.85rem}
 @media(pointer:coarse),(max-width:740px){.entry-actions{margin:0 auto}.cover-copy .entry-actions>button{min-height:44px;margin:6px 0}.cover-copy .entry-signup{margin:3px 0}.cover-copy .entry-hint{font-size:.71rem}.cover-copy small#boot{margin-top:5px;min-height:0}.cover-copy{padding-bottom:8px}.cover-copy p{margin:9px 0 10px}}
 @media(max-height:680px) and (max-width:740px){.cover-inner{padding-top:60px;padding-bottom:14px}.cover-copy h1{font-size:clamp(2.1rem,8.7vw,3.2rem);margin:8px 0}.cover-copy p{font-size:.83rem}.cover-copy .pill{padding:5px 9px;font-size:.72rem}}
+
+/* Compact HUD on phones/tablets only; preserve the desktop layout. */
+@media(pointer:coarse),(max-width:740px){
+ #hud{top:max(8px,env(safe-area-inset-top,0px));left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));gap:5px}
+ #hud .location{max-width:55%;min-width:0;gap:5px;padding:5px 8px;border-radius:12px;background:#fff9ecdf;box-shadow:0 2px 6px #344d351e}
+ #hud .location img{width:23px;height:23px;flex:0 0 23px}
+ #hud .location small{display:none}
+ #hud .location strong{font-size:.92rem;line-height:1.15}
+ #hud .location span{font-size:.62rem;line-height:1.15;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #tip{top:calc(max(8px,env(safe-area-inset-top,0px)) + 47px);left:max(8px,env(safe-area-inset-left,0px));max-width:min(219px,68vw);padding:5px 8px;border-radius:11px;background:#fff8ece0;box-shadow:0 2px 6px #35482b16}
+ #tip strong{font-family:SnowBody,system-ui,"Malgun Gothic",sans-serif;font-size:.76rem;line-height:1.25;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #tip span{font-size:.69rem;line-height:1.35;margin-top:2px;overflow-wrap:anywhere}
+}
