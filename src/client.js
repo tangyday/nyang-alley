@@ -10,16 +10,16 @@ let look=safeLook(saved?.look||defaultLook),nickname=typeof saved?.nickname==='s
 let p={x:0,z:3.5,yaw:0},view=0,zoom=0,sitting=false,seatHeight=.32,seatExit=null,petUntil=0,walk=null,near=null,selectedSpot=null,marks=[],remotes=new Map(),worlds=new Map();
 let previewScene=null,previewHero=null,previewAngle=0;
 let key=new Set(),joy={x:0,z:0,id:null},drag=null,last=0,toastTimer,frame=0,rendered=0;
-let onlineAvailable=false,account=null,token='',friends=[],blocks=[],busy=false,networkStatus='',networkErrors=0;
+let onlineAvailable=false,account=null,token='',friends=[],blocks=[],busy=false,networkStatus='',networkErrors=0,authEpoch=0,healthPromise=null;
 try{token=sessionStorage.getItem('nyang.session.v06')||''}catch{}
 const pos=new T.Vector3(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),aim=new T.Vector3(),cam=new T.Vector3();
-function save(){try{localStorage.setItem(storage,JSON.stringify({look,nickname,area:['snow','forest','cherry','home'].includes(area)?area:'home'}))}catch{}}
+function save(){if(account)return;saved={look:{...look},nickname,area:['snow','forest','cherry','home'].includes(area)?area:'home'};try{localStorage.setItem(storage,JSON.stringify(saved))}catch{}}
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2900);}
 function safeText(parent,tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
 function button(parent,text,fn,cls=''){const e=safeText(parent,'button',text,cls);e.type='button';e.onclick=fn;return e}
 function clearInput(){key.clear();joy.x=joy.z=0;joy.id=null;$('knob').style.transform='';walk=null;drag=null}
-function overlay(kind,title){clearInput();openKind=kind;panel.replaceChildren();$('modal-title').textContent=title;$('overlay').hidden=false;$('overlay').classList.toggle('custom',kind==='avatar');return panel;}
-function close(){let previous=openKind;openKind='';$('overlay').hidden=true;preview=false;game.classList.remove('customizing');$('preview-tools').hidden=true;previewScene=null;previewHero=null;clearInput();resize();if(world)cameraPose(true);if(previous==='avatar'&&!active)$('cover').hidden=false;}
+function overlay(kind,title){clearInput();$('cover').inert=true;$('cover').setAttribute('aria-hidden','true');openKind=kind;panel.replaceChildren();$('modal-title').textContent=title;$('overlay').hidden=false;$('overlay').classList.toggle('custom',kind==='avatar');return panel;}
+function close(){let previous=openKind;if(previous==='auth')authEpoch++;$('cover').inert=false;$('cover').removeAttribute('aria-hidden');openKind='';$('overlay').hidden=true;preview=false;game.classList.remove('customizing');$('preview-tools').hidden=true;previewScene=null;previewHero=null;clearInput();resize();if(world)cameraPose(true);if(previous==='avatar'&&!active)$('cover').hidden=false;}
 $('close').onclick=close;
 function locationName(){if(area!=='home')return placeNames[area];if(place==='home:demo')return '친구 다락방 · 체험';if(account&&place==='home:'+account.id||!account&&place==='home')return '내 다락방';const f=friends.find(x=>'home:'+x.id===place);return f?f.name+'의 다락방':'친구의 다락방'}
 function period(){if(mode==='day')return 'day';if(mode==='night')return 'night';const h=new Date().getHours();return h<6||h>=19?'night':'day'}
@@ -151,11 +151,14 @@ async function init(){
  stage.replaceChildren(renderer.domElement);game.dataset.renderer=renderer.isCPU?'software':'webgl2';
  camera=new T.PerspectiveCamera(49,1,.06,48);resize();enter('snow',true);updateAtmosphere();cameraPose(true);renderNow();
  if(!renderer.isCPU){const gl=renderer.getContext(),px=new Uint8Array(4),colors=new Set();for(const [x,y] of [[.2,.2],[.5,.4],[.7,.6],[.4,.8]]){gl.readPixels(Math.floor(gl.drawingBufferWidth*x),Math.floor(gl.drawingBufferHeight*y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);colors.add(px[0]+','+px[1]+','+px[2]);}if(colors.size<2)await fallback();}
- $('start').disabled=false;$('resume').hidden=!saved;$('boot').textContent='';requestAnimationFrame(loop);
+ for(const id of ['cover-login','cover-guest','cover-signup'])$(id).disabled=false;$('boot').textContent='';requestAnimationFrame(loop);
  }catch(e){console.error(e);$('boot').textContent='3D 화면 준비 중 오류가 발생했어요. 다시 불러와 주세요.';try{if(renderer&&!renderer.isCPU)await fallback()}catch{}}
 }
-function start(){active=true;preview=false;$('cover').hidden=true;$('hud').hidden=false;$('tip').hidden=false;$('controls').hidden=false;close();enter(saved?.area==='home'?ownHome():saved?.area||'snow',true);updateAtmosphere();hud();save();}
-$('resume').onclick=start;$('start').onclick=()=>avatarPanel(true);
+function start(target){active=true;preview=false;$('cover').hidden=true;$('hud').hidden=false;$('tip').hidden=false;$('controls').hidden=false;close();enter(target||(account?ownHome():saved?.area==='home'?ownHome():saved?.area||'snow'),true);updateAtmosphere();hud();save();}
+function restoreGuest(){clearAccount();look=safeLook(saved?.look||defaultLook);nickname=typeof saved?.nickname==='string'?saved.nickname:'';rebuildHero();}
+$('cover-guest').onclick=()=>{restoreGuest();if(saved)start();else avatarPanel(true);};
+$('cover-login').onclick=()=>authPanel('login',true);
+$('cover-signup').onclick=()=>authPanel('signup',true);
 function buildPreview(appearance){
  if(!previewScene){
   previewScene=new T.Scene();previewScene.background=new T.Color(0xe5eadf);previewScene.userData.sky=['#e2e9dc','#f6eee1'];
@@ -191,13 +194,13 @@ function avatarPanel(first=false){
   [...tabs.children].forEach((x,n)=>x.setAttribute('aria-pressed',String(i===n)));content.replaceChildren();content.scrollTop=0;
   if(i===0){
    const row=document.createElement('div');row.className='form-row';content.append(row);
-   const input=document.createElement('input');input.maxLength=18;input.placeholder='닉네임';input.value=nameValue;input.setAttribute('aria-label','닉네임');input.oninput=()=>nameValue=input.value;row.append(input);
+   const input=document.createElement('input');input.maxLength=18;input.placeholder='닉네임';input.value=nameValue;input.readOnly=!!account;input.setAttribute('aria-label','닉네임');input.oninput=()=>nameValue=input.value;row.append(input);
    options('캐릭터','gender',[['female','여자'],['male','남자']]);options('머리 스타일','hair',hairNames.map((name,i)=>[i,name]));colors('머리 색','hairColor',hairColors,['진갈색','검정','갈색','카라멜','금발','분홍','보라','초콜릿']);
   }else if(i===1){options('상의 종류','top',topNames.map((s,i)=>[i,s]));colors('상의 색','topColor',clothesColors,colorNames);}
   else{options('하의 종류','bottom',bottomNames.map((s,i)=>[i,s]));colors('하의 색','bottomColor',bottomColors,['진청','차콜','연청','베이지','올리브','장미','브라운','크림']);}
  }
  labelsByTab.forEach((label,i)=>button(tabs,label,()=>tab(i)));
- button(panelFooter,first?'마을로 출발하기':'꾸미기 저장',async()=>{nickname=nameValue.trim()||nickname||'산책 친구';look=safeLook(draft);save();rebuildHero();if(account){try{await api('look',{look})}catch(e){toast(e.message)}}if(first)start();else{close();hud();toast('새로운 모습으로 산책해요!');}},'primary full');
+ button(panelFooter,first?'마을로 출발하기':'꾸미기 저장',async()=>{nickname=account?account.name:nameValue.trim()||nickname||'산책 친구';look=safeLook(draft);save();rebuildHero();if(account){try{await api('look',{look})}catch(e){toast(e.message)}}if(first)start();else{close();hud();toast('새로운 모습으로 산책해요!');}},'primary full');
  tab(0);
 }
 $('preview-left').onclick=()=>{previewAngle-=Math.PI/4;};$('preview-right').onclick=()=>{previewAngle+=Math.PI/4;};$('preview-front').onclick=()=>{previewAngle=0;};
@@ -212,29 +215,73 @@ $('objects-btn').onclick=()=>{
  for(const s of world.spots){const el=button(cards,'',()=>{close();choose(s)},'map-card');const c=document.createElement('span');el.append(c);safeText(c,'strong',s.label);safeText(c,'small',(['snow','forest','cherry','home','friends'].includes(s.id)?'이동하기':s.verb||'조사하기'));}
 };
 
-async function api(op,data={}){let res;try{res=await fetch('./api/'+op,{method:'POST',headers:{'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{})},body:JSON.stringify(data)});}catch{throw Error('게임 서버에 연결하지 못했어요.');}const r=await res.json().catch(()=>({}));if(!res.ok){const e=Error(r.error||'요청을 처리하지 못했어요.');e.status=res.status;throw e;}return r}
-async function detect(){try{const r=await fetch('./api/health',{cache:'no-store'});onlineAvailable=r.ok&&(await r.json()).online===true;}catch{}if(onlineAvailable&&token){try{const s=await api('state');account=s.profile;friends=s.friends;blocks=s.blocks||[];nickname=account.name;look=safeLook(account.look);if(world)rebuildHero();hud();}catch{token='';try{sessionStorage.removeItem('nyang.session.v06')}catch{}}}}
+async function api(op,data={},authToken=token){let res;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);try{res=await fetch('./api/'+op,{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json',...(authToken?{'Authorization':'Bearer '+authToken}:{})},body:JSON.stringify(data)});}catch{throw Error('게임 서버에 연결하지 못했어요.');}finally{clearTimeout(timer)}const r=await res.json().catch(()=>({}));if(!res.ok){const e=Error(r.error||'요청을 처리하지 못했어요.');e.status=res.status;throw e;}return r}
+async function detect(force=false){
+ if(healthPromise&&!force)return healthPromise;
+ healthPromise=(async()=>{const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),6500);try{const r=await fetch('./api/health',{cache:'no-store',signal:ctrl.signal});onlineAvailable=r.ok&&(await r.json()).online===true;}catch{onlineAvailable=false;}finally{clearTimeout(tm)}return onlineAvailable;})();
+ return healthPromise;
+}
 function field(parent,placeholder,type='text'){const el=document.createElement('input');el.type=type;el.placeholder=placeholder;el.setAttribute('aria-label',placeholder);parent.append(el);return el;}
 function friendStatus(b,text){const e=safeText(b,'p',text,'muted');return e}
 const TERMS='2026-12-22-v1';
 function policyLinks(parent){const n=document.createElement('nav');n.className='safety-links';parent.append(n);for(const [id,label] of [['privacy-link','개인정보처리방침'],['terms-link','이용약관·운영정책'],['delete-link','계정 탈퇴'],['support-link','고객 문의']]){const a=document.createElement('a');a.textContent=label;a.href=$(id).href;n.append(a);}return n;}
 function reportPanel(f,messageId){const b=overlay('report','신고하기');safeText(b,'p',f.name+'님의 부적절한 행동을 신고합니다. 신고한 내용은 운영자가 확인하며 상대에게 신고자 정보를 알리지 않아요.','muted');const select=document.createElement('select');select.setAttribute('aria-label','신고 사유');for(const reason of ['괴롭힘·욕설','성적·부적절한 내용','개인정보 요구·사기','혐오·위협','기타'])safeText(select,'option',reason);b.append(select);const detail=document.createElement('textarea');detail.maxLength=300;detail.placeholder='추가 설명 (선택, 개인정보는 적지 마세요)';detail.setAttribute('aria-label','추가 설명');b.append(detail);const status=friendStatus(b,'');button(b,'신고 접수',async()=>{if(busy)return;busy=true;try{await api('report',{id:f.id,messageId,reason:select.value,detail:detail.value});toast('신고가 접수됐어요.');friendsPanel()}catch(e){status.textContent=e.message}finally{busy=false}},'primary full');button(b,'취소',friendsPanel,'full');}
 function blockPanel(f){const b=overlay('block','친구 차단');safeText(b,'p',f.name+'님을 차단하면 서로 채팅하거나 친구 추가, 집 방문을 할 수 없어요. 친구 목록에서도 삭제됩니다.');button(b,'차단하기',async()=>{try{await api('block',{id:f.id});friends=friends.filter(x=>x.id!==f.id);blocks.push({id:f.id,name:f.name});for(const e of [...$('messages').children])if(e.dataset.sender===f.id)e.remove();if(place==='home:'+f.id)enter(ownHome(),true);friendsPanel();toast('친구를 차단했어요.')}catch(e){toast(e.message)}},'primary full');button(b,'취소',friendsPanel,'full');}
+function authPanel(preferred='login',entry=false){
+ const b=overlay('auth',preferred==='signup'?'새 계정 만들기':'계정 로그인'),epoch=++authEpoch;
+ const alive=()=>openKind==='auth'&&epoch===authEpoch;
+ const desc=preferred==='signup'?'계정을 만들면 캐릭터를 저장하고 친구와 만날 수 있어요. 다른 사이트와 다른 비밀번호를 사용해 주세요.':'전에 가입한 계정으로 로그인하면 저장한 캐릭터와 친구 목록을 불러와요.';
+ safeText(b,'p',desc,'muted');
+ const form=document.createElement('form');form.className='auth-form';b.append(form);
+ const nameLabel=safeText(form,'label','계정 이름','auth-label');nameLabel.htmlFor='auth-name';
+ const name=field(form,'계정 이름');name.id='auth-name';name.maxLength=18;name.minLength=2;name.required=true;name.autocomplete='username';name.value=entry?'':nickname;
+ const pwLabel=safeText(form,'label','비밀번호','auth-label');pwLabel.htmlFor='auth-password';
+ const pw=field(form,'비밀번호 (8자 이상)','password');pw.id='auth-password';pw.required=true;pw.minLength=8;pw.maxLength=128;pw.autocomplete=preferred==='signup'?'new-password':'current-password';
+ const agreement=document.createElement('label');agreement.className='safety-agree';const check=document.createElement('input');check.type='checkbox';agreement.append(check,document.createTextNode(' 이용약관·운영정책 및 개인정보처리방침을 확인했고, 만 14세 이상이며 동의합니다.'));form.append(agreement);
+ policyLinks(form);
+ const status=friendStatus(form,'');status.setAttribute('role','status');
+ const go=button(form,preferred==='signup'?'회원가입':'로그인',()=>{},'primary full');go.type='submit';
+ const switchMode=button(b,preferred==='signup'?'이미 계정이 있어요 · 로그인':'처음 오셨나요? · 회원가입',()=>authPanel(preferred==='signup'?'login':'signup',entry),'full auth-switch');
+ const cancel=button(b,entry?'표지로 돌아가기':'취소',close,'full auth-switch');
+ const resume=entry&&preferred==='login'&&token?button(b,'이전 로그인으로 계속',()=>authenticate(true),'full auth-switch'):null;
+ let pending=false;
+ async function authenticate(useSession=false){
+  if(pending||!alive())return;
+  if(!useSession&&!check.checked){status.textContent='정책을 확인한 후 동의해 주세요.';return;}
+  pending=true;go.disabled=true;switchMode.disabled=true;if(resume)resume.disabled=true;status.textContent='연결 중…';
+  let nextToken='',result=null,snapshot=null;
+  try{
+   if(!(await detect(true)))throw Error('온라인 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
+   if(!alive())return;
+   if(useSession){
+    try{snapshot=await api('state');result=snapshot.profile;nextToken=token;}
+    catch(e){if(e.status===401||e.status===428){clearAccount();if(resume)resume.hidden=true;throw Error('이전 로그인 시간이 만료되었거나 새 정책 동의가 필요해요. 계정 정보로 로그인해 주세요.');}throw e;}
+   }else{
+    result=await api(preferred,{name:name.value,password:pw.value,look,terms:TERMS});nextToken=result.token;
+   }
+   if(!alive())return;
+   if(!snapshot){try{snapshot=await api('state',{},nextToken);}catch{}}
+   if(!alive())return;
+   token=nextToken;account=result;nickname=result.name;look=safeLook(result.look);friends=snapshot?.friends||[];blocks=snapshot?.blocks||[];
+   try{sessionStorage.setItem('nyang.session.v06',token)}catch{}
+   rebuildHero();
+   if(entry){start(ownHome());toast('반가워요, '+nickname+'님!');}
+   else{close();enter(ownHome(),true);updateAtmosphere();friendsPanel();toast('계정에 접속했어요.');}
+  }catch(e){if(alive())status.textContent=e.message;}
+  finally{pending=false;if(alive()){go.disabled=false;switchMode.disabled=false;if(resume)resume.disabled=false;}}
+ }
+ form.onsubmit=e=>{e.preventDefault();authenticate(false);};
+}
 function friendsPanel(){
  const b=overlay('friends','친구와 함께');policyLinks(b);
  if(!onlineAvailable){
   safeText(b,'p','현재는 혼자 체험하는 모드예요. 친구와 실제로 만나려면 온라인 게임 서버가 필요해요.');
-  button(b,'친구 집 미리보기',()=>{close();enter('home:demo');updateAtmosphere()},'primary full');return;
+  button(b,'로그인 다시 시도',()=>authPanel('login',false),'primary full');button(b,'친구 집 미리보기',()=>{close();enter('home:demo');updateAtmosphere()},'full');return;
  }
  if(!account){
-  safeText(b,'p','내 계정을 만들면 캐릭터와 친구 목록을 저장하고 다른 기기에서 접속할 수 있어요. 다른 사이트와 다른 비밀번호를 사용해 주세요. 채팅은 현재 접속한 친구에게만 전달돼요.','muted');
-  const row=document.createElement('div');row.className='form-row';b.append(row);
-  const name=field(row,'계정 이름');name.value=nickname;name.maxLength=18;
-  const row2=document.createElement('div');row2.className='form-row';b.append(row2);const pw=field(row2,'비밀번호 (8자 이상)','password');pw.autocomplete='current-password';
-  const agreement=document.createElement('label');agreement.className='safety-agree';const check=document.createElement('input');check.type='checkbox';agreement.append(check,document.createTextNode(' 이용약관·운영정책 및 개인정보처리방침을 확인했고, 만 14세 이상이며 동의합니다.'));b.append(agreement);
-  const status=friendStatus(b,'');
-  const auth=async op=>{if(busy)return;if(!check.checked){status.textContent='정책을 확인한 후 동의해 주세요.';return}busy=true;status.textContent='연결 중…';try{const r=await api(op,{name:name.value,password:pw.value,look,terms:TERMS});token=r.token;account=r;nickname=r.name;look=safeLook(r.look);friends=[];blocks=[];save();try{sessionStorage.setItem('nyang.session.v06',token)}catch{}rebuildHero();enter(ownHome(),true);updateAtmosphere();friendsPanel();toast('계정에 접속했어요.');}catch(e){status.textContent=e.message;}finally{busy=false}};
-  button(b,'회원가입',()=>auth('signup'),'primary full');button(b,'로그인',()=>auth('login'),'full');return;
+  safeText(b,'p','로그인하면 저장한 캐릭터로 친구와 채팅하고 집에 놀러 갈 수 있어요.','muted');
+  button(b,'로그인',()=>authPanel('login',false),'primary full');
+  button(b,'회원가입',()=>authPanel('signup',false),'full');return;
  }
  safeText(b,'strong',account.name+'님의 초대 코드');safeText(b,'div',account.code,'code');
  const r=document.createElement('div');r.className='form-row';b.append(r);
@@ -247,7 +294,7 @@ function friendsPanel(){
  if(!friends.length)safeText(b,'p','아직 연결된 친구가 없어요.','muted');
  for(const f of friends){const el=document.createElement('div');el.className='friend-row';b.append(el);safeText(el,'span',f.name+(f.online?' · 접속 중':' · 오프라인'));button(el,'집 방문',()=>{close();enter('home:'+f.id);updateAtmosphere()});if(f.online&&['snow','forest','cherry'].includes(f.scene))button(el,'같은 마을',()=>{close();enter(f.scene);updateAtmosphere()});button(el,'신고',()=>reportPanel(f));button(el,'차단',()=>blockPanel(f));button(el,'삭제',async()=>{try{await api('remove',{id:f.id});friends=friends.filter(x=>x.id!==f.id);friendsPanel()}catch(e){toast(e.message)}});}
  if(blocks.length){safeText(b,'strong','차단한 사용자');for(const f of blocks){const row=document.createElement('div');row.className='friend-row';b.append(row);safeText(row,'span',f.name);button(row,'차단 해제',async()=>{try{await api('unblock',{id:f.id});blocks=blocks.filter(x=>x.id!==f.id);friendsPanel();toast('차단을 해제했어요.')}catch(e){toast(e.message)}});button(row,'신고',()=>reportPanel(f));}}
- button(b,'로그아웃',async()=>{try{await api('logout')}catch{}clearAccount();enter('home',true);friendsPanel();hud()},'full');
+ button(b,'로그아웃',async()=>{try{await api('logout')}catch{}restoreGuest();enter('home',true);friendsPanel();hud()},'full');
  button(b,'계정 삭제',()=>{const q=overlay('delete-account','계정 삭제');safeText(q,'p','계정, 캐릭터 설정, 친구 목록이 삭제되어 복구할 수 없어요. 정말 삭제하려면 비밀번호를 입력해 주세요.','muted');const pw=field(q,'비밀번호','password');pw.autocomplete='current-password';const status=friendStatus(q,'');button(q,'삭제하기',async()=>{if(busy)return;busy=true;try{await api('delete',{password:pw.value});clearAccount();nickname='';look=safeLook(defaultLook);saved=null;try{localStorage.removeItem(storage)}catch{}enter('home',true);friendsPanel();toast('계정이 삭제됐어요.');}catch(e){status.textContent=e.message;}finally{busy=false}},'full');button(q,'취소',friendsPanel,'primary full');},'full');
 }
 $('friends-btn').onclick=friendsPanel;
@@ -259,7 +306,7 @@ let syncing=false,nextSync=0;
 function clearAccount(){account=null;token='';friends=[];blocks=[];networkErrors=0;removeGuests();try{sessionStorage.removeItem('nyang.session.v06')}catch{}$('chat-panel').hidden=true;$('messages').replaceChildren();}
 
 function chatMessage(m){const e=document.createElement('p'),name=document.createElement('strong');name.textContent=m.name+': ';e.dataset.sender=m.id;e.append(name,document.createTextNode(m.message));if(account&&m.id!==account.id)button(e,'신고',()=>reportPanel({id:m.id,name:m.name},m.messageId),'chat-report');$('messages').append(e);while($('messages').children.length>40)$('messages').firstChild.remove();$('messages').scrollTop=$('messages').scrollHeight;}
-setInterval(async()=>{if(!account||!active||syncing||document.hidden||Date.now()<nextSync)return;syncing=true;const current=place;try{const r=await api('move',{scene:place==='home:demo'?ownHome():place,x:+p.x.toFixed(2),z:+p.z.toFixed(2),yaw:p.yaw,sitting});networkErrors=0;friends=r.friends;blocks=r.blocks||[];account={...account,...r.profile};if(place===current){syncGuests(r.players);r.messages.forEach(chatMessage);}hud();}catch(e){if(e.status===401||e.status===428){clearAccount();enter('home',true);toast(e.status===428?'새 운영정책에 동의하려면 다시 로그인해 주세요.':'로그인 시간이 만료됐어요. 다시 로그인해 주세요.');}else if(e.status===403){enter(ownHome(),true);toast('방문할 수 없는 공간이라 내 다락방으로 이동했어요.');networkErrors=0;}else{networkErrors++;nextSync=Date.now()+Math.min(10000,700*2**Math.min(networkErrors,4));if(networkErrors===3)toast('친구 연결을 다시 시도하고 있어요.');}hud();}finally{syncing=false}},650);
+setInterval(async()=>{if(!account||!active||syncing||document.hidden||Date.now()<nextSync)return;syncing=true;const current=place,session=token;try{const r=await api('move',{scene:place==='home:demo'?ownHome():place,x:+p.x.toFixed(2),z:+p.z.toFixed(2),yaw:p.yaw,sitting});if(!account||token!==session)return;networkErrors=0;friends=r.friends;blocks=r.blocks||[];account={...account,...r.profile};if(place===current){syncGuests(r.players);r.messages.forEach(chatMessage);}hud();}catch(e){if(!account||token!==session)return;if(e.status===401||e.status===428){clearAccount();enter('home',true);toast(e.status===428?'새 운영정책에 동의하려면 다시 로그인해 주세요.':'로그인 시간이 만료됐어요. 다시 로그인해 주세요.');}else if(e.status===403){enter(ownHome(),true);toast('방문할 수 없는 공간이라 내 다락방으로 이동했어요.');networkErrors=0;}else{networkErrors++;nextSync=Date.now()+Math.min(10000,700*2**Math.min(networkErrors,4));if(networkErrors===3)toast('친구 연결을 다시 시도하고 있어요.');}hud();}finally{syncing=false}},650);
 $('chat-btn').onclick=()=>{if(!account){friendsPanel();return}$('chat-panel').hidden=!$('chat-panel').hidden};
 $('chat-close').onclick=()=>$('chat-panel').hidden=true;
 $('chat-form').onsubmit=async e=>{e.preventDefault();const m=$('message').value.trim();if(!m)return;try{await api('chat',{message:m});$('message').value=''}catch(e){toast(e.message)}};
