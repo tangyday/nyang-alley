@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 
+const TERMS='2026-12-22-v1', RETENTION=30*86400000;
 const THEMES=new Set(['snow','forest','cherry']);
 const enc=new TextEncoder();
 const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('');
@@ -25,17 +26,26 @@ async function body(request){
 
 export class AlleyWorld extends DurableObject {
  constructor(ctx,env){
-  super(ctx,env);this.ctx=ctx;this.accounts={};this.sessions=new Map();this.rate=new Map();this.lastCleanup=0;
+  super(ctx,env);this.ctx=ctx;this.accounts={};this.sessions=new Map();this.rate=new Map();this.lastCleanup=0;this.reports=[];this.tickets=[];this.recent=new Map();this.env=env;
   ctx.blockConcurrencyWhile(async()=>{
    this.accounts=(await ctx.storage.get('accounts'))||{};
+   this.reports=(await ctx.storage.get('reports'))||[];this.tickets=(await ctx.storage.get('tickets'))||[];
    const now=Date.now();
+   if((this.reports.length||this.tickets.length)&&!(await ctx.storage.getAlarm()))await ctx.storage.setAlarm(now+86400000);
    for(const a of Object.values(this.accounts)){if(a.sessionHash&&a.expires>now)this.sessions.set(a.sessionHash,this.newPresence(a.id));}
   });
  }
  newPresence(id){return{id,last:0,scene:'home:'+id,x:0,z:3.8,yaw:0,queue:[],chatAt:0,sitting:false}}
  async persist(){await this.ctx.storage.put('accounts',this.accounts)}
+ async persistSafety(){await this.ctx.storage.put({reports:this.reports,tickets:this.tickets});if((this.reports.length||this.tickets.length)&&!(await this.ctx.storage.getAlarm()))await this.ctx.storage.setAlarm(Date.now()+86400000)}
+ async alarm(){const cutoff=Date.now()-RETENTION;this.reports=this.reports.filter(r=>r.at>cutoff);this.tickets=this.tickets.filter(r=>r.at>cutoff);await this.ctx.storage.put({reports:this.reports,tickets:this.tickets});if(this.reports.length||this.tickets.length)await this.ctx.storage.setAlarm(Date.now()+86400000)}
+ blocked(a,b){return !!b&&((a.blocks||[]).includes(b.id)||(b.blocks||[]).includes(a.id))}
+ unlink(a,b){a.friends=a.friends.filter(x=>x!==b.id);b.friends=b.friends.filter(x=>x!==a.id);for(const t of this.sessions.values()){if(t.id===a.id||t.id===b.id)t.queue=t.queue.filter(m=>m.id!== (t.id===a.id?b.id:a.id))}}
+ async erase(a){for(const b of Object.values(this.accounts)){b.friends=b.friends.filter(x=>x!==a.id);b.blocks=(b.blocks||[]).filter(x=>x!==a.id)}for(const [k,t] of this.sessions){if(t.id===a.id)this.sessions.delete(k);else t.queue=t.queue.filter(m=>m.id!==a.id)}for(const [k,m] of this.recent)if(m.id===a.id||m.recipients.includes(a.id))this.recent.delete(k);this.reports=this.reports.filter(r=>r.from!==a.id&&r.target!==a.id);this.tickets=this.tickets.filter(t=>t.account!==a.key);delete this.accounts[a.id];await this.persist();await this.persistSafety()}
+
  cleanup(){
   const now=Date.now();if(now-this.lastCleanup<60000)return;this.lastCleanup=now;
+  for(const [k,m] of this.recent)if(now-m.at>30*60000)this.recent.delete(k);
   for(const [k,r] of this.rate)if(now-r.at>60000)this.rate.delete(k);
   for(const [k,s] of this.sessions){const a=this.accounts[s.id];if(!a||a.expires<=now||a.sessionHash!==k)this.sessions.delete(k)}
  }
@@ -49,12 +59,12 @@ export class AlleyWorld extends DurableObject {
   return {...profile(a),token};
  }
  online(id){for(const s of this.sessions.values())if(s.id===id&&Date.now()-s.last<15000)return s;return null;}
- allowed(a,scene){if(THEMES.has(scene))return true;if(typeof scene!=='string'||!scene.startsWith('home:'))return false;const id=scene.slice(5);return id===a.id||a.friends.includes(id)&&!!this.accounts[id]&&this.accounts[id].friends.includes(a.id);}
- visible(a,s,b,t){return !!t&&t.scene===s.scene&&(a.id===b.id||a.friends.includes(b.id)&&b.friends.includes(a.id))}
+ allowed(a,scene){if(THEMES.has(scene))return true;if(typeof scene!=='string'||!scene.startsWith('home:'))return false;const id=scene.slice(5);return id===a.id||a.friends.includes(id)&&!!this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended&&this.accounts[id].friends.includes(a.id);}
+ visible(a,s,b,t){return !!t&&!b.suspended&&!this.blocked(a,b)&&t.scene===s.scene&&(a.id===b.id||a.friends.includes(b.id)&&b.friends.includes(a.id))}
  snapshot(a,s){
   const players=[];for(const t of this.sessions.values()){const b=this.accounts[t.id];if(b&&t.id!==a.id&&Date.now()-t.last<15000&&this.visible(a,s,b,t))players.push({id:b.id,name:b.name,look:safeLook(b.look),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true})}
-  const friends=a.friends.filter(id=>this.accounts[id]).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,online:!!t,scene:t?.scene||null}});
-  const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id));return{players,friends,messages,profile:profile(a),scene:s.scene}
+  const friends=a.friends.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,online:!!t,scene:t?.scene||null}});
+  const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id)&&this.accounts[m.id]&&!this.blocked(a,this.accounts[m.id])&&!this.accounts[m.id].suspended);return{players,friends,messages,blocks:(a.blocks||[]).filter(id=>this.accounts[id]).map(id=>({id,name:this.accounts[id].name})),profile:profile(a),scene:s.scene}
  }
  async fetch(request){
   try{
@@ -62,22 +72,41 @@ export class AlleyWorld extends DurableObject {
    const u=new URL(request.url),op=u.pathname.slice(5);
    if(request.method!=='POST')return err(405,'지원하지 않는 요청이에요.');
    const d=await body(request),ip=request.headers.get('CF-Connecting-IP')||'local';
-   if(op==='signup'||op==='login'){
+   if(op==='support'){
+    if(!this.limit('support:'+ip,4))return err(429,'잠시 후 다시 시도해 주세요.');
+    const email=typeof d.email==='string'?d.email.trim().slice(0,254):'',message=typeof d.message==='string'?d.message.trim().slice(0,1000):'',account=safeName(d.account).toLocaleLowerCase();
+    if(d.consent!==true||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||message.length<5)return err(400,'이메일과 문의 내용을 확인해 주세요.');
+    if(this.tickets.length>=20)return err(503,'문의 접수량이 많아요. 잠시 후 다시 시도해 주세요.');
+    const id=random(12);this.tickets.push({id,at:Date.now(),email,account,message});await this.persistSafety();return reply(201,{ok:true,id});
+   }
+   if(op==='moderation'){
+    const secret=this.env.MODERATION_SECRET,provided=request.headers.get('authorization')||'';
+    if(!secret||secret.length<32||!this.limit('admin:'+ip,30)||!equal(await sha(provided),await sha('Bearer '+secret)))return err(403,'관리자 인증을 확인해 주세요.');
+    if(d.action==='list')return reply(200,{reports:this.reports,tickets:this.tickets});
+    if(d.action==='resolve'){this.reports=this.reports.filter(r=>r.id!==d.id);this.tickets=this.tickets.filter(r=>r.id!==d.id);await this.persistSafety();return reply(200,{ok:true})}
+    if(d.action==='suspend'||d.action==='restore'){const b=this.accounts[d.target];if(!b)return err(404,'계정이 없어요.');b.suspended=d.action==='suspend';if(b.suspended){if(b.sessionHash)this.sessions.delete(b.sessionHash);delete b.sessionHash;delete b.expires;}await this.persist();return reply(200,{ok:true})}
+    return err(400,'관리 작업을 확인해 주세요.');
+   }
+   if(op==='signup'||op==='login'||op==='external-delete'){
     const name=safeName(d.name),pw=typeof d.password==='string'?d.password:'',key=name.toLocaleLowerCase();
     if(!this.limit('ip:'+ip,18)||!this.limit('name:'+key,10))return err(429,'잠시 후 다시 시도해 주세요.');
     if(name.length<2||pw.length<8||pw.length>128)return err(400,'이름은 2자 이상, 비밀번호는 8자 이상 입력해 주세요.');
     let a=Object.values(this.accounts).find(x=>x.key===key);
     if(op==='signup'){
+     if(d.terms!==TERMS)return err(428,'이용약관과 운영정책을 확인하고 동의해 주세요.');
      if(a)return err(409,'이미 사용 중인 이름이에요.');
      if(Object.keys(this.accounts).length>=1000)return err(503,'계정 공간이 가득 찼어요.');
      const salt=random(16),hash=await hashPassword(pw,salt);
      if(Object.values(this.accounts).some(x=>x.key===key))return err(409,'이미 사용 중인 이름이에요.');
      const id=crypto.randomUUID();let code;do{code=random(6).toUpperCase()}while(Object.values(this.accounts).some(x=>x.code===code));
-     a={id,key,name,salt,hash,iterations:100000,code,look:safeLook(d.look),friends:[]};this.accounts[id]=a;
+     a={id,key,name,salt,hash,iterations:100000,code,look:safeLook(d.look),friends:[],blocks:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
      return reply(201,await this.issue(a));
     }
     const hash=await hashPassword(pw,a?.salt||'00000000000000000000000000000000',a?.iterations||100000);
     if(!a||!equal(hash,a.hash))return err(401,'이름이나 비밀번호를 확인해 주세요.');
+    if(op==='external-delete'){if(d.confirm!==true)return err(400,'삭제 의사를 확인해 주세요.');if(this.accounts[a.id]!==a)return err(401,'계정을 확인해 주세요.');await this.erase(a);return reply(200,{ok:true})}
+    if(a.suspended)return err(403,'이용이 제한된 계정이에요. 고객 문의를 이용해 주세요.');
+    if(a.terms!==TERMS){if(d.terms!==TERMS)return err(428,'이용약관과 운영정책을 확인하고 동의해 주세요.');a.terms=TERMS;a.consentedAt=Date.now()}
     return reply(200,await this.issue(a));
    }
    const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');
@@ -86,15 +115,30 @@ export class AlleyWorld extends DurableObject {
    if(!a||a.expires<=Date.now()||a.sessionHash!==digest){this.sessions.delete(digest);return err(401,'다시 로그인해 주세요.')}
    s.last=Date.now();
    if(op==='logout'){this.sessions.delete(digest);delete a.sessionHash;delete a.expires;await this.persist();return reply(200,{ok:true})}
+   if(a.suspended)return err(403,'이용이 제한된 계정이에요.');
+   if(a.terms!==TERMS&&op!=='delete')return err(428,'새 운영정책에 동의하려면 다시 로그인해 주세요.');
    if(op==='look'){a.look=safeLook(d.look);await this.persist();return reply(200,profile(a))}
    if(op==='friend'){
     const code=typeof d.code==='string'?d.code.trim().toUpperCase():'',b=Object.values(this.accounts).find(x=>x.code===code);
-    if(!b||b.id===a.id)return err(404,'친구의 초대 코드를 확인해 주세요.');
+    if(!b||b.id===a.id||b.suspended||this.blocked(a,b))return err(404,'친구의 초대 코드를 확인해 주세요.');
     if(a.friends.length>=50||b.friends.length>=50)return err(409,'친구 목록이 가득 찼어요.');
     if(!a.friends.includes(b.id))a.friends.push(b.id);if(!b.friends.includes(a.id))b.friends.push(a.id);await this.persist();return reply(200,{id:b.id,name:b.name});
    }
    if(op==='remove'){
     const b=this.accounts[d.id];a.friends=a.friends.filter(x=>x!==d.id);if(b)b.friends=b.friends.filter(x=>x!==a.id);await this.persist();return reply(200,{ok:true});
+   }
+   if(op==='block'||op==='unblock'){
+    const b=this.accounts[d.id];if(!b||b.id===a.id)return err(404,'사용자를 찾을 수 없어요.');
+    a.blocks=a.blocks||[];if(op==='block'){if(a.blocks.length>=100&&!a.blocks.includes(b.id))return err(409,'차단 목록이 가득 찼어요.');if(!a.blocks.includes(b.id))a.blocks.push(b.id);this.unlink(a,b)}else a.blocks=a.blocks.filter(id=>id!==b.id);
+    await this.persist();return reply(200,{ok:true});
+   }
+   if(op==='report'){
+    if(!this.limit('report:'+a.id,5))return err(429,'잠시 후 다시 시도해 주세요.');
+    const b=this.accounts[d.id],m=this.recent.get(d.messageId),evidence=m&&m.id===d.id&&m.recipients.includes(a.id)&&Date.now()-m.at<30*60000?m.message:'';
+    const reasons=['괴롭힘·욕설','성적·부적절한 내용','개인정보 요구·사기','혐오·위협','기타'];
+    if(!b||b.id===a.id||!reasons.includes(d.reason)||(!a.friends.includes(b.id)&&!evidence&&!(a.blocks||[]).includes(b.id)))return err(400,'신고 대상과 사유를 확인해 주세요.');
+    if(this.reports.length>=45)return err(503,'신고 접수량이 많아요. 잠시 후 다시 시도해 주세요.');
+    const id=random(12);this.reports.push({id,at:Date.now(),from:a.id,fromName:a.name,target:b.id,targetName:b.name,reason:d.reason,detail:typeof d.detail==='string'?d.detail.trim().slice(0,300):'',evidence});await this.persistSafety();return reply(201,{ok:true,id});
    }
    if(op==='rotate'){let code;do{code=random(6).toUpperCase()}while(Object.values(this.accounts).some(x=>x.code===code));a.code=code;await this.persist();return reply(200,profile(a))}
    if(op==='delete'){
@@ -102,10 +146,9 @@ export class AlleyWorld extends DurableObject {
     const pw=typeof d.password==='string'?d.password:'';
     if(!pw||pw.length>128||!equal(await hashPassword(pw,a.salt,a.iterations),a.hash))return err(401,'비밀번호를 확인해 주세요.');
     if(this.accounts[a.id]!==a||a.sessionHash!==digest)return err(401,'다시 로그인해 주세요.');
-    for(const b of Object.values(this.accounts))b.friends=b.friends.filter(x=>x!==a.id);
-    this.sessions.delete(digest);delete this.accounts[a.id];await this.persist();return reply(200,{ok:true});
+    await this.erase(a);return reply(200,{ok:true});
    }
-   if(!this.allowed(a,s.scene)){s.scene='home:'+a.id;s.x=0;s.z=3.8;s.queue=[]}
+   if(!this.allowed(a,s.scene)){s.scene='home:'+a.id;s.x=0;s.z=3.8;s.queue=[];if(op==='move')return err(403,'방문할 수 없는 공간이에요.')}
    if(op==='move'){
     if(!this.allowed(a,d.scene))return err(403,'친구 등록 후 방문할 수 있어요.');
     const x=Number(d.x),z=Number(d.z),yaw=Number(d.yaw);
@@ -118,8 +161,9 @@ export class AlleyWorld extends DurableObject {
     const m=typeof d.message==='string'?d.message.trim():'';
     if(!m||m.length>120)return err(400,'120자 이내로 입력해 주세요.');
     if(Date.now()-s.chatAt<500)return err(429,'잠시 후 보내 주세요.');s.chatAt=Date.now();
-    const msg={name:a.name,id:a.id,message:m};
-    for(const target of this.sessions.values()){const b=this.accounts[target.id];if(b&&this.visible(a,s,b,target)&&Date.now()-target.last<15000){target.queue.push(msg);if(target.queue.length>40)target.queue.shift()}}
+    const msg={name:a.name,id:a.id,message:m,messageId:random(12)},recipients=[];
+    for(const target of this.sessions.values()){const b=this.accounts[target.id];if(b&&this.visible(a,s,b,target)&&Date.now()-target.last<15000){recipients.push(target.id);target.queue.push(msg);if(target.queue.length>40)target.queue.shift()}}
+    this.recent.set(msg.messageId,{id:a.id,message:m,at:Date.now(),recipients});if(this.recent.size>3000)this.recent.delete(this.recent.keys().next().value);
     return reply(200,{ok:true});
    }
    if(op==='state')return reply(200,this.snapshot(a,s));
