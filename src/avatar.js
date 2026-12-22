@@ -2,12 +2,14 @@ import * as T from './vendor/three.module.min.js';
 import {storyEye} from './face-detail.js';
 const sphereG=new T.SphereGeometry(1,36,24);
 const faceG=new T.SphereGeometry(1,48,32);
+const faceWidth=y=>1+.046*Math.exp(-((y+.18)**2)/.55);
+const faceDepth=y=>1+.036*Math.exp(-((y+.27)**2)/.42);
 const fpos=faceG.attributes.position,fc=[],skinTone=new T.Color(0xffd1ac),roseTone=new T.Color(0xf29b90);
 for(let i=0;i<fpos.count;i++){
  const x=fpos.getX(i),y=fpos.getY(i),z=fpos.getZ(i);
  const cheek=Math.exp(-((Math.abs(x)-.58)**2/.085+(y+.42)**2/.06+(z-.70)**2/.20));
  const col=skinTone.clone().lerp(roseTone,Math.min(.79,cheek*.82));fc.push(col.r,col.g,col.b);
- fpos.setXYZ(i,x*(1+.15*Math.exp(-((y+.29)**2)/.12)-.045*Math.max(0,-y-.47)),y,z*(1+.035*Math.exp(-((y+.35)**2)/.18)));
+ fpos.setXYZ(i,x*faceWidth(y),y,z*faceDepth(y));
 }
 faceG.setAttribute('color',new T.Float32BufferAttribute(fc,3));faceG.computeVertexNormals();
 const faceMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.94});
@@ -98,12 +100,12 @@ export function avatar(input){
  // Round storybook doll: broad cheeks, compact chin, sculpted flowing hair.
  ball(head,shade(hair,.86),0,.013,-.122,.426,.420,.322);
  ball(head,hair,0,.155,-.066,.439,.336,.345);
- const face=new T.Mesh(faceG,faceMat);face.position.set(0,-.037,.078);face.scale.set(.396,.350,.309);head.add(face);
- const surface=(x,y)=>{const yy=(y+.037)/.350,xx=x/(.396*(1+.15*Math.exp(-((yy+.29)**2)/.12)-.045*Math.max(0,-yy-.47)));return .078+.309*Math.sqrt(Math.max(.014,1-xx*xx-yy*yy))*(1+.035*Math.exp(-((yy+.35)**2)/.18));};
+ const face=new T.Mesh(faceG,faceMat);face.position.set(0,-.038,.083);face.scale.set(.415,.361,.324);head.add(face);
+ const surface=(x,y)=>{const yy=(y+.038)/.361,xx=x/(.415*faceWidth(yy));return .083+.324*Math.sqrt(Math.max(.014,1-xx*xx-yy*yy))*faceDepth(yy);};
  const traced=(c,pts,r)=>line(head,c,pts.map(([x,y])=>[x,y,surface(x,y)+.008]),r);
  for(const side of [-1,1]){
-  ball(head,skin,side*.363,-.080,.103,.078,.082,.052);
-  ball(head,0xf1a88d,side*.391,-.08,.143,.036,.046,.015);
+  ball(head,skin,side*.376,-.099,.045,.061,.071,.045);
+  ball(head,0xf1a88d,side*.405,-.099,.076,.022,.035,.011);
   const e=storyEye(head,surface,side*.150,-.029,.092,.086,{side,tone:0x764b37,light:0xc09270,ink:0x482b25});eyes.push(e);
   traced(shade(hair,.93),[[side*.10,.097],[side*.142,.119],[side*.188,.111]],.009);
   if(L.gender==='female')traced(shade(hair,.78),[[side*.202,.011],[side*.226,.028]],.006);
