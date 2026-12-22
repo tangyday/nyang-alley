@@ -1,6 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 
-const TERMS='2026-12-22-v1', RETENTION=30*86400000;
+const TERMS='2026-12-22-v1', RETENTION=30*86400000, SESSION_AGE=30*86400000;
+const SESSION_COOKIE='__Host-nyang_session';
+function cookieToken(request){const raw=request.headers.get('Cookie')||'';const pair=raw.split(';').map(x=>x.trim()).find(x=>x.startsWith(SESSION_COOKIE+'='));return pair?pair.slice(SESSION_COOKIE.length+1):''}
+function withCookie(response,token,maxAge=30*86400){const headers=new Headers(response.headers);headers.append('Set-Cookie',SESSION_COOKIE+'='+token+'; Path=/; Max-Age='+maxAge+'; Secure; HttpOnly; SameSite=Strict');return new Response(response.body,{status:response.status,headers})}
 const THEMES=new Set(['snow','forest','cherry']);
 const enc=new TextEncoder();
 const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('');
@@ -53,7 +56,7 @@ export class AlleyWorld extends DurableObject {
  async issue(a){
   const token=random(32),digest=await sha(token);
   if(a.sessionHash)this.sessions.delete(a.sessionHash);
-  a.sessionHash=digest;a.expires=Date.now()+86400000;
+  a.sessionHash=digest;a.expires=Date.now()+SESSION_AGE;
   const s=this.newPresence(a.id);s.last=Date.now();this.sessions.set(digest,s);
   await this.persist();
   return {...profile(a),token};
@@ -109,7 +112,7 @@ export class AlleyWorld extends DurableObject {
     if(a.terms!==TERMS){if(d.terms!==TERMS)return err(428,'이용약관과 운영정책을 확인하고 동의해 주세요.');a.terms=TERMS;a.consentedAt=Date.now()}
     return reply(200,await this.issue(a));
    }
-   const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');
+   const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'')||cookieToken(request);
    if(!/^[0-9a-f]{64}$/.test(token))return err(401,'다시 로그인해 주세요.');
    const digest=await sha(token),s=this.sessions.get(digest),a=s&&this.accounts[s.id];
    if(!a||a.expires<=Date.now()||a.sessionHash!==digest){this.sessions.delete(digest);return err(401,'다시 로그인해 주세요.')}
@@ -117,6 +120,7 @@ export class AlleyWorld extends DurableObject {
    if(op==='logout'){this.sessions.delete(digest);delete a.sessionHash;delete a.expires;await this.persist();return reply(200,{ok:true})}
    if(a.suspended)return err(403,'이용이 제한된 계정이에요.');
    if(a.terms!==TERMS&&op!=='delete')return err(428,'새 운영정책에 동의하려면 다시 로그인해 주세요.');
+   if(op==='remember'){if(!this.limit('remember:'+a.id,4))return err(429,'잠시 후 다시 시도해 주세요.');return reply(200,await this.issue(a))}
    if(op==='look'){a.look=safeLook(d.look);await this.persist();return reply(200,profile(a))}
    if(op==='friend'){
     const code=typeof d.code==='string'?d.code.trim().toUpperCase():'',b=Object.values(this.accounts).find(x=>x.code===code);
@@ -180,7 +184,14 @@ export default {
   // Only the same site's frontend may use the JSON API from browsers.
   const origin=request.headers.get('Origin');if(origin&&origin!==u.origin)return err(403,'같은 사이트에서 접속해 주세요.');
   if(request.method!=='POST')return err(405,'지원하지 않는 요청이에요.');
-  try {return await env.WORLD.get(env.WORLD.idFromName('nyang-alley-world-v1')).fetch(request);}
+  const site=request.headers.get('Sec-Fetch-Site');if(site==='cross-site')return err(403,'같은 사이트에서 접속해 주세요.');
+  try {
+   const response=await env.WORLD.get(env.WORLD.idFromName('nyang-alley-world-v1')).fetch(request);
+   const op=u.pathname.slice(5);
+   if(response.ok&&['signup','login','remember'].includes(op)){const d=await response.clone().json();if(/^[0-9a-f]{64}$/.test(d.token||''))return withCookie(response,d.token);}
+   if((response.ok&&['logout','delete','external-delete'].includes(op))||([401,428].includes(response.status)&&['state','move','remember','logout'].includes(op)))return withCookie(response,'',0);
+   return response;
+  }
   catch {return err(503,'친구 서버 연결이 잠시 어려워요. 다시 시도해 주세요.');}
  }
 };
