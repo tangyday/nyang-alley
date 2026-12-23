@@ -1,3 +1,4 @@
+import {TREASURES} from './treasure.js';
 import * as T from './vendor/three.module.min.js';
 import {makeHero} from './classic-hero.js';
 import {petModel} from './pet-cat.js';
@@ -1044,7 +1045,7 @@ function sofaSocial(p,x,z,style=0){
  cushion(q,base,0,.44,0,2.96,.60,1.09);cushion(q,tone,0,1.03,-.40,2.80,.88,.31);
  for(const d of [-1,1]){cushion(q,arms,d*1.34,.73,0,.32,.55,1.13);cushion(q,0xf5d8cc,d*.62,.77,.04,1.17,.18,.88);}
  // Cushions tucked away from the two sitting positions.
- for(const [dx,c] of [[-1.03,0x91b29b],[1.03,0xe9c183]]){const p1=cushion(q,c,dx,1.09,-.21,.42,.43,.17);p1.rotation.z=dx*.17;}
+ for(const [dx,c] of [[-1.03,0x91b29b],[1.03,0xe9c183]]){const p1=cushion(q,style===6?0xf5dfaa:c,dx,1.09,-.21,.42,.43,.17);p1.rotation.z=dx*.17;if(style===6){const detail=star(q,dx,1.09,-.107,.12);detail.rotation.z=dx*.17;}}
  for(const d of [-1,1])for(const v of [-1,1])round(q,wood,d*1.29,.13,v*.39,.13,.27,.13);
  return q;
 }
@@ -1099,7 +1100,9 @@ function catTower(p,x,z,style=0){
  return q;
 }
 function roomPlant(p,x,z,style){
- const q=group(p,x,0,z);round(q,style===1?0xb47e60:0xe7c5b4,0,.26,0,.58,.52,.58);round(q,0x745b48,0,.53,0,.54,.07,.54);
+ const q=group(p,x,0,z);round(q,style===1?0xb47e60:style===3?0xa3b98b:0xe7c5b4,0,.26,0,.58,.52,.58);round(q,0x745b48,0,.53,0,.54,.07,.54);
+ if(style===3){for(const [xx,zz,h,tone] of [[-.18,.06,.33,0xd99088],[.16,-.10,.50,0x89b7a0],[.17,.17,.23,0xe6bc76]]){round(q,0xf7e4c9,xx,.53+h/2,zz,.12,h,.12);ball(q,tone,xx,.53+h,zz,.32,.19,.30);for(let i=0;i<3;i++)ball(q,0xffefda,xx+(i-1)*.06,.53+h+.073,zz+Math.cos(i*2)*.055,.045,.024,.045);}return q;}
+
  for(let i=0;i<7;i++){const a=i*Math.PI*2/7,xx=Math.cos(a)*.46,zz=Math.sin(a)*.41,h=style===1?1.05+(i%3)*.19:.89+(i%3)*.13;bend(q,0x61875e,[0,.49,0],[xx,h,zz],.026);const leaf=ball(q,style===1?(i%2?0x528264:0x739c70):0x73a37b,xx,h,zz,.47,.13,.29);leaf.rotation.y=-a;leaf.rotation.z=.25*Math.cos(a);if(style===2){for(let j=0;j<5;j++){const b=j*Math.PI*2/5;ball(q,i%2?0xe8afbd:0xffdd9c,xx+Math.cos(b)*.10,h+.10+Math.sin(b)*.09,zz,.16,.16,.14);}ball(q,0xf2c66b,xx,h+.10,zz+.04,.105,.105,.13);}}
 }
 // Lightweight props are created once per pet on first use, reused between care actions.
@@ -1127,7 +1130,7 @@ export function makeSocialWorld(kind,roomInput){
  const scene=new T.Scene(),sun=new T.DirectionalLight(0xffe5b9,2.15);sun.position.set(-6,10,7);
  const hemi=new T.HemisphereLight(0xfff0d8,0x9aa9b7,1.65);
  scene.add(sun,hemi);const fill=new T.DirectionalLight(0xe0ecff,.64);fill.position.set(6,5,-7);scene.add(fill);
- const winter=kind==='snow',inside=kind==='home',rose=kind==='cherry',obstacles=[],spots=[],pets=[],effects=[],treeBulbs=[];
+ const winter=kind==='snow',inside=kind==='home',rose=kind==='cherry',obstacles=[],spots=[],pets=[],effects=[],treeBulbs=[],treasureModels=new Map();
  let treeGlow=null,treePool=null,treeLight=null,treeOn=false,lampShade=null,lampGlow=null,lampPool=null,lampOn=true,rippleRings=[],ripplesAt=-100,towerPet=null,motions=new Map();
  const hue=inside?0xe1c4ae:winter?0x9eb7dc:rose?0xf0bfcc:0x9fc9bf;
  scene.background=new T.Color(hue);scene.fog=new T.FogExp2(hue,inside?.017:.026);
@@ -1293,6 +1296,24 @@ export function makeSocialWorld(kind,roomInput){
   socialGate(scene,-3.5,4.65,0x7da69c,kind);spot(destinations[0],placeNames[destinations[0]],-3.5,4.65,2.3,1.4);
   socialGate(scene,3.5,4.65,rose?0xb582ab:0xd1a774,kind);spot(destinations[1],placeNames[destinations[1]],3.5,4.65,2.3,1.4);
  }
+ // Little collectible models blend with each village, but their glow helps
+ // attentive players discover them. They're not obstacles or global pickups.
+ for(const item of TREASURES.filter(t=>t.area===kind)){
+  const q=group(scene,item.x,.065,item.z);const art=group(q,0,0,0);
+  if(kind==='snow'){gift(art,0,0,0,.56,item.tone,item.accent);star(art,0,.61,.18,.10);}
+  else if(kind==='forest'){
+   round(art,0xffe8c4,0,.20,0,.20,.38,.20);ball(art,item.tone,0,.40,0,.64,.34,.62);
+   for(let j=0;j<6;j++){const a=j*Math.PI/3;ball(art,item.accent,Math.sin(a)*.18,.49,Math.cos(a)*.18,.09,.045,.09);}
+  }else{
+   for(let j=0;j<5;j++){const a=j*Math.PI*2/5,petal=ball(art,item.tone,Math.sin(a)*.18,.26,Math.cos(a)*.13,.32,.15,.23);petal.rotation.y=-a;petal.rotation.x=.32; }
+   ball(art,0xf4c77d,0,.33,0,.15,.10,.15);for(let j=0;j<3;j++)ball(art,item.accent,(j-1)*.052,.38,.035,.035,.026,.035);
+   art.rotation.x=.19;
+  }
+  const glimmer=star(q,.20,.84,0,.095);q.traverse(o=>o.userData.animated=true);
+  const s=spot('treasure:'+item.id,item.name,item.x,item.z,.94,item.range,'줍기');s.treasureId=item.id;s.collected=false;
+  treasureModels.set(item.id,{q,art,glimmer,s,base:q.position.y});
+ }
+ function setTreasureCollection(ids){const found=new Set(ids||[]);for(const [id,m] of treasureModels){m.s.collected=found.has(id);m.q.visible=!m.s.collected;}}
  // Reuse Santa's static geometry batching to keep phone rendering light.
  packVillageDecor(scene);
  for(let i=0;i<10;i++){const obj=star(scene,0,0,0,.10+(i%3)*.033);obj.visible=false;effects.push(obj);}
@@ -1303,8 +1324,10 @@ export function makeSocialWorld(kind,roomInput){
   const ray=raycaster?.ray||raycaster;if(!ray?.intersectBox)return null;
   const hit=new T.Vector3(),min=new T.Vector3(),max=new T.Vector3(),bb=new T.Box3();let best=null,distance=Infinity;
   for(const s of spots){
+   if(s.collected)continue;
    let w=1.1,h=s.h,d=1.1,dx=0,dz=0,base=0;
-   if(s.id==='sofa'){w=3.04;h=1.55;d=1.28;}
+   if(s.treasureId){w=.77;h=.92;d=.77;}
+   else if(s.id==='sofa'){w=3.04;h=1.55;d=1.28;}
    else if(s.id==='bed'){w=2.60;h=1.06;d=2.65;}
    else if(s.id==='guestbook'){w=1.47;h=.76;d=1.20;}
    else if(s.id==='books'){w=3.05;h=2.49;d=.78;}
@@ -1404,6 +1427,7 @@ export function makeSocialWorld(kind,roomInput){
  }
  function update(dt,night=false){
   dt=Math.max(0,Math.min(4,dt));t+=dt;
+  for(const m of treasureModels.values()){if(m.s.collected)continue;m.q.position.y=m.base+.035*Math.sin(t*2.2+m.s.x);m.glimmer.rotation.y=t*.9;m.glimmer.scale.setScalar(.075+.035*(1+Math.sin(t*3+m.s.z)));}
   for(const [idx,p] of pets.entries()){
    let elev=0,x=p.px,z=p.pz,speed=0;
    const petting=t-p.petAt<1.8;let eat=0,play=0,careTime=0;
@@ -1456,7 +1480,8 @@ export function makeSocialWorld(kind,roomInput){
   for(const f of flakes)f.m.position.set(f.x+Math.sin(t*.7+f.h)*.55,(f.h+70-t*(winter?.8:.43)%7)%7,f.z+Math.cos(t*.55+f.h)*.35);
   const level=night?(inside?.86:.54):1;sun.intensity=2.15*level;hemi.intensity=1.65*(night?.74:1);
  }
- return {scene,spots,pets,obstacles,update,towerPet,seats,pickSpot,
+ return {scene,spots,pets,obstacles,update,towerPet,seats,pickSpot,setTreasureCollection,
+ celebrateTreasure(id){const m=treasureModels.get(id);if(m){spark(m.s.x,m.s.z,.65,0xf5cf79);m.s.collected=true;m.q.visible=false;}},
  focusPet(id){const p=pets.find(p=>p.id===id);if(p)p.focusUntil=t+8;},
  pet(id){const p=pets.find(p=>p.id===id);if(!p||p.care)return false;p.petAt=t;p.nextWander=Math.max(p.nextWander,t+3);spark(p.px,p.pz,.6+p.elevation,0xefb3c8);return true;},
  petCareStatus:careStatus,

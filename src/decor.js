@@ -1,7 +1,7 @@
 // Shared finite choices for rendering and account validation; old profiles use defaults.
 export const rugColors=[0x87ac93,0xd6a6b4,0x9ebbd5,0xdcc491,0xb5acd5,0xe2d2bb];
-export const sofaColors=[0xd7a4a4,0x86ab8e,0x94b7cd,0xd5b27d,0xb39dc8,0xe2d1b7];
-export const sofaNames=['장밋빛','세이지','하늘색','허니','라벤더','크림'];
+export const sofaColors=[0xd7a4a4,0x86ab8e,0x94b7cd,0xd5b27d,0xb39dc8,0xe2d1b7,0x8e83bd];
+export const sofaNames=['장밋빛','세이지','하늘색','허니','라벤더','크림','별빛 소파'];
 export const tableNames=['기본 원목','둥근 티테이블','화이트 우드'];
 export const extraNames=['기본 책장','수납 서랍장','아기자기 진열장','작은 화장대'];
 export const bedColors=[0xa7bcb5,0xdca9b5,0x9cb8dc,0xe3c17d,0xb5a4ca,0xf0e3cb];
@@ -11,7 +11,7 @@ export const floorColors=[0xe6bca0,0xebd1ac,0xceb9a6,0xbc936d,0x92705d,0xd8c9b8]
 export const floorNames=['따뜻한 원목','밝은 원목','애쉬 베이지','허니 우드','월넛','화이트 오크'];
 export const decorNames=['세이지','장밋빛','하늘색','허니','라벤더','크림'];
 export const towerNames=['포근한 원목','크림 스텝','분홍 고양이집'];
-export const plantNames=['놓지 않기','몬스테라','꽃 화분'];
+export const plantNames=['놓지 않기','몬스테라','꽃 화분','버섯 정원 화분'];
 export const treeNames=['놓지 않기','크리스마스 트리','눈꽃 미니 트리'];
 export const petNames=['코코','나나','턱시도 고양이','회색 고양이','시바견','하얀 강아지'];
 export const petTypes=['coco','nana','tuxedo','gray','shiba','white-dog'];
