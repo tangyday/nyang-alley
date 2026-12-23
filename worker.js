@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import {safeRoom,roomRestSlots} from './src/decor.js';
+import {safeCollected,treasureById,allowedReward} from './src/treasure.js';
 import {appendBookNote,setBookArchived} from './src/guestbook.js';
 
 const TERMS='2026-12-22-v1', RETENTION=30*86400000, SESSION_AGE=30*86400000;
@@ -12,8 +13,10 @@ const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0'))
 const random=(n)=>hex(crypto.getRandomValues(new Uint8Array(n)));
 const sha=async (s)=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)));
 const safeName=x=>typeof x==='string'?x.trim().normalize('NFKC').slice(0,18):'';
-const safeLook=p=>{p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;return {gender:p.gender==='male'?'male':'female',hair:i('hair',11,1),hairColor:i('hairColor',7,3),top:i('top',7,0),topColor:i('topColor',7,0),bottom:i('bottom',6,0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',3,0),hat:i('hat',4,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0)}};
-const profile=a=>({id:a.id,name:a.name,look:safeLook(a.look),room:safeRoom(a.room),code:a.code});
+const safeLook=p=>{p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;return {gender:p.gender==='male'?'male':'female',hair:i('hair',11,1),hairColor:i('hairColor',7,3),top:i('top',7,0),topColor:i('topColor',7,0),bottom:i('bottom',6,0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',3,0),hat:i('hat',6,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0)}};
+const allowedLook=(value,ids)=>{const look=safeLook(value);if(!allowedReward('hat',look.hat,ids))look.hat=0;return look;};
+const allowedRoom=(value,ids)=>{const room=safeRoom(value);for(const key of ['plant','sofa'])if(!allowedReward(key,room[key],ids))room[key]=0;return room;};
+const profile=a=>({id:a.id,name:a.name,look:allowedLook(a.look,safeCollected(a.collected)),room:allowedRoom(a.room,safeCollected(a.collected)),code:a.code,collected:safeCollected(a.collected)});
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 const err=(status,message)=>reply(status,{error:message});
 async function hashPassword(password,salt,iterations=100000){
@@ -90,10 +93,10 @@ export class AlleyWorld extends DurableObject {
  visible(a,s,b,t){return !!t&&!b.suspended&&!this.blocked(a,b)&&t.scene===s.scene&&(a.id===b.id||a.friends.includes(b.id)&&b.friends.includes(a.id))}
  snapshot(a,s){
   const latestById=new Map();for(const t of this.sessions.values()){const b=this.accounts[t.id];if(b&&t.id!==a.id&&Date.now()-t.last<15000&&this.visible(a,s,b,t)&&(!latestById.has(t.id)||latestById.get(t.id).last<t.last))latestById.set(t.id,t)}
-  const players=[...latestById.values()].map(t=>{const b=this.accounts[t.id];return{id:b.id,name:b.name,look:safeLook(b.look),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true,rest:t.rest||null}});
+  const players=[...latestById.values()].map(t=>{const b=this.accounts[t.id];return{id:b.id,name:b.name,look:allowedLook(b.look,safeCollected(b.collected)),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true,rest:t.rest||null}});
   const pins=(a.pinnedFriends||[]).filter(id=>a.friends.includes(id));
   const ordered=[...pins,...a.friends.filter(id=>!pins.includes(id))];
-  const friends=ordered.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,pinned:pins.includes(id),online:!!t,scene:t?.scene||null,room:safeRoom(b.room)}});
+  const friends=ordered.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,pinned:pins.includes(id),online:!!t,scene:t?.scene||null,room:allowedRoom(b.room,safeCollected(b.collected))}});
   const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id)&&this.accounts[m.id]&&!this.blocked(a,this.accounts[m.id])&&!this.accounts[m.id].suspended);return{players,friends,messages,blocks:(a.blocks||[]).filter(id=>this.accounts[id]).map(id=>({id,name:this.accounts[id].name})),profile:profile(a),scene:s.scene,rest:s.rest||null}
  }
  async fetch(request){
@@ -130,7 +133,7 @@ export class AlleyWorld extends DurableObject {
      const salt=random(16),hash=await hashPassword(pw,salt);
      if(Object.values(this.accounts).some(x=>x.key===key))return err(409,'이미 사용 중인 이름이에요.');
      const id=crypto.randomUUID();let code;do{code=random(6).toUpperCase()}while(Object.values(this.accounts).some(x=>x.code===code));
-     a={id,key,name,salt,hash,iterations:100000,code,look:safeLook(d.look),room:safeRoom(d.room),friends:[],pinnedFriends:[],blocks:[],authSessions:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
+     a={id,key,name,salt,hash,iterations:100000,code,look:allowedLook(d.look,[]),room:allowedRoom(d.room,[]),collected:[],friends:[],pinnedFriends:[],blocks:[],authSessions:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
      return reply(201,await this.issue(a));
     }
     const hash=await hashPassword(pw,a?.salt||'00000000000000000000000000000000',a?.iterations||100000);
@@ -155,8 +158,17 @@ export class AlleyWorld extends DurableObject {
    if(a.suspended)return err(403,'이용이 제한된 계정이에요.');
    if(a.terms!==TERMS&&op!=='delete')return err(428,'새 운영정책에 동의하려면 다시 로그인해 주세요.');
    if(op==='remember'){if(!this.limit('remember:'+a.id,4))return err(429,'잠시 후 다시 시도해 주세요.');return reply(200,await this.issue(a,digest))}
-   if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');a.room=safeRoom(d.room);await this.persist();return reply(200,profile(a))}
-   if(op==='look'){a.look=safeLook(d.look);await this.persist();return reply(200,profile(a))}
+   if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');const next=safeRoom(d.room);if(['sofa','plant'].some(k=>!allowedReward(k,next[k],safeCollected(a.collected))))return err(403,'보물 도감을 완성하면 사용할 수 있어요.');a.room=next;await this.persist();return reply(200,profile(a))}
+   if(op==='look'){const next=safeLook(d.look);if(!allowedReward('hat',next.hat,safeCollected(a.collected)))return err(403,'보물 도감을 완성하면 사용할 수 있어요.');a.look=next;await this.persist();return reply(200,profile(a))}
+   if(op==='collect'){
+    const item=treasureById(d.id),x=Number(d.x),z=Number(d.z),ids=safeCollected(a.collected);
+    if(!item||d.scene!==item.area||!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x-item.x,z-item.z)>item.range+.25)return err(400,'보물 가까이에서 주워 주세요.');
+    if(ids.includes(item.id))return reply(200,{collected:ids,added:false});
+    if(!this.limit('collect:'+a.id,18))return err(429,'잠시 후 다시 주워 주세요.');
+    if(s.scene!==item.area)return err(409,'마을 연결을 기다리는 중이에요. 다시 주워 주세요.');
+    if(Math.hypot(s.x-x,s.z-z)>3.2)return err(409,'위치가 업데이트되면 다시 주워 주세요.');
+    a.collected=safeCollected([...ids,item.id]);await this.persist();return reply(200,{collected:a.collected,added:true});
+   }
    if(['guestbook','guestbook-write','guestbook-delete','guestbook-archive'].includes(op)){
     const home=typeof d.home==='string'?this.accounts[d.home]:null;
     if(!home||home.suspended||!this.allowed(a,'home:'+home.id))return err(403,'친구의 방에서만 방명록을 이용할 수 있어요.');
