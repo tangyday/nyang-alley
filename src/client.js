@@ -1,5 +1,6 @@
 import {T,makeSocialWorld,placeNames} from './world.js';
-import {avatar,safeLook,hairNames,hairColors,clothesColors,bottomColors,defaultLook} from './avatar.js';
+import {avatar,safeLook,hairNames,hairColors,clothesColors,bottomColors,defaultLook,outfitNames,hatNames} from './avatar.js';
+import {safeRoom,roomKey,rugColors,bedColors,decorNames,towerNames,plantNames,treeNames} from './decor.js';
 import {softwareRenderer} from './soft3d.js';
 (()=>{
 const $=id=>document.getElementById(id),game=$('game'),stage=$('stage'),labels=$('labels'),panel=$('panel-body');
@@ -7,26 +8,40 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),angle=(a,b)=>Math.atan2(Math.sin(
 const storage='nyang.alley.v06.profile', entryStorage='nyang.entry.v19';let saved=null,entryMode='';
 try{entryMode=localStorage.getItem(entryStorage)||''}catch{}
 try{saved=JSON.parse(localStorage.getItem(storage)||'null')}catch{}
-let look=safeLook(saved?.look||defaultLook),nickname=typeof saved?.nickname==='string'?saved.nickname:'',mode='auto',world,hero,renderer,camera,area='snow',place='snow',active=false,preview=false,openKind='',loading=false;
+let room=safeRoom(saved?.room),look=safeLook(saved?.look||defaultLook),nickname=typeof saved?.nickname==='string'?saved.nickname:'',mode='auto',world,hero,renderer,camera,area='snow',place='snow',active=false,preview=false,openKind='',loading=false;
 let p={x:0,z:3.5,yaw:0},view=0,zoom=0,sitting=false,seatHeight=.32,seatExit=null,petUntil=0,walk=null,near=null,selectedSpot=null,marks=[],remotes=new Map(),worlds=new Map();
-let previewScene=null,previewHero=null,previewAngle=0;
+let previewScene=null,previewHero=null,previewAngle=0,previewRoom=null,worldRoomKey='';
 let key=new Set(),joy={x:0,z:0,id:null},drag=null,last=0,toastTimer,frame=0,rendered=0;
 let onlineAvailable=false,account=null,token='',friends=[],blocks=[],busy=false,networkStatus='',networkErrors=0,authEpoch=0,healthPromise=null,sessionEpoch=0,allowExit=false;
 try{token=sessionStorage.getItem('nyang.session.v06')||''}catch{}
 const pos=new T.Vector3(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),aim=new T.Vector3(),cam=new T.Vector3();
 function rememberMode(mode){entryMode=mode;try{localStorage.setItem(entryStorage,mode)}catch{}}
-function save(){if(account)return;saved={look:{...look},nickname,area:['snow','forest','cherry','home'].includes(area)?area:'home'};try{localStorage.setItem(storage,JSON.stringify(saved))}catch{}}
+function save(){if(account)return;saved={look:{...look},room:safeRoom(room),nickname,area:['snow','forest','cherry','home'].includes(area)?area:'home'};try{localStorage.setItem(storage,JSON.stringify(saved))}catch{}}
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2900);}
 function safeText(parent,tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
 function button(parent,text,fn,cls=''){const e=safeText(parent,'button',text,cls);e.type='button';e.onclick=fn;return e}
 function clearInput(){key.clear();joy.x=joy.z=0;joy.id=null;$('knob').style.transform='';walk=null;drag=null}
-function overlay(kind,title){clearInput();$('cover').inert=true;$('cover').setAttribute('aria-hidden','true');openKind=kind;panel.replaceChildren();$('modal-title').textContent=title;$('overlay').hidden=false;$('overlay').classList.toggle('custom',kind==='avatar');return panel;}
-function close(){let previous=openKind;if(previous==='ended'&&!active){openKind='';start(account?ownHome():undefined);return;}if(previous==='auth')authEpoch++;$('cover').inert=false;$('cover').removeAttribute('aria-hidden');openKind='';$('overlay').hidden=true;preview=false;game.classList.remove('customizing');$('preview-tools').hidden=true;previewScene=null;previewHero=null;clearInput();resize();if(world)cameraPose(true);if(previous==='avatar'&&!active)$('cover').hidden=false;}
+function overlay(kind,title){clearInput();$('cover').inert=true;$('cover').setAttribute('aria-hidden','true');openKind=kind;panel.replaceChildren();$('modal-title').textContent=title;$('overlay').hidden=false;$('overlay').classList.toggle('custom',['avatar','room'].includes(kind));return panel;}
+function close(){let previous=openKind;if(previous==='ended'&&!active){openKind='';start(account?ownHome():undefined);return;}if(previous==='auth')authEpoch++;$('cover').inert=false;$('cover').removeAttribute('aria-hidden');openKind='';$('overlay').hidden=true;preview=false;game.classList.remove('customizing');$('preview-tools').hidden=true;previewScene=null;previewHero=null;disposeRoomPreview();game.classList.remove('room-customizing');clearInput();resize();if(world)cameraPose(true);if(previous==='avatar'&&!active)$('cover').hidden=false;}
 $('close').onclick=close;
 function locationName(){if(area!=='home')return placeNames[area];if(place==='home:demo')return '친구 다락방 · 체험';if(account&&place==='home:'+account.id||!account&&place==='home')return '내 다락방';const f=friends.find(x=>'home:'+x.id===place);return f?f.name+'의 다락방':'친구의 다락방'}
 function period(){if(mode==='day')return 'day';if(mode==='night')return 'night';const h=new Date().getHours();return h<6||h>=19?'night':'day'}
 function hud(){ $('location').textContent=locationName();$('welcome').textContent=(nickname?nickname+'님, ':'')+'반가워요!';$('tip-text').textContent=area==='home'?'코코나나를 쓰다듬거나 소파에서 쉬어요.':'가까이 가면 할 수 있는 행동이 보여요. 주변 목록도 이용해 보세요.'; }
 function ownHome(){return account?'home:'+account.id:'home'}
+function roomFor(target){
+ if(target===ownHome())return safeRoom(room);
+ if(target==='home:demo')return safeRoom({rug:1,bed:2,tower:1,plant:2,tree:1});
+ return safeRoom(friends.find(f=>'home:'+f.id===target)?.room);
+}
+function disposeRoomPreview(){if(previewRoom){previewRoom.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();});previewRoom=null;}}
+function installWorldMarks(){marks=[];labels.replaceChildren();for(const spot of world.spots){const b=document.createElement('button');b.className='marker';b.textContent=spot.label;b.dataset.spot=spot.id;b.onclick=()=>choose(spot);labels.append(b);marks.push({spot,b});}}
+function refreshRoom(){
+ if(area!=='home'||!world||worldRoomKey===roomKey(roomFor(place)))return;
+ const old=world;hero?.root.removeFromParent();removeGuests();clearInput();selectedSpot=null;sitting=false;seatExit=null;near=null;petUntil=0;
+ world=makeSocialWorld('home',roomFor(place));worldRoomKey=roomKey(roomFor(place));
+ if(hit(p.x,p.z)){p.x=0;p.z=3.55;}rebuildHero();installWorldMarks();updateAtmosphere();cameraPose(true);
+ old.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();});
+}
 function removeGuests(){for(const r of remotes.values()){r.model.root.removeFromParent();r.tag.remove()}remotes.clear()}
 function rebuildHero(){if(!world)return;hero?.root.removeFromParent();hero=avatar(look);world.scene.add(hero.root);hero.root.position.set(p.x,0,p.z);hero.root.rotation.y=p.yaw;}
 function enter(target,silent=false){
@@ -35,14 +50,14 @@ function enter(target,silent=false){
  if(target==='friends'){friendsPanel();return;}
  if(!['snow','forest','cherry','home','home:demo'].includes(target)&&!target.startsWith('home:'))return;
  if(target.startsWith('home:')&&target!=='home:demo'&&target!==ownHome()&&!friends.some(f=>'home:'+f.id===target)){toast('친구 등록 후 방문할 수 있어요.');return}
- hero?.root.removeFromParent();removeGuests();clearInput();sitting=false;seatExit=null;selectedSpot=null;petUntil=0;
+ if(area==='home'&&world)world.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();});hero?.root.removeFromParent();removeGuests();clearInput();sitting=false;seatExit=null;selectedSpot=null;petUntil=0;
  if(place!==target){$('messages').replaceChildren();$('chat-panel').hidden=true;}place=target;area=target.startsWith('home')?'home':target;
- if(!worlds.has(area))worlds.set(area,makeSocialWorld(area));
- world=worlds.get(area);
+ if(area==='home'){
+  const config=roomFor(target);world=makeSocialWorld('home',config);worldRoomKey=roomKey(config);
+ }else{if(!worlds.has(area))worlds.set(area,makeSocialWorld(area));world=worlds.get(area);worldRoomKey='';}
  const guest=account&&target.startsWith('home:')&&target!==ownHome();
  p={x:guest?1.15:account&&area!=='home'?((parseInt(account.id.slice(0,4),16)%5)-2)*.55:0,z:guest?3.85:3.55,yaw:0};view=0;zoom=0;rebuildHero();updateAtmosphere();
- marks=[];labels.replaceChildren();
- for(const spot of world.spots){const b=document.createElement('button');b.className='marker';b.textContent=spot.label;b.dataset.spot=spot.id;b.onclick=()=>choose(spot);labels.append(b);marks.push({spot,b});}
+ installWorldMarks();
  hud();if(!silent){toast(locationName());save();}
  cameraPose(true);if(active)renderNow();
 }
@@ -51,7 +66,8 @@ window.addEventListener('resize',resize);window.visualViewport?.addEventListener
 function cameraPose(force=false){
  if(!camera||!world)return;
  const narrow=camera.aspect<.85;
- if(preview){const d=Math.max(3.35,1.28/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect)),a=previewAngle;cam.set(Math.sin(a)*d,1.29,Math.cos(a)*d);aim.set(0,1.13,0);}
+ if(previewRoom){const d=Math.max(15.1,13.4/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect));cam.set(Math.sin(previewAngle)*d*.44,11.1+(d-15)*.25,Math.cos(previewAngle)*d*.82);aim.set(0,.5,-1.65);}
+ else if(preview){const hasHat=!!previewHero?.look.hat,d=Math.max(hasHat?3.75:3.35,1.28/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect)),a=previewAngle;cam.set(Math.sin(a)*d,hasHat?1.44:1.29,Math.cos(a)*d);aim.set(0,hasHat?1.27:1.13,0);}
  else if(!active){cam.set(4.1,5.4,8.1);aim.set(.4,1.75,-.8);}
  else{const d=(narrow?(area==='home'?8.1:7.6):7.65)+zoom;cam.set(p.x+Math.sin(view)*d, 1.05+d*.48,p.z+Math.cos(view)*d);aim.set(p.x-Math.sin(view)*1.1,area==='home'?1.30:1.48,p.z-Math.cos(view)*1.18);}
  if(force)camera.position.copy(cam);else camera.position.lerp(cam,.20);camera.lookAt(aim);camera.updateMatrixWorld();
@@ -136,11 +152,11 @@ function updateLabels(){
  action.hidden=!near&&!sitting;action.textContent=verb;action.setAttribute('aria-label',near?near.label+' '+verb:verb);
  cue.hidden=!near||sitting;cue.textContent=near?near.label:'';
 
- for(const r of remotes.values()){pos.copy(r.model.root.position);pos.y+=2.19;pos.project(camera);const x=(pos.x+1)*w/2,y=(1-pos.y)*h/2;r.tag.hidden=pos.z>1||x<0||x>w||y<100||y>h-70;r.tag.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';}
+ for(const r of remotes.values()){pos.copy(r.model.root.position);pos.y+=r.look?.hat?2.53:2.19;pos.project(camera);const x=(pos.x+1)*w/2,y=(1-pos.y)*h/2;r.tag.hidden=pos.z>1||x<0||x>w||y<100||y>h-70;r.tag.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';}
 }
 function updateAtmosphere(){if(!world)return;const night=period()==='night';const sky=area==='home'?0xe1c4ae:night?0x647a95:area==='snow'?0xa9c5e1:area==='cherry'?0xeec3cf:0xb9d6c3;world.scene.background.setHex(sky);world.scene.fog.color.setHex(sky);world.scene.userData.sky=night?['#35445f','#728ca0']:area==='home'?['#eee1d0','#e4bdab']:area==='snow'?['#8caed0','#dbe7ec']:area==='cherry'?['#edbecf','#f9e6d8']:['#a9ccb9','#dfe9cb'];}
 function renderNow(){if(!renderer||!world)return;renderer.render(preview&&previewScene?previewScene:world.scene,camera);updateLabels();}
-function loop(ms){requestAnimationFrame(loop);if(!renderer||!world||document.hidden)return;const dt=last?Math.min(.14,(ms-last)/1000):.016;last=ms;if(preview&&previewHero){previewHero.update(dt);cameraPose();if(ms-rendered>=(renderer.isCPU?40:16)){renderNow();rendered=ms;}return;}let moving=false;const steps=Math.max(1,Math.ceil(dt/.026));for(let i=0;i<steps;i++)moving=move(dt/steps)||moving;
+function loop(ms){requestAnimationFrame(loop);if(!renderer||!world||document.hidden)return;const dt=last?Math.min(.14,(ms-last)/1000):.016;last=ms;if(preview&&(previewHero||previewRoom)){if(previewHero)previewHero.update(dt);if(previewRoom)previewRoom.update(dt,false);cameraPose();if(ms-rendered>=(renderer.isCPU?40:16)){renderNow();rendered=ms;}return;}let moving=false;const steps=Math.max(1,Math.ceil(dt/.026));for(let i=0;i<steps;i++)moving=move(dt/steps)||moving;
  hero.root.position.set(p.x,sitting?seatHeight:0,p.z);hero.root.rotation.y=p.yaw;hero.update(dt,{moving,sitting,pet:ms<petUntil?Math.sin(Math.PI*clamp((petUntil-ms)/1700,0,1)):0});
  for(const r of remotes.values()){const q=r.model.root,dx=r.x-q.position.x,dz=r.z-q.position.z;let m=Math.min(1,dt*9);q.position.x+=dx*m;q.position.z+=dz*m;q.position.y=r.sitting?.32:0;q.rotation.y+=angle(r.yaw,q.rotation.y)*m;r.model.update(dt,{moving:Math.hypot(dx,dz)>.07,sitting:r.sitting});}
  world.update(dt,period()==='night');cameraPose();
@@ -157,7 +173,7 @@ async function init(){
  }catch(e){console.error(e);$('boot').textContent='3D 화면 준비 중 오류가 발생했어요. 다시 불러와 주세요.';try{if(renderer&&!renderer.isCPU)await fallback()}catch{}}
 }
 function start(target){document.documentElement.classList.remove('restoring-session');rememberMode(account?'account':'guest');active=true;preview=false;$('cover').hidden=true;$('hud').hidden=false;$('tip').hidden=false;$('controls').hidden=false;close();enter(target||(account?ownHome():saved?.area==='home'?ownHome():saved?.area||'snow'),true);updateAtmosphere();hud();save();installBackGuard();}
-function restoreGuest(){clearAccount();look=safeLook(saved?.look||defaultLook);nickname=typeof saved?.nickname==='string'?saved.nickname:'';rebuildHero();}
+function restoreGuest(){clearAccount();room=safeRoom(saved?.room);look=safeLook(saved?.look||defaultLook);nickname=typeof saved?.nickname==='string'?saved.nickname:'';rebuildHero();}
 function coverReady(){document.documentElement.classList.remove('restoring-session');for(const id of ['cover-login','cover-guest','cover-signup'])$(id).disabled=false;$('boot').textContent='';}
 function showCover(){rememberMode('signedout');restoreGuest();active=false;close();$('hud').hidden=true;$('tip').hidden=true;$('controls').hidden=true;$('chat-panel').hidden=true;$('cover').hidden=false;enter('snow',true);cameraPose(true);coverReady();}
 function installBackGuard(){allowExit=false;try{if(!history.state?.nyangGuard){history.replaceState({nyangBase:true},'');history.pushState({nyangGuard:true},'');}}catch{}}
@@ -182,7 +198,7 @@ function exitPanel(){
  button(q,'취소',close,'full');
 }
 window.addEventListener('popstate',()=>{if(allowExit||!active)return;installBackGuard();exitPanel()});
-function setSession(result,snapshot,nextToken=''){sessionEpoch++;account=result;token=nextToken;nickname=result.name;look=safeLook(result.look);friends=snapshot?.friends||[];blocks=snapshot?.blocks||[];rememberMode('account');try{sessionStorage.removeItem('nyang.session.v06')}catch{}}
+function setSession(result,snapshot,nextToken=''){sessionEpoch++;account=result;token=nextToken;nickname=result.name;room=safeRoom(result.room);look=safeLook(result.look);friends=snapshot?.friends||[];blocks=snapshot?.blocks||[];rememberMode('account');try{sessionStorage.removeItem('nyang.session.v06')}catch{}}
 async function startup(){
  if(!(await init())){document.documentElement.classList.remove('restoring-session');return;}
  if(entryMode==='guest'&&saved){restoreGuest();start();detect();return;}
@@ -219,11 +235,11 @@ function avatarPanel(first=false){
  const tabs=document.createElement('div');tabs.className='avatar-tabs';body.append(tabs);
  const content=document.createElement('div');content.className='avatar-fields';body.append(content);
  const panelFooter=document.createElement('div');panelFooter.className='avatar-footer';body.append(panelFooter);
- const labelsByTab=['얼굴·머리','상의','하의'];
- const topNames=['케이블 니트','가디건','후드','반팔 티셔츠','재킷','줄무늬 티'];
- const bottomNames=['청바지','와이드 팬츠','반바지','플리츠 치마','체크 치마'];
+ const labelsByTab=['얼굴·머리','상의','하의','한벌옷','모자'];tabs.classList.add('five-tabs');
+ const topNames=['케이블 니트','가디건','후드','반팔 티셔츠','재킷','줄무늬 티','카라 블라우스','집업 점퍼'];
+ const bottomNames=['청바지','와이드 팬츠','반바지','플리츠 치마','체크 치마','조거 팬츠','롱 스커트'];
  const colorNames=['아이보리','민트','하늘색','분홍','머스타드','라벤더','모카','네이비'];
- function change(k,value){draft[k]=value;buildPreview(safeLook(draft));}
+ function change(k,value){draft[k]=value;if(k==='top'||k==='bottom')draft.outfitStyle=0;buildPreview(safeLook(draft));}
  function options(title,k,values){
   safeText(content,'strong',title);const wrap=document.createElement('div');wrap.className='options avatar-options';content.append(wrap);
   values.forEach(([v,label])=>{const b=button(wrap,label,()=>{change(k,v);[...wrap.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});b.setAttribute('aria-pressed',String(draft[k]===v));});
@@ -239,14 +255,46 @@ function avatarPanel(first=false){
    const input=document.createElement('input');input.maxLength=18;input.placeholder='닉네임';input.value=nameValue;input.readOnly=!!account;input.setAttribute('aria-label','닉네임');input.oninput=()=>nameValue=input.value;row.append(input);
    options('캐릭터','gender',[['female','여자'],['male','남자']]);options('머리 스타일','hair',hairNames.map((name,i)=>[i,name]));colors('머리 색','hairColor',hairColors,['진갈색','검정','갈색','카라멜','금발','분홍','보라','초콜릿']);
   }else if(i===1){options('상의 종류','top',topNames.map((s,i)=>[i,s]));colors('상의 색','topColor',clothesColors,colorNames);}
-  else{options('하의 종류','bottom',bottomNames.map((s,i)=>[i,s]));colors('하의 색','bottomColor',bottomColors,['진청','차콜','연청','베이지','올리브','장미','브라운','크림']);}
+  else if(i===2){options('하의 종류','bottom',bottomNames.map((s,i)=>[i,s]));colors('하의 색','bottomColor',bottomColors,['진청','차콜','연청','베이지','올리브','장미','브라운','크림']);}
+  else if(i===3){options('한벌옷 종류','outfitStyle',outfitNames.map((s,i)=>[i,s]));colors('원피스·상의 색','topColor',clothesColors,colorNames);colors('멜빵 색','bottomColor',bottomColors,['진청','차콜','연청','베이지','올리브','장미','브라운','크림']);}
+  else{options('모자 종류','hat',hatNames.map((s,i)=>[i,s]));colors('모자 색','hatColor',clothesColors,colorNames);}
  }
  labelsByTab.forEach((label,i)=>button(tabs,label,()=>tab(i)));
- button(panelFooter,first?'마을로 출발하기':'꾸미기 저장',async()=>{nickname=account?account.name:nameValue.trim()||nickname||'산책 친구';look=safeLook(draft);save();rebuildHero();if(account){try{await api('look',{look})}catch(e){toast(e.message)}}if(first)start();else{close();hud();toast('새로운 모습으로 산책해요!');}},'primary full');
+ const saveButton=button(panelFooter,first?'마을로 출발하기':'꾸미기 저장',async()=>{
+  if(busy)return;busy=true;saveButton.disabled=true;const next=safeLook(draft),session=sessionEpoch;
+  try{if(account){const result=await api('look',{look:next});if(session!==sessionEpoch)return;account={...account,...result};}
+   nickname=account?account.name:nameValue.trim()||nickname||'산책 친구';look=next;save();rebuildHero();if(first)start();else if(openKind==='avatar'){close();hud();toast('새로운 모습으로 산책해요!');}
+  }catch(e){toast(e.message);}finally{busy=false;saveButton.disabled=false;}
+ },'primary full');
  tab(0);
 }
 $('preview-left').onclick=()=>{previewAngle-=Math.PI/4;};$('preview-right').onclick=()=>{previewAngle+=Math.PI/4;};$('preview-front').onclick=()=>{previewAngle=0;};
-$('avatar-btn').onclick=()=>avatarPanel(false);
+function customizeMenu(){
+ const b=overlay('customize','꾸미기');safeText(b,'p','어떤 모습을 바꿔 볼까요?','muted');
+ const cards=document.createElement('div');cards.className='cards';b.append(cards);
+ for(const [title,description,icon,fn] of [['내 캐릭터 꾸미기','헤어, 옷, 원피스, 모자','👚',()=>avatarPanel(false)],['내 방 꾸미기','카펫, 침대, 캣타워와 소품','🏡',roomPanel]]){
+  const el=button(cards,'',fn,'map-card');safeText(el,'span',icon,'ico');const d=document.createElement('span');el.append(d);safeText(d,'strong',title);safeText(d,'small',description);
+ }
+}
+function roomPanel(){
+ const draft=safeRoom(room),b=overlay('room','내 방 꾸미기');
+ preview=true;previewAngle=0;game.classList.add('customizing','room-customizing');$('preview-tools').hidden=true;
+ const tabs=document.createElement('div');tabs.className='avatar-tabs';b.append(tabs);const fields=document.createElement('div');fields.className='avatar-fields';b.append(fields);
+ const foot=document.createElement('div');foot.className='avatar-footer';b.append(foot);
+ function previewDecor(){disposeRoomPreview();previewRoom=makeSocialWorld('home',draft);previewScene=previewRoom.scene;resize();cameraPose(true);renderNow();}
+ function options(title,k,names,palette){safeText(fields,'strong',title);const wrap=document.createElement('div');wrap.className='options avatar-options room-options';fields.append(wrap);
+  names.forEach((name,i)=>{const e=button(wrap,name,()=>{draft[k]=i;[...wrap.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));previewDecor();});e.setAttribute('aria-pressed',String(draft[k]===i));if(palette){const sw=document.createElement('span');sw.className='room-color';sw.style.background='#'+palette[i].toString(16).padStart(6,'0');e.prepend(sw);}});
+ }
+ function tab(i){[...tabs.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));fields.replaceChildren();fields.scrollTop=0;if(i===0){options('카펫 색깔','rug',decorNames,rugColors);options('침구 색깔','bed',decorNames,bedColors);}else if(i===1){options('캣타워 모양','tower',towerNames);safeText(fields,'p','나나가 새 캣타워에서도 놀 수 있어요.','muted');}else{options('화분','plant',plantNames);options('트리','tree',treeNames);}}
+ ['색상','캣타워','소품'].forEach((x,i)=>button(tabs,x,()=>tab(i)));tab(0);
+ const status=safeText(foot,'p',account?'저장하면 친구에게도 새 방이 보여요.':'이 기기에 내 방을 저장해요.','muted room-note');
+ const saveButton=button(foot,'저장하고 내 방으로',async()=>{if(busy)return;busy=true;saveButton.disabled=true;const next=safeRoom(draft),session=sessionEpoch;try{
+   if(account){const result=await api('room',{room:next});if(session!==sessionEpoch)return;account={...account,...result};room=safeRoom(result.room);}else room=next;
+   save();if(openKind==='room'){close();enter(ownHome(),true);save();toast('내 방이 더 포근해졌어요!');}
+  }catch(e){status.textContent=e.message;}finally{busy=false;saveButton.disabled=false;}},'primary full');
+ previewDecor();
+}
+$('avatar-btn').onclick=customizeMenu;
 function mapPanel(){const b=overlay('map','마을 지도');safeText(b,'p','어디로 산책할까요?','muted');const cards=document.createElement('div');cards.className='cards';b.append(cards);for(const [id,ico,desc] of [['snow','❄️','눈송이와 반짝이는 크리스마스 트리'],['forest','🌿','햇살과 초록빛 나무가 있는 아늑한 숲'],['cherry','🌸','꽃잎이 흩날리는 분홍빛 골목'],['home','🏠','코코나나와 캣타워가 있는 내 다락방']]){const el=button(cards,'',()=>{close();enter(id);updateAtmosphere()},'map-card');safeText(el,'span',ico,'ico');const text=document.createElement('span');el.append(text);safeText(text,'strong',placeNames[id]);safeText(text,'small',desc);}
  button(b,mode==='auto'?'시간: 실제 시각':mode==='day'?'시간: 낮':'시간: 밤',e=>{},'full').onclick=e=>{mode=mode==='auto'?'day':mode==='day'?'night':'auto';updateAtmosphere();hud();mapPanel()};
 }
@@ -299,7 +347,7 @@ function authPanel(preferred='login',entry=false){
     try{snapshot=await api('state');result=snapshot.profile;nextToken=token;}
     catch(e){if(e.status===401||e.status===428){clearAccount();if(resume)resume.hidden=true;throw Error('이전 로그인 시간이 만료되었거나 새 정책 동의가 필요해요. 계정 정보로 로그인해 주세요.');}throw e;}
    }else{
-    result=await api(preferred,{name:name.value,password:pw.value,look,terms:TERMS});nextToken=result.token;
+    result=await api(preferred,{name:name.value,password:pw.value,look,room,terms:TERMS});nextToken=result.token;
    }
    if(!alive())return;
    if(!snapshot){try{snapshot=await api('state',{},nextToken);}catch{}}
@@ -336,7 +384,7 @@ function friendsPanel(){
  for(const f of friends){const el=document.createElement('div');el.className='friend-row';b.append(el);safeText(el,'span',f.name+(f.online?' · 접속 중':' · 오프라인'));button(el,'집 방문',()=>{close();enter('home:'+f.id);updateAtmosphere()});if(f.online&&['snow','forest','cherry'].includes(f.scene))button(el,'같은 마을',()=>{close();enter(f.scene);updateAtmosphere()});button(el,'신고',()=>reportPanel(f));button(el,'차단',()=>blockPanel(f));button(el,'삭제',async()=>{try{await api('remove',{id:f.id});friends=friends.filter(x=>x.id!==f.id);friendsPanel()}catch(e){toast(e.message)}});}
  if(blocks.length){safeText(b,'strong','차단한 사용자');for(const f of blocks){const row=document.createElement('div');row.className='friend-row';b.append(row);safeText(row,'span',f.name);button(row,'차단 해제',async()=>{try{await api('unblock',{id:f.id});blocks=blocks.filter(x=>x.id!==f.id);friendsPanel();toast('차단을 해제했어요.')}catch(e){toast(e.message)}});button(row,'신고',()=>reportPanel(f));}}
  button(b,'로그아웃',logoutToCover,'full');
- button(b,'계정 삭제',()=>{const q=overlay('delete-account','계정 삭제');safeText(q,'p','계정, 캐릭터 설정, 친구 목록이 삭제되어 복구할 수 없어요. 정말 삭제하려면 비밀번호를 입력해 주세요.','muted');const pw=field(q,'비밀번호','password');pw.autocomplete='current-password';const status=friendStatus(q,'');button(q,'삭제하기',async()=>{if(busy)return;busy=true;try{await api('delete',{password:pw.value});clearAccount();nickname='';look=safeLook(defaultLook);saved=null;try{localStorage.removeItem(storage)}catch{}showCover();toast('계정이 삭제됐어요.');}catch(e){status.textContent=e.message;}finally{busy=false}},'full');button(q,'취소',friendsPanel,'primary full');},'full');bottom();
+ button(b,'계정 삭제',()=>{const q=overlay('delete-account','계정 삭제');safeText(q,'p','계정, 캐릭터·방 설정, 친구 목록이 삭제되어 복구할 수 없어요. 정말 삭제하려면 비밀번호를 입력해 주세요.','muted');const pw=field(q,'비밀번호','password');pw.autocomplete='current-password';const status=friendStatus(q,'');button(q,'삭제하기',async()=>{if(busy)return;busy=true;try{await api('delete',{password:pw.value});clearAccount();nickname='';look=safeLook(defaultLook);saved=null;try{localStorage.removeItem(storage)}catch{}showCover();toast('계정이 삭제됐어요.');}catch(e){status.textContent=e.message;}finally{busy=false}},'full');button(q,'취소',friendsPanel,'primary full');},'full');bottom();
 }
 $('friends-btn').onclick=friendsPanel;
 function syncGuests(list){
@@ -347,7 +395,7 @@ let syncing=false,nextSync=0;
 function clearAccount(){sessionEpoch++;account=null;token='';friends=[];blocks=[];networkErrors=0;removeGuests();try{sessionStorage.removeItem('nyang.session.v06')}catch{}$('chat-panel').hidden=true;$('messages').replaceChildren();}
 
 function chatMessage(m){const e=document.createElement('p'),name=document.createElement('strong');name.textContent=m.name+': ';e.dataset.sender=m.id;e.append(name,document.createTextNode(m.message));if(account&&m.id!==account.id)button(e,'신고',()=>reportPanel({id:m.id,name:m.name},m.messageId),'chat-report');$('messages').append(e);while($('messages').children.length>40)$('messages').firstChild.remove();$('messages').scrollTop=$('messages').scrollHeight;}
-setInterval(async()=>{if(!account||!active||syncing||document.hidden||Date.now()<nextSync)return;syncing=true;const current=place,session=sessionEpoch;try{const r=await api('move',{scene:place==='home:demo'?ownHome():place,x:+p.x.toFixed(2),z:+p.z.toFixed(2),yaw:p.yaw,sitting});if(!account||sessionEpoch!==session)return;networkErrors=0;friends=r.friends;blocks=r.blocks||[];account={...account,...r.profile};if(place===current){syncGuests(r.players);r.messages.forEach(chatMessage);}hud();}catch(e){if(!account||sessionEpoch!==session)return;if(e.status===401||e.status===428){showCover();toast(e.status===428?'새 운영정책에 동의하려면 다시 로그인해 주세요.':'로그인 시간이 만료됐어요. 다시 로그인해 주세요.');}else if(e.status===403){enter(ownHome(),true);toast('방문할 수 없는 공간이라 내 다락방으로 이동했어요.');networkErrors=0;}else{networkErrors++;nextSync=Date.now()+Math.min(10000,700*2**Math.min(networkErrors,4));if(networkErrors===3)toast('친구 연결을 다시 시도하고 있어요.');}hud();}finally{syncing=false}},650);
+setInterval(async()=>{if(!account||!active||syncing||busy||document.hidden||Date.now()<nextSync)return;syncing=true;const current=place,session=sessionEpoch;try{const r=await api('move',{scene:place==='home:demo'?ownHome():place,x:+p.x.toFixed(2),z:+p.z.toFixed(2),yaw:p.yaw,sitting});if(!account||sessionEpoch!==session)return;networkErrors=0;friends=r.friends;blocks=r.blocks||[];account={...account,...r.profile};room=safeRoom(account.room);if(place===current){refreshRoom();syncGuests(r.players);r.messages.forEach(chatMessage);}hud();}catch(e){if(!account||sessionEpoch!==session)return;if(e.status===401||e.status===428){showCover();toast(e.status===428?'새 운영정책에 동의하려면 다시 로그인해 주세요.':'로그인 시간이 만료됐어요. 다시 로그인해 주세요.');}else if(e.status===403){enter(ownHome(),true);toast('방문할 수 없는 공간이라 내 다락방으로 이동했어요.');networkErrors=0;}else{networkErrors++;nextSync=Date.now()+Math.min(10000,700*2**Math.min(networkErrors,4));if(networkErrors===3)toast('친구 연결을 다시 시도하고 있어요.');}hud();}finally{syncing=false}},650);
 $('chat-btn').onclick=()=>{if(!account){friendsPanel();return}$('chat-panel').hidden=!$('chat-panel').hidden};
 $('chat-close').onclick=()=>$('chat-panel').hidden=true;
 $('chat-form').onsubmit=async e=>{e.preventDefault();const m=$('message').value.trim();if(!m)return;try{await api('chat',{message:m});$('message').value=''}catch(e){toast(e.message)}};

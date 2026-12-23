@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {makeHero} from './classic-hero.js';
 import {petCat} from './pet-cat.js';
+import {safeRoom,rugColors,bedColors} from './decor.js';
 
 export {T};
 const gBox=new T.BoxGeometry(1,1,1), gBall=new T.SphereGeometry(.5,16,10), gCone=new T.ConeGeometry(.5,1,12), gRound=new T.CylinderGeometry(.5,.5,1,12), gRing=new T.TorusGeometry(.5,.082,6,20);
@@ -1046,7 +1047,20 @@ function sofaSocial(p,x,z){
  for(const d of [-1,1])for(const s of [-1,1])round(q,wood,d*1.09,.13,s*.35,.13,.27,.13);
  return q;
 }
-function catTower(p,x,z){
+function catTower(p,x,z,style=0){
+ if(style){
+  const q=group(p,x,0,z),trim=style===1?0xc4b49b:0xd39fac,soft=style===1?0xf2dfc1:0xf1d8d7;
+  cushion(q,trim,0,.10,0,1.40,.19,1.22);
+  // Keep the first cat landing at the same world coordinates in every design.
+  for(const [a,b,h] of [[.38,.32,.52],[-.38,.04,1.10],[.28,-.23,1.78]]){
+    round(q,0xc39e79,a,h/2,b,.19,h,.19);for(let i=.12;i<h;i+=.14)round(q,0xe6caa8,a,i,b,.23,.055,.23);
+    cushion(q,trim,a,h,b,.91,.165,.77);cushion(q,soft,a,h+.11,b,.81,.12,.67);
+  }
+  if(style===1){round(q,trim,.28,1.98,-.23,.87,.40,.82);round(q,soft,.28,2.19,-.23,.76,.09,.71);ball(q,0xfbefe1,.28,2.24,-.23,.72,.12,.66);}
+  else{cushion(q,trim,.28,2.10,-.23,.94,.56,.75);ball(q,0xf0d4d7,.28,2.14,.155,.86,.50,.13);ball(q,0x9e717c,.28,2.13,.23,.47,.38,.07);for(const side of [-1,1])cone(q,trim,.28+side*.29,2.43,-.23,.26,.33,.21);}
+  return q;
+ }
+
  const q=group(p,x,0,z);cushion(q,0xbc957d,0,.10,0,1.38,.18,1.17);
  for(const [a,b,h] of [[-.37,.24,1.08],[.32,-.22,1.85],[.38,.32,.52]]){
   round(q,0xc19d78,a,h/2,b,.19,h,.19);
@@ -1057,7 +1071,12 @@ function catTower(p,x,z){
  cushion(q,0xbc957d,.32,2.19,-.22,.89,.53,.68);ball(q,0x8e6b60,.32,2.20,.13,.45,.44,.08);
  return q;
 }
-export function makeSocialWorld(kind){
+function roomPlant(p,x,z,style){
+ const q=group(p,x,0,z);round(q,style===1?0xb47e60:0xe7c5b4,0,.26,0,.58,.52,.58);round(q,0x745b48,0,.53,0,.54,.07,.54);
+ for(let i=0;i<7;i++){const a=i*Math.PI*2/7,xx=Math.cos(a)*.46,zz=Math.sin(a)*.41,h=style===1?1.05+(i%3)*.19:.89+(i%3)*.13;bend(q,0x61875e,[0,.49,0],[xx,h,zz],.026);const leaf=ball(q,style===1?(i%2?0x528264:0x739c70):0x73a37b,xx,h,zz,.47,.13,.29);leaf.rotation.y=-a;leaf.rotation.z=.25*Math.cos(a);if(style===2){for(let j=0;j<5;j++){const b=j*Math.PI*2/5;ball(q,i%2?0xe8afbd:0xffdd9c,xx+Math.cos(b)*.10,h+.10+Math.sin(b)*.09,zz,.16,.16,.14);}ball(q,0xf2c66b,xx,h+.10,zz+.04,.105,.105,.13);}}
+}
+export function makeSocialWorld(kind,roomInput){
+ const room=safeRoom(roomInput);
  const scene=new T.Scene(),sun=new T.DirectionalLight(0xffe5b9,2.15);sun.position.set(-6,10,7);
  const hemi=new T.HemisphereLight(0xfff0d8,0x9aa9b7,1.65);
  scene.add(sun,hemi);const fill=new T.DirectionalLight(0xe0ecff,.64);fill.position.set(6,5,-7);scene.add(fill);
@@ -1076,17 +1095,19 @@ export function makeSocialWorld(kind){
   for(const x of [-4.4,3.7])stainedWindow(scene,x,2.07,-6.66,2.42,1.72,0xb68c7d,true);
   // Curtain rail, folded fabric and cozy warm lighting.
   for(const x of [-4.4,3.7]){bend(scene,0xb18070,[x-1.49,3.02,-6.47],[x+1.49,3.02,-6.47],.052);for(const d of [-1,1])for(let j=0;j<4;j++)cushion(scene,0xc49baf,x+d*(.91+j*.12),2.20,-6.40,.19,1.60,.17);}
-  runner(scene,0,.5,4.8,6.1,0x87ac93,0xf4dec4);
+  runner(scene,0,.5,4.8,6.1,rugColors[room.rug],0xf4dec4);
   sofaSocial(scene,-3.20,-2.71);obstacle(-3.20,-2.71,1.19);spot('sofa','소파',-3.20,-2.71,1.68,1.70,'앉기');
   const table1=table(scene,-3.45,-.11,1.4);table1.scale.y=.62;
   ball(table1,0xf4ebd9,-.37,1.01,.07,.30,.075,.25);ball(table1,0x9e7865,-.37,1.12,.07,.17,.19,.17);obstacle(-3.45,-.11,.63);spot('tea','따뜻한 차',-3.45,-.11,1.02,1.36,'차 마시기');
-  catTower(scene,3.10,-2.93);obstacle(3.10,-2.93,.70);spot('tower','캣타워',3.10,-2.93,2.75,1.55,'나나 부르기');
+  catTower(scene,3.10,-2.93,room.tower);obstacle(3.10,-2.93,.70);spot('tower','캣타워',3.10,-2.93,2.75,1.55,'나나 부르기');
   const shelf=parcelShelf(scene,-2.0,-5.76,false);obstacle(-2.0,-5.76,1.25);spot('books','책장',-2.0,-5.76,2.45,1.68,'책 보기');
   const side=table(scene,-5.8,1.8,1.1);obstacle(-5.8,1.8,.53);
   round(side,0x9c6f45,0,1.23,0,.08,.55,.08);lampShade=cone(side,0xefbb80,0,1.60,0,.56,.37,.56,.58);lampShade.userData.animated=true;lampGlow=glowOrb(scene,-5.8,1.66,1.8,1.62,0xffca87);lampPool=lightPool(scene,-5.8,1.8,3.3,3.1,0xffce99);strength(lampGlow,.70);strength(lampPool,.48);
   const lamp=holidayPoint(scene,-5.8,1.7,1.8,0xffbe7d,5);lamp.intensity=8;
   spot('lamp','무드등',-5.8,1.8,1.95,1.5,'조명 끄기');
-  const bed=group(scene,4.8,0,.7);cushion(bed,0xa98176,0,.30,0,2.00,.45,2.65);cushion(bed,0xf2ddc6,0,.58,0,1.92,.29,2.5);cushion(bed,0xa7bcb5,0,.76,.36,1.93,.16,1.54);cushion(bed,0xffeee0,0,.82,-.86,1.42,.20,.56);obstacle(4.8,.7,1.28);spot('bed','포근한 침대',4.8,.7,1.28,1.88,'쉬기');
+  const bed=group(scene,4.8,0,.7);cushion(bed,0xa98176,0,.30,0,2.00,.45,2.65);cushion(bed,0xf2ddc6,0,.58,0,1.92,.29,2.5);cushion(bed,bedColors[room.bed],0,.76,.36,1.93,.16,1.54);cushion(bed,0xffeee0,0,.82,-.86,1.42,.20,.56);obstacle(4.8,.7,1.28);spot('bed','포근한 침대',4.8,.7,1.28,1.88,'쉬기');
+  if(room.plant){roomPlant(scene,-6.20,-3.85,room.plant);obstacle(-6.20,-3.85,.48);}
+  if(room.tree){const tree=fir(scene,5.7,-4.6,.79,room.tree===1);star(tree,0,2.68,0,.23);obstacle(5.7,-4.6,1.04);}
   for(const [id,x,z] of [['coco',-1.6,-.85],['nana',2.0,1.2]]){
    const actor=petCat(id);actor.root.scale.setScalar(1.05);actor.root.traverse(o=>o.userData.animated=true);scene.add(actor.root);const marker=spot(id,id==='coco'?'코코':'나나',x,z,.96,1.32,'쓰다듬기');pets.push({actor,x,z,id,petAt:-100,marker,atTower:false,towerAt:-100,px:x,pz:z,elevation:0});
   }

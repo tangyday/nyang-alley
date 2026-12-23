@@ -36,25 +36,27 @@ export const hairNames=['가르마 숏컷','앞머리 단발','긴 생머리','�
 export const hairColors=[0x3c2b25,0x28262b,0x86563b,0xc68842,0xdab879,0xaf788c,0x82728f,0x94694e];
 export const clothesColors=[0xf2ead9,0x7da996,0x8aaacb,0xda9cae,0xd5aa66,0x978ab8,0xa48a7d,0x424b61];
 export const bottomColors=[0x334b75,0x47556a,0xaebbd0,0xc6ad8f,0x636c53,0xa27f95,0x6d5145,0xe6dfd2];
-export const defaultLook={gender:'female',hair:1,hairColor:3,top:0,topColor:0,bottom:0,bottomColor:0};
+export const outfitNames=['상의·하의 조합','꽃무늬 원피스','데님 멜빵바지','멜빵 원피스'];
+export const hatNames=['착용 안 함','니트 비니','베레모','버킷햇','야구 모자'];
+export const defaultLook={outfitStyle:0,hat:0,hatColor:2,gender:'female',hair:1,hairColor:3,top:0,topColor:0,bottom:0,bottomColor:0};
 export function safeLook(p={}){
- const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;
+ p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;
  const migratedTop=Number.isInteger(p.outfit)?[1,0,2][p.outfit]??0:0;
  const migratedColor=Number.isInteger(p.color)?[1,2,3,4,5,6][p.color]??0:0;
- return {gender:p.gender==='male'?'male':'female',hair:i('hair',11,1),hairColor:i('hairColor',7,3),top:i('top',5,migratedTop),topColor:i('topColor',7,migratedColor),bottom:i('bottom',4,p.outfit===1&&p.gender!=='male'?3:0),bottomColor:i('bottomColor',7,0)};
+ return {gender:p.gender==='male'?'male':'female',hair:i('hair',11,1),hairColor:i('hairColor',7,3),top:i('top',7,migratedTop),topColor:i('topColor',7,migratedColor),bottom:i('bottom',6,p.outfit===1&&p.gender!=='male'?3:0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',3,0),hat:i('hat',4,0),hatColor:i('hatColor',7,2)};
 }
 export function avatar(input){
- const L=safeLook(input),hair=hairColors[L.hairColor],coat=clothesColors[L.topColor],pants=bottomColors[L.bottomColor];
+ const L=safeLook(input),dress=L.outfitStyle===1||L.outfitStyle===3,overalls=L.outfitStyle===2,hair=hairColors[L.hairColor],coat=clothesColors[L.topColor],pants=bottomColors[L.bottomColor];
  const skin=0xffd1ac,blush=0xeaa18d,ink=0x51342f,light=shade(coat,1.12),dark=shade(coat,.83);
  const root=g(null),body=g(root),head=g(body,0,1.595,.022),arms=[],legs=[],eyes=[];head.scale.setScalar(1.13);
  shadow(root,0,.02,.37,.24);
  // A smooth jacket/sweater torso, with a broad round head and little sneakers.
  ball(body,coat,0,.93,0,.245,.286,.180);box(body,coat,0,.765,.005,.47,.20,.32);
- const skirt=L.bottom===3||L.bottom===4,short=L.bottom===2,wide=L.bottom===1;
+ const skirt=dress||(!overalls&&[3,4,6].includes(L.bottom)),short=!L.outfitStyle&&L.bottom===2,wide=!L.outfitStyle&&L.bottom===1,skirtColor=L.outfitStyle===1?coat:pants;
  if(skirt){
-  const lower=mesh(body,pants,0,.615,.015,.305,.34,.23,skirtG);
-  for(let i=0;i<12;i++){const x=Math.sin(i*Math.PI/6),z=Math.cos(i*Math.PI/6);const m=box(body,shade(pants,i%2?.90:1.10),x*.251,.56,z*.19,.048,.30,.025);m.rotation.y=i*Math.PI/6;}
-  if(L.bottom===4){for(let i=0;i<3;i++)cyl(body,shade(pants,.76),0,.51+i*.093,.015,.30-i*.032,.016,.228-i*.02);for(let i=0;i<10;i++){const t=i*Math.PI/5,c=box(body,0xb9a7a2,Math.sin(t)*.26,.59,Math.cos(t)*.205,.021,.29,.021);c.rotation.y=t;}}
+  const long=L.bottom===6&&!dress;const lower=mesh(body,skirtColor,0,long?.54:.615,.015,dress?.32:.305,long?.48:.34,.25,skirtG);
+  for(let i=0;i<12;i++){const x=Math.sin(i*Math.PI/6),z=Math.cos(i*Math.PI/6);const m=box(body,shade(skirtColor,i%2?.94:1.05),x*.251,.56,z*.19,.048,.30,.025);m.rotation.y=i*Math.PI/6;}
+  if(L.bottom===4&&!dress){for(let i=0;i<3;i++)cyl(body,shade(pants,.76),0,.51+i*.093,.015,.30-i*.032,.016,.228-i*.02);for(let i=0;i<10;i++){const t=i*Math.PI/5,c=box(body,0xb9a7a2,Math.sin(t)*.26,.59,Math.cos(t)*.205,.021,.29,.021);c.rotation.y=t;}}
  }
  for(const side of [-1,1]){
   const leg=g(body,side*.127,.65,.008);
@@ -66,19 +68,34 @@ export function avatar(input){
    ball(leg,skin,0,-.325,.006,.077,.172,.077);if(short)box(leg,shade(pants,1.12),0,-.24,.006,.197,.044,.194);
   }else{
    box(leg,pants,0,-.226,0,wide?.227:.194,.476,wide?.210:.183);
-   if(L.bottom===0){line(leg,shade(pants,1.23),[[side*.077,-.033,.067],[side*.077,-.225,.089],[side*.067,-.435,.065]],.005);box(leg,shade(pants,1.14),0,-.438,.001,.187,.037,.18);}
+   if(L.bottom===5&&!overalls){box(leg,shade(pants,.82),0,-.43,.001,.17,.072,.174);}if(L.bottom===0||overalls){line(leg,shade(pants,1.23),[[side*.077,-.033,.067],[side*.077,-.225,.089],[side*.067,-.435,.065]],.005);box(leg,shade(pants,1.14),0,-.438,.001,.187,.037,.18);}
    if(wide)line(leg,shade(pants,1.09),[[0,-.09,.103],[0,-.30,.106],[0,-.43,.093]],.006);
   }
   box(leg,0xf3efe5,0,-.466,.005,.175,.07,.172);ball(leg,0xf7f2e8,0,-.511,.055,.116,.093,.154);box(leg,0xd9d8d3,0,-.555,.064,.221,.055,.279);
   for(let i=0;i<3;i++)box(leg,0xb6b4ad,0,-.470-i*.008,.10+i*.025,.088,.010,.011);
   legs.push(leg);
   const arm=g(body,side*.226,1.05,0);arm.rotation.z=side*.17;arms.push(arm);
-  if(L.top===3){ball(arm,coat,side*.035,-.082,0,.094,.101,.090);ball(arm,skin,side*.052,-.226,.005,.069,.142,.072);}
+  if(L.top===3||L.top===6||L.outfitStyle===1){ball(arm,coat,side*.035,-.082,0,.094,.101,.090);ball(arm,skin,side*.052,-.226,.005,.069,.142,.072);}
   else{ball(arm,coat,side*.035,-.155,0,.084,.17,.082);ball(arm,dark,side*.050,-.289,.007,.074,.046,.073);if(L.top===0)for(let k=0;k<3;k++)line(arm,light,[[side*(.01+k*.025),-.045,.073],[side*(.035+k*.025),-.165,.078],[side*(.045+k*.025),-.252,.075]],.007);if(L.top===5)for(let k=0;k<3;k++)box(arm,light,side*.040,-.09-k*.062,.071,.144,.026,.027);}
   ball(arm,skin,side*.05,-.356,.020,.077,.084,.070);
  }
  ball(body,skin,0,1.195,0,.106,.122,.106);
- if(L.top===0){
+ if(dress||overalls){
+  if(L.outfitStyle===1){
+   cyl(body,shade(coat,.87),0,.758,0,.248,.055,.178);
+   for(const d of [-1,1]){ball(body,0xfff0de,d*.088,1.111,.147,.089,.041,.042);for(let j=0;j<3;j++){const xx=d*(.085+j*.055);ball(body,0xf3e4cb,xx,.59+(j%2)*.07,.243,.024,.022,.014);ball(body,0xeab56b,xx,.59+(j%2)*.07,.254,.010,.010,.010);}}
+  }else{
+   box(body,pants,0,.918,.151,.33,.32,.078);box(body,shade(pants,1.14),0,.91,.202,.17,.12,.031);
+   for(const d of [-1,1]){const strap=box(body,pants,d*.139,1.08,.144,.071,.225,.055);strap.rotation.z=d*.10;ball(body,0xeecb91,d*.128,.989,.205,.021,.021,.012);box(body,pants,d*.125,1.06,-.145,.067,.24,.055);}
+   box(body,pants,0,.735,.002,.49,.23,.36);
+  }
+ }else if(L.top===6){
+  for(const d of [-1,1]){const collar=box(body,0xfff1e2,d*.07,1.12,.15,.135,.085,.045);collar.rotation.z=-d*.48;}
+  for(let j=0;j<4;j++)ball(body,0xd2aa86,0,1.02-j*.07,.185,.013,.013,.010);
+ }else if(L.top===7){
+  box(body,shade(coat,.77),0,.95,.18,.032,.39,.025);box(body,0xe1cb9e,0,1.04,.202,.035,.064,.022);
+  for(const d of [-1,1])box(body,light,d*.14,.84,.16,.10,.075,.042);
+ }else if(L.top===0){
   // Soft cable-knit sweater: ribbed hems and raised vertical braided texture.
   cyl(body,dark,0,.721,0,.224,.07,.162);cyl(body,dark,0,1.145,0,.124,.075,.101);
   for(let k=0;k<7;k++){let x=(k-3)*.061;const pt=[];for(let j=0;j<10;j++){let y=.78+j*.034;pt.push([x+Math.sin(j*1.5)*.011,y,.172*Math.sqrt(Math.max(.20,1-(x/.26)**2))+.006]);}line(body,light,pt,.009);}
@@ -198,6 +215,12 @@ export function avatar(input){
   lock(0,.25,.282,.082,.132,.098,.14);
  }
 
+ // Accessories sit above the hair and stay attached while walking.
+ const hc=clothesColors[L.hatColor],hd=shade(hc,.82);
+ if(L.hat===1){ball(head,hc,0,.41,-.055,.43,.215,.367);cyl(head,hd,0,.33,-.047,.445,.096,.365);for(let i=0;i<16;i++){const a=i*Math.PI/8;ball(head,shade(hc,1.14),Math.sin(a)*.418,.334,Math.cos(a)*.342-.047,.019,.042,.022);}ball(head,0xf5e6cf,0,.635,-.045,.10,.096,.098);}
+ if(L.hat===2){const cap=ball(head,hc,-.055,.428,-.05,.459,.148,.39);cap.rotation.z=.13;cyl(head,hd,0,.343,-.06,.396,.051,.34);ball(head,hd,-.075,.576,-.06,.024,.043,.024);}
+ if(L.hat===3){cyl(head,hc,0,.402,-.05,.43,.235,.37);cyl(head,hc,0,.32,-.05,.53,.07,.46);cyl(head,hd,0,.345,-.05,.435,.042,.375);}
+ if(L.hat===4){ball(head,hc,0,.385,-.035,.427,.205,.363);cyl(head,hd,0,.32,-.03,.426,.044,.345);ball(head,hc,0,.29,.324,.33,.042,.28);box(head,0xf6e8d3,0,.411,.303,.106,.075,.027);}
  let t=0,walking=0,sit=0;
  function update(dt,{moving=false,pet=0,sitting=false,wave=false}={}){
   t+=dt;walking+=(Number(moving)-walking)*Math.min(1,dt*12);sit+=(Number(sitting)-sit)*Math.min(1,dt*10);

@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import {safeRoom} from './src/decor.js';
 
 const TERMS='2026-12-22-v1', RETENTION=30*86400000, SESSION_AGE=30*86400000;
 const SESSION_COOKIE='__Host-nyang_session';
@@ -10,8 +11,8 @@ const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0'))
 const random=(n)=>hex(crypto.getRandomValues(new Uint8Array(n)));
 const sha=async (s)=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)));
 const safeName=x=>typeof x==='string'?x.trim().normalize('NFKC').slice(0,18):'';
-const safeLook=p=>{p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;return {gender:p.gender==='male'?'male':'female',hair:i('hair',11,1),hairColor:i('hairColor',7,3),top:i('top',5,0),topColor:i('topColor',7,0),bottom:i('bottom',4,0),bottomColor:i('bottomColor',7,0)}};
-const profile=a=>({id:a.id,name:a.name,look:safeLook(a.look),code:a.code});
+const safeLook=p=>{p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;return {gender:p.gender==='male'?'male':'female',hair:i('hair',11,1),hairColor:i('hairColor',7,3),top:i('top',7,0),topColor:i('topColor',7,0),bottom:i('bottom',6,0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',3,0),hat:i('hat',4,0),hatColor:i('hatColor',7,2)}};
+const profile=a=>({id:a.id,name:a.name,look:safeLook(a.look),room:safeRoom(a.room),code:a.code});
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 const err=(status,message)=>reply(status,{error:message});
 async function hashPassword(password,salt,iterations=100000){
@@ -66,7 +67,7 @@ export class AlleyWorld extends DurableObject {
  visible(a,s,b,t){return !!t&&!b.suspended&&!this.blocked(a,b)&&t.scene===s.scene&&(a.id===b.id||a.friends.includes(b.id)&&b.friends.includes(a.id))}
  snapshot(a,s){
   const players=[];for(const t of this.sessions.values()){const b=this.accounts[t.id];if(b&&t.id!==a.id&&Date.now()-t.last<15000&&this.visible(a,s,b,t))players.push({id:b.id,name:b.name,look:safeLook(b.look),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true})}
-  const friends=a.friends.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,online:!!t,scene:t?.scene||null}});
+  const friends=a.friends.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,online:!!t,scene:t?.scene||null,room:safeRoom(b.room)}});
   const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id)&&this.accounts[m.id]&&!this.blocked(a,this.accounts[m.id])&&!this.accounts[m.id].suspended);return{players,friends,messages,blocks:(a.blocks||[]).filter(id=>this.accounts[id]).map(id=>({id,name:this.accounts[id].name})),profile:profile(a),scene:s.scene}
  }
  async fetch(request){
@@ -102,7 +103,7 @@ export class AlleyWorld extends DurableObject {
      const salt=random(16),hash=await hashPassword(pw,salt);
      if(Object.values(this.accounts).some(x=>x.key===key))return err(409,'이미 사용 중인 이름이에요.');
      const id=crypto.randomUUID();let code;do{code=random(6).toUpperCase()}while(Object.values(this.accounts).some(x=>x.code===code));
-     a={id,key,name,salt,hash,iterations:100000,code,look:safeLook(d.look),friends:[],blocks:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
+     a={id,key,name,salt,hash,iterations:100000,code,look:safeLook(d.look),room:safeRoom(d.room),friends:[],blocks:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
      return reply(201,await this.issue(a));
     }
     const hash=await hashPassword(pw,a?.salt||'00000000000000000000000000000000',a?.iterations||100000);
@@ -121,6 +122,7 @@ export class AlleyWorld extends DurableObject {
    if(a.suspended)return err(403,'이용이 제한된 계정이에요.');
    if(a.terms!==TERMS&&op!=='delete')return err(428,'새 운영정책에 동의하려면 다시 로그인해 주세요.');
    if(op==='remember'){if(!this.limit('remember:'+a.id,4))return err(429,'잠시 후 다시 시도해 주세요.');return reply(200,await this.issue(a))}
+   if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');a.room=safeRoom(d.room);await this.persist();return reply(200,profile(a))}
    if(op==='look'){a.look=safeLook(d.look);await this.persist();return reply(200,profile(a))}
    if(op==='friend'){
     const code=typeof d.code==='string'?d.code.trim().toUpperCase():'',b=Object.values(this.accounts).find(x=>x.code===code);
