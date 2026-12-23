@@ -534,12 +534,12 @@ function friendsPanel(){
   for(const f of friends){
    const el=document.createElement('div');el.className='friend-row friend-card';list.append(el);
    const head=document.createElement('div');head.className='friend-card-head';el.append(head);
-   safeText(head,'strong',f.name,'friend-name');safeText(head,'span',f.online?'접속 중':'오프라인','friend-status'+(f.online?' online':''));
+   safeText(head,'strong',f.name,'friend-name');const status=document.createElement('div');status.className='friend-head-right';head.append(status);
+   safeText(status,'span',f.online?'접속 중':'오프라인','friend-status'+(f.online?' online':''));
+   if(f.online&&['snow','forest','cherry'].includes(f.scene))button(status,'같은 마을',()=>{close();enter(f.scene);updateAtmosphere()},'friend-meet');
    const actions=document.createElement('div');actions.className='friend-card-actions';el.append(actions);
    button(actions,'집 방문',()=>{close();enter('home:'+f.id);updateAtmosphere()},'friend-visit');
-   if(f.online&&['snow','forest','cherry'].includes(f.scene))button(actions,'같은 마을',()=>{close();enter(f.scene);updateAtmosphere()},'friend-meet');
-   const tools=document.createElement('div');tools.className='friend-card-tools';el.append(tools);
-   button(tools,'신고',()=>reportPanel(f));button(tools,'차단',()=>blockPanel(f));button(tools,'삭제',async()=>{try{await api('remove',{id:f.id});friends=friends.filter(x=>x.id!==f.id);friendsPanel()}catch(e){toast(e.message)}});
+   button(actions,'신고',()=>reportPanel(f),'friend-tool');button(actions,'차단',()=>blockPanel(f),'friend-tool');button(actions,'삭제',async()=>{try{await api('remove',{id:f.id});friends=friends.filter(x=>x.id!==f.id);friendsPanel()}catch(e){toast(e.message)}},'friend-tool');
   }
  }
  if(blocks.length){safeText(b,'strong','차단한 사용자');for(const f of blocks){const row=document.createElement('div');row.className='friend-row';b.append(row);safeText(row,'span',f.name);button(row,'차단 해제',async()=>{try{await api('unblock',{id:f.id});blocks=blocks.filter(x=>x.id!==f.id);friendsPanel();toast('차단을 해제했어요.')}catch(e){toast(e.message)}});button(row,'신고',()=>reportPanel(f));}}

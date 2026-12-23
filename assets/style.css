@@ -308,7 +308,7 @@ html.nyang-standalone #tip{top:44px}
 /* A single scrollable content area, never a nested scroll inside the list.
    The larger popup leaves room for cards without hiding the close control. */
 #overlay[data-kind="friends"].friends-long{padding:8px 12px;align-items:center}
-#overlay[data-kind="friends"].friends-long #panel{display:flex;flex-direction:column;height:calc(100% - 2px);max-height:100%;max-height:min(760px,100%);overflow:hidden;padding:17px;touch-action:pan-y}
+#overlay[data-kind="friends"].friends-long #panel{display:flex;flex-direction:column;height:auto;max-height:100%;max-height:min(490px,100%);overflow:hidden;padding:17px;touch-action:pan-y}
 #overlay[data-kind="friends"].friends-long #panel>header{position:static;flex:0 0 auto;padding:0 0 5px}
 #overlay[data-kind="friends"].friends-long #panel-body{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior-y:contain;overflow-anchor:none;scrollbar-width:thin;scrollbar-color:#b6cbb5 #f6f4eb;padding:2px 4px 10px 1px}
 #overlay[data-kind="friends"].friends-long #panel-body::-webkit-scrollbar{width:6px}
@@ -318,3 +318,13 @@ html.nyang-standalone #tip{top:44px}
  #overlay[data-kind="friends"].friends-long{padding:6px 12px}
  #overlay[data-kind="friends"].friends-long #panel{width:min(570px,100%);padding:10px 13px}
 }
+
+/* Compact friend cards: keep the bright background/name, but one row of actions. */
+.friend-card{gap:7px;padding:10px 11px}
+.friend-card-actions{display:grid;grid-template-columns:minmax(0,1.28fr) repeat(3,minmax(0,.53fr));gap:5px}
+.friend-card-actions button{min-width:0;min-height:35px;padding:5px 3px;border-radius:10px;white-space:nowrap;font-size:.77rem}
+.friend-card-actions .friend-visit{background:#eef5e6;color:#43654c;border-color:#b7ceaf}
+.friend-card-actions .friend-tool{border-color:#e8e0d3;background:#fffaf1;color:#7e7568;font-size:.72rem}
+.friend-head-right{display:flex;justify-content:flex-end;align-items:center;gap:4px;flex-wrap:wrap;flex-shrink:0;max-width:60%}
+.friend-head-right .friend-meet{font-family:SnowBody,system-ui,sans-serif;min-height:24px;padding:3px 6px;border-radius:8px;font-size:.67rem;color:#43654c;background:#edf5e6;border-color:#b7ceaf}
+@media(max-width:360px){.friend-card{padding:8px}.friend-card-actions{gap:3px}.friend-card-actions button{padding:4px 2px;font-size:.71rem}}
