@@ -55,7 +55,7 @@
 #interact{min-width:76px;white-space:nowrap}.marker.ready{background:#dceccf;border:2px solid #63906c;box-shadow:0 3px 9px #28493047}
 
 @media(max-width:410px){.actions{gap:4px}.actions button{padding:8px 9px;min-height:42px;font-size:.84rem}#interact{min-width:62px}}
-.safety-links{display:flex;flex-wrap:wrap;gap:5px 12px;font-family:system-ui,sans-serif;font-size:12px;line-height:1.7;margin:10px 0}.safety-links a{color:#345d45;text-decoration:underline;text-underline-offset:3px}.cover-policy{margin-bottom:0}.safety-agree{display:flex;gap:8px;align-items:flex-start;font-family:system-ui,sans-serif;font-size:13px;line-height:1.6;padding:12px;border:1px solid #b5c8ad;border-radius:12px;background:#e9f0e4;margin:12px 0}.safety-agree input{width:18px;height:18px;flex:0 0 18px;margin:3px 0;accent-color:#4c7659}.chat-report{font-family:system-ui,sans-serif;padding:2px 7px;min-height:26px;font-size:11px;margin-left:6px;color:#805e63}.friend-row{flex-wrap:wrap}.friend-row span{flex-basis:100%}#panel-body textarea,#panel-body select{display:block;width:100%;font:inherit;font-family:system-ui,sans-serif;background:#fffcf3;border:1px solid #d5ccbb;border-radius:11px;padding:10px;margin:8px 0;color:#3e5145}#panel-body textarea{min-height:95px;resize:vertical}@media(max-width:740px){.cover-policy{justify-content:center}}
+.safety-links{display:flex;flex-wrap:wrap;gap:5px 12px;font-family:system-ui,sans-serif;font-size:12px;line-height:1.7;margin:10px 0}.safety-links a{color:#345d45;text-decoration:underline;text-underline-offset:3px}.cover-policy{margin-bottom:0}.safety-agree{display:flex;gap:8px;align-items:flex-start;font-family:system-ui,sans-serif;font-size:13px;line-height:1.6;padding:12px;border:1px solid #b5c8ad;border-radius:12px;background:#e9f0e4;margin:12px 0}.safety-agree input{width:18px;height:18px;flex:0 0 18px;margin:3px 0;accent-color:#4c7659}.friend-row{flex-wrap:wrap}.friend-row span{flex-basis:100%}#panel-body textarea,#panel-body select{display:block;width:100%;font:inherit;font-family:system-ui,sans-serif;background:#fffcf3;border:1px solid #d5ccbb;border-radius:11px;padding:10px;margin:8px 0;color:#3e5145}#panel-body textarea{min-height:95px;resize:vertical}@media(max-width:740px){.cover-policy{justify-content:center}}
 
 /* Entry choice: sign in, continue locally, or register. */
 .entry-actions{width:min(310px,100%);margin:0;font-family:system-ui,"Malgun Gothic",sans-serif}
@@ -360,3 +360,12 @@ html.nyang-standalone #controls{left:14px;right:14px;bottom:15px}
 #overlay #close{flex:0 0 35px}
 #overlay[data-kind="exit"] #panel-body button.primary{font-weight:700}
 #overlay[data-kind="map"] .map-account-actions button:first-child{font-weight:700}
+
+/* A discreet in-game unread badge; message-specific moderation remains
+   reachable by selecting a received message instead of showing a button on every line. */
+#chat-btn{position:relative}
+#chat-btn.has-unread::after{content:"";position:absolute;right:2px;top:0;width:10px;height:10px;background:#dd5358;border:2px solid #fffaf0;border-radius:50%;box-shadow:0 1px 3px #64432f35;pointer-events:none}
+#messages .chat-message-menu{display:inline;text-align:left;white-space:normal;overflow-wrap:anywhere;font:inherit;color:inherit;background:transparent;border:0;border-radius:5px;padding:0;min-height:0;line-height:inherit}
+#messages .chat-message-menu:focus-visible{outline:2px solid #7c9c7f;outline-offset:2px}
+#messages .chat-message-menu:hover{background:#e7efe3}
+.chat-selected-message{white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f4e9;border-radius:12px;padding:10px}
