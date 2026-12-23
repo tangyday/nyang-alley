@@ -97,8 +97,9 @@
  #hud .location img{width:23px;height:23px}
  #tip{top:calc(max(8px,env(safe-area-inset-top,0px)) + 40px)}
 }
-#session-loading{display:none;position:fixed;inset:0;z-index:30;place-content:center;justify-items:center;gap:15px;background:#e4efe0;color:#4b6e54;font:500 14px/1.5 system-ui,"Malgun Gothic",sans-serif}
-#session-loading img{width:60px;height:60px}
+#session-loading{display:none;position:fixed;inset:0;z-index:30;place-content:center;justify-items:center;gap:18px;background:#dcead8;color:#4b6e54;text-align:center;font:500 14px/1.5 SnowBody,system-ui,"Malgun Gothic",sans-serif}
+#session-loading img{width:112px;height:112px;object-fit:contain;border-radius:25px;box-shadow:0 8px 22px #354d3b26}
+@media(pointer:coarse),(max-width:740px){#session-loading img{width:104px;height:104px;border-radius:23px}}
 html.restoring-session #session-loading{display:grid}
 html.restoring-session #cover{visibility:hidden}
 
