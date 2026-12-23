@@ -3,7 +3,7 @@ import {safeRoom} from './src/decor.js';
 import {appendBookNote,setBookArchived} from './src/guestbook.js';
 
 const TERMS='2026-12-22-v1', RETENTION=30*86400000, SESSION_AGE=30*86400000;
-const SESSION_COOKIE='__Host-nyang_session';
+const SESSION_COOKIE='__Host-nyang_session', MAX_DEVICE_SESSIONS=8;
 function cookieToken(request){const raw=request.headers.get('Cookie')||'';const pair=raw.split(';').map(x=>x.trim()).find(x=>x.startsWith(SESSION_COOKIE+'='));return pair?pair.slice(SESSION_COOKIE.length+1):''}
 function withCookie(response,token,maxAge=30*86400){const headers=new Headers(response.headers);headers.append('Set-Cookie',SESSION_COOKIE+'='+token+'; Path=/; Max-Age='+maxAge+'; Secure; HttpOnly; SameSite=Strict');return new Response(response.body,{status:response.status,headers})}
 const THEMES=new Set(['snow','forest','cherry']);
@@ -37,7 +37,13 @@ export class AlleyWorld extends DurableObject {
    this.reports=(await ctx.storage.get('reports'))||[];this.tickets=(await ctx.storage.get('tickets'))||[];
    const now=Date.now();
    if((this.reports.length||this.tickets.length)&&!(await ctx.storage.getAlarm()))await ctx.storage.setAlarm(now+86400000);
-   for(const a of Object.values(this.accounts)){if(a.sessionHash&&a.expires>now)this.sessions.set(a.sessionHash,this.newPresence(a.id));}
+   for(const a of Object.values(this.accounts)){
+    // Preserve existing sign-ins during upgrade; older accounts stored one hash.
+    const previous=Array.isArray(a.authSessions)?a.authSessions:a.sessionHash?[{hash:a.sessionHash,expires:a.expires}]:[];
+    a.authSessions=previous.filter(t=>/^[0-9a-f]{64}$/.test(t.hash||'')&&t.expires>now).sort((x,y)=>y.expires-x.expires).slice(0,MAX_DEVICE_SESSIONS);
+    delete a.sessionHash;delete a.expires;
+    for(const t of a.authSessions)this.sessions.set(t.hash,this.newPresence(a.id));
+   }
   });
  }
  newPresence(id){return{id,last:0,scene:'home:'+id,x:0,z:3.8,yaw:0,queue:[],chatAt:0,sitting:false}}
@@ -63,22 +69,28 @@ export class AlleyWorld extends DurableObject {
   const now=Date.now();if(now-this.lastCleanup<60000)return;this.lastCleanup=now;
   for(const [k,m] of this.recent)if(now-m.at>30*60000)this.recent.delete(k);
   for(const [k,r] of this.rate)if(now-r.at>60000)this.rate.delete(k);
-  for(const [k,s] of this.sessions){const a=this.accounts[s.id];if(!a||a.expires<=now||a.sessionHash!==k)this.sessions.delete(k)}
+  for(const [k,s] of this.sessions){const a=this.accounts[s.id];if(!a||!this.validSession(a,k,now))this.sessions.delete(k)}
  }
  limit(key,max){const now=Date.now(),r=this.rate.get(key)||{at:now,n:0};if(now-r.at>60000){r.at=now;r.n=0}if(this.rate.size>5000&&!this.rate.has(key))return false;this.rate.set(key,r);return ++r.n<=max}
- async issue(a){
-  const token=random(32),digest=await sha(token);
-  if(a.sessionHash)this.sessions.delete(a.sessionHash);
-  a.sessionHash=digest;a.expires=Date.now()+SESSION_AGE;
-  const s=this.newPresence(a.id);s.last=Date.now();this.sessions.set(digest,s);
+ validSession(a,hash,now=Date.now()){return (a.authSessions||[]).find(t=>t.hash===hash&&t.expires>now);}
+ revokeSession(a,hash){a.authSessions=(a.authSessions||[]).filter(t=>t.hash!==hash);this.sessions.delete(hash);}
+ async issue(a,replaceHash=''){
+  const token=random(32),digest=await sha(token),now=Date.now();
+  if(this.accounts[a.id]!==a||a.suspended)throw Error('account access');
+  const previous=a.authSessions||[];
+  // Only replace the current device's old token. Other browsers/apps stay signed in.
+  a.authSessions=[{hash:digest,expires:now+SESSION_AGE},...previous.filter(t=>t.expires>now&&t.hash!==replaceHash)].slice(0,MAX_DEVICE_SESSIONS);
+  for(const t of previous)if(!a.authSessions.some(n=>n.hash===t.hash))this.sessions.delete(t.hash);
+  const s=this.newPresence(a.id);s.last=now;this.sessions.set(digest,s);
   await this.persist();
   return {...profile(a),token};
  }
- online(id){for(const s of this.sessions.values())if(s.id===id&&Date.now()-s.last<15000)return s;return null;}
+ online(id){let latest=null;for(const s of this.sessions.values())if(s.id===id&&Date.now()-s.last<15000&&(!latest||s.last>latest.last))latest=s;return latest;}
  allowed(a,scene){if(THEMES.has(scene))return true;if(typeof scene!=='string'||!scene.startsWith('home:'))return false;const id=scene.slice(5);return id===a.id||a.friends.includes(id)&&!!this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended&&this.accounts[id].friends.includes(a.id);}
  visible(a,s,b,t){return !!t&&!b.suspended&&!this.blocked(a,b)&&t.scene===s.scene&&(a.id===b.id||a.friends.includes(b.id)&&b.friends.includes(a.id))}
  snapshot(a,s){
-  const players=[];for(const t of this.sessions.values()){const b=this.accounts[t.id];if(b&&t.id!==a.id&&Date.now()-t.last<15000&&this.visible(a,s,b,t))players.push({id:b.id,name:b.name,look:safeLook(b.look),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true})}
+  const latestById=new Map();for(const t of this.sessions.values()){const b=this.accounts[t.id];if(b&&t.id!==a.id&&Date.now()-t.last<15000&&this.visible(a,s,b,t)&&(!latestById.has(t.id)||latestById.get(t.id).last<t.last))latestById.set(t.id,t)}
+  const players=[...latestById.values()].map(t=>{const b=this.accounts[t.id];return{id:b.id,name:b.name,look:safeLook(b.look),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true}});
   const pins=(a.pinnedFriends||[]).filter(id=>a.friends.includes(id));
   const ordered=[...pins,...a.friends.filter(id=>!pins.includes(id))];
   const friends=ordered.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,pinned:pins.includes(id),online:!!t,scene:t?.scene||null,room:safeRoom(b.room)}});
@@ -103,7 +115,7 @@ export class AlleyWorld extends DurableObject {
     if(d.action==='list')return reply(200,{reports:this.reports,tickets:this.tickets});
     if(d.action==='remove-guestbook'){const report=this.reports.find(r=>r.id===d.id&&r.guestbookId&&r.guestbookHome);if(!report)return err(404,'방명록 신고가 없어요.');await this.removeBookEntry(report.guestbookHome,report.guestbookId);return reply(200,{ok:true})}
     if(d.action==='resolve'){this.reports=this.reports.filter(r=>r.id!==d.id);this.tickets=this.tickets.filter(r=>r.id!==d.id);await this.persistSafety();return reply(200,{ok:true})}
-    if(d.action==='suspend'||d.action==='restore'){const b=this.accounts[d.target];if(!b)return err(404,'계정이 없어요.');b.suspended=d.action==='suspend';if(b.suspended){if(b.sessionHash)this.sessions.delete(b.sessionHash);delete b.sessionHash;delete b.expires;}await this.persist();return reply(200,{ok:true})}
+    if(d.action==='suspend'||d.action==='restore'){const b=this.accounts[d.target];if(!b)return err(404,'계정이 없어요.');b.suspended=d.action==='suspend';if(b.suspended){for(const t of b.authSessions||[])this.sessions.delete(t.hash);b.authSessions=[];}await this.persist();return reply(200,{ok:true})}
     return err(400,'관리 작업을 확인해 주세요.');
    }
    if(op==='signup'||op==='login'||op==='external-delete'){
@@ -118,7 +130,7 @@ export class AlleyWorld extends DurableObject {
      const salt=random(16),hash=await hashPassword(pw,salt);
      if(Object.values(this.accounts).some(x=>x.key===key))return err(409,'이미 사용 중인 이름이에요.');
      const id=crypto.randomUUID();let code;do{code=random(6).toUpperCase()}while(Object.values(this.accounts).some(x=>x.code===code));
-     a={id,key,name,salt,hash,iterations:100000,code,look:safeLook(d.look),room:safeRoom(d.room),friends:[],pinnedFriends:[],blocks:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
+     a={id,key,name,salt,hash,iterations:100000,code,look:safeLook(d.look),room:safeRoom(d.room),friends:[],pinnedFriends:[],blocks:[],authSessions:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
      return reply(201,await this.issue(a));
     }
     const hash=await hashPassword(pw,a?.salt||'00000000000000000000000000000000',a?.iterations||100000);
@@ -126,17 +138,23 @@ export class AlleyWorld extends DurableObject {
     if(op==='external-delete'){if(d.confirm!==true)return err(400,'삭제 의사를 확인해 주세요.');if(this.accounts[a.id]!==a)return err(401,'계정을 확인해 주세요.');await this.erase(a);return reply(200,{ok:true})}
     if(a.suspended)return err(403,'이용이 제한된 계정이에요. 고객 문의를 이용해 주세요.');
     if(a.terms!==TERMS){if(d.terms!==TERMS)return err(428,'이용약관과 운영정책을 확인하고 동의해 주세요.');a.terms=TERMS;a.consentedAt=Date.now()}
-    return reply(200,await this.issue(a));
+    const oldCookie=cookieToken(request),oldDigest=/^[0-9a-f]{64}$/.test(oldCookie)?await sha(oldCookie):'';
+    return reply(200,await this.issue(a,this.validSession(a,oldDigest)?oldDigest:''));
    }
    const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'')||cookieToken(request);
    if(!/^[0-9a-f]{64}$/.test(token))return err(401,'다시 로그인해 주세요.');
-   const digest=await sha(token),s=this.sessions.get(digest),a=s&&this.accounts[s.id];
-   if(!a||a.expires<=Date.now()||a.sessionHash!==digest){this.sessions.delete(digest);return err(401,'다시 로그인해 주세요.')}
+   const digest=await sha(token);let s=this.sessions.get(digest),a=s&&this.accounts[s.id];
+   // Rebuild from persisted auth if in-memory presence was discarded.
+   if(!a||!this.validSession(a,digest)){
+    a=Object.values(this.accounts).find(x=>this.validSession(x,digest));
+    if(!a){this.sessions.delete(digest);return err(401,'다시 로그인해 주세요.')}
+    s=this.newPresence(a.id);this.sessions.set(digest,s);
+   }
    s.last=Date.now();
-   if(op==='logout'){this.sessions.delete(digest);delete a.sessionHash;delete a.expires;await this.persist();return reply(200,{ok:true})}
+   if(op==='logout'){this.revokeSession(a,digest);await this.persist();return reply(200,{ok:true})}
    if(a.suspended)return err(403,'이용이 제한된 계정이에요.');
    if(a.terms!==TERMS&&op!=='delete')return err(428,'새 운영정책에 동의하려면 다시 로그인해 주세요.');
-   if(op==='remember'){if(!this.limit('remember:'+a.id,4))return err(429,'잠시 후 다시 시도해 주세요.');return reply(200,await this.issue(a))}
+   if(op==='remember'){if(!this.limit('remember:'+a.id,4))return err(429,'잠시 후 다시 시도해 주세요.');return reply(200,await this.issue(a,digest))}
    if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');a.room=safeRoom(d.room);await this.persist();return reply(200,profile(a))}
    if(op==='look'){a.look=safeLook(d.look);await this.persist();return reply(200,profile(a))}
    if(['guestbook','guestbook-write','guestbook-delete','guestbook-archive'].includes(op)){
@@ -214,7 +232,7 @@ export class AlleyWorld extends DurableObject {
     if(!this.limit('delete:'+a.id,5))return err(429,'잠시 후 다시 시도해 주세요.');
     const pw=typeof d.password==='string'?d.password:'';
     if(!pw||pw.length>128||!equal(await hashPassword(pw,a.salt,a.iterations),a.hash))return err(401,'비밀번호를 확인해 주세요.');
-    if(this.accounts[a.id]!==a||a.sessionHash!==digest)return err(401,'다시 로그인해 주세요.');
+    if(this.accounts[a.id]!==a||!this.validSession(a,digest))return err(401,'다시 로그인해 주세요.');
     await this.erase(a);return reply(200,{ok:true});
    }
    if(!this.allowed(a,s.scene)){s.scene='home:'+a.id;s.x=0;s.z=3.8;s.queue=[];if(op==='move')return err(403,'방문할 수 없는 공간이에요.')}
@@ -231,7 +249,7 @@ export class AlleyWorld extends DurableObject {
     if(!m||m.length>120)return err(400,'120자 이내로 입력해 주세요.');
     if(Date.now()-s.chatAt<500)return err(429,'잠시 후 보내 주세요.');s.chatAt=Date.now();
     const msg={name:a.name,id:a.id,message:m,messageId:random(12)},recipients=[];
-    for(const target of this.sessions.values()){const b=this.accounts[target.id];if(b&&this.visible(a,s,b,target)&&Date.now()-target.last<15000){recipients.push(target.id);target.queue.push(msg);if(target.queue.length>40)target.queue.shift()}}
+    for(const target of this.sessions.values()){const b=this.accounts[target.id];if(b&&this.visible(a,s,b,target)&&Date.now()-target.last<15000){if(!recipients.includes(target.id))recipients.push(target.id);target.queue.push(msg);if(target.queue.length>40)target.queue.shift()}}
     this.recent.set(msg.messageId,{id:a.id,message:m,at:Date.now(),recipients});if(this.recent.size>3000)this.recent.delete(this.recent.keys().next().value);
     return reply(200,{ok:true});
    }
@@ -259,7 +277,8 @@ export default {
    const response=await env.WORLD.get(env.WORLD.idFromName('nyang-alley-world-v1')).fetch(request);
    const op=u.pathname.slice(5);
    if(response.ok&&['signup','login','remember'].includes(op)){const d=await response.clone().json();if(/^[0-9a-f]{64}$/.test(d.token||''))return withCookie(response,d.token);}
-   if((response.ok&&['logout','delete','external-delete'].includes(op))||([401,428].includes(response.status)&&['state','move','remember','logout'].includes(op)))return withCookie(response,'',0);
+   // Never let a stale in-flight request's 401 erase a newer valid login cookie.
+   if(response.ok&&['logout','delete','external-delete'].includes(op))return withCookie(response,'',0);
    return response;
   }
   catch {return err(503,'친구 서버 연결이 잠시 어려워요. 다시 시도해 주세요.');}
