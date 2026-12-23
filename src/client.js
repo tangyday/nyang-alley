@@ -194,7 +194,7 @@ window.addEventListener('orientationchange',hideRotateHint);
 window.addEventListener('resize',()=>{if(game.clientWidth>game.clientHeight)hideRotateHint();});
 function start(target){document.documentElement.classList.remove('restoring-session');rememberMode(account?'account':'guest');active=true;preview=false;$('cover').hidden=true;$('hud').hidden=false;$('tip').hidden=false;$('controls').hidden=false;close();enter(target||(account?ownHome():saved?.area==='home'?ownHome():saved?.area||'snow'),true);updateAtmosphere();hud();save();installBackGuard();nativeGameState(true);showRotateHint();}
 function restoreGuest(){clearAccount();room=safeRoom(saved?.room);look=safeLook(saved?.look||defaultLook);nickname=typeof saved?.nickname==='string'?saved.nickname:'';rebuildHero();}
-function coverReady(){hideRotateHint();nativeGameState(false);document.documentElement.classList.remove('restoring-session');for(const id of ['cover-login','cover-guest','cover-signup'])$(id).disabled=false;$('boot').textContent='';}
+function coverReady(){hideRotateHint();nativeGameState(false);document.documentElement.classList.remove('restoring-session');for(const id of ['cover-login','cover-guest','cover-signup'])$(id).disabled=false;for(const id of ['cover-resume','cover-resume-note']){const item=$(id);if(item)item.remove();}$('boot').textContent='';}
 function showCover(){rememberMode('signedout');restoreGuest();active=false;stopBackWatcher();close();$('hud').hidden=true;$('tip').hidden=true;$('controls').hidden=true;$('chat-panel').hidden=true;$('cover').hidden=false;enter('snow',true);cameraPose(true);coverReady();}
 // Mobile Android back/close requests are not always exposed as history events.
 // Use the native browser close-request API when supported and keep one history
@@ -265,18 +265,48 @@ window.nyangRequestExit=exitPanel;
 window.nyangDirectNativeExit=true;
 window.addEventListener('popstate',()=>{if(allowExit||!active)return;installBackGuard();exitPanel()});
 function setSession(result,snapshot,nextToken=''){sessionEpoch++;account=result;token=nextToken;nickname=result.name;room=safeRoom(result.room);look=safeLook(result.look);friends=snapshot?.friends||[];blocks=snapshot?.blocks||[];rememberMode('account');try{sessionStorage.removeItem('nyang.session.v06')}catch{}}
+let resumingLogin=false;
+async function reconnectSavedLogin(){
+ if(resumingLogin)return;resumingLogin=true;
+ document.documentElement.classList.add('restoring-session');
+ $('boot').textContent='이전 로그인 정보를 확인하고 있어요…';
+ try{
+  let snap,fail;
+  // Temporary disconnects, slow wake-ups and server restarts are not logouts.
+  for(let i=0;i<2;i++){
+   try{
+    try{snap=await api('state',{},token);}
+    catch(e){if(e.status===401&&token){token='';snap=await api('state',{},'');}else throw e;}
+    break;
+   }catch(e){fail=e;if([401,403,428].includes(e.status))throw e;if(i===0)await new Promise(r=>setTimeout(r,750));}
+  }
+  if(!snap)throw fail||Error('서버에 연결할 수 없어요.');
+  let nextToken=token;
+  if(token){
+   // Old versions may still have a legacy sessionStorage token. Rotate only
+   // this session to a persistent HttpOnly cookie; do not disturb other devices.
+   const migrated=await api('remember',{},token);nextToken=migrated.token;
+  }
+  onlineAvailable=true;setSession(snap.profile,snap,nextToken);start(ownHome());
+ }catch(e){
+  if([401,403,428].includes(e.status)){
+   clearAccount();rememberMode('signedout');coverReady();
+   if(e.status===428)toast('새 운영정책에 동의하려면 로그인해 주세요.');
+   else if(e.status===401)toast('로그인 정보가 만료됐어요. 다시 로그인해 주세요.');
+   else toast(e.message||'계정을 확인해 주세요.');
+  }else{
+   // Keep the saved login intact; let the user retry without entering a password.
+   coverReady();
+   const resume=button($('cover-login').parentElement,'이전 로그인으로 다시 연결',reconnectSavedLogin,'primary');resume.id='cover-resume';
+   $('cover-login').before(resume);const note=safeText(resume.parentElement,'p','서버 연결을 확인한 뒤 다시 연결해 주세요.','entry-hint');note.id='cover-resume-note';resume.after(note);
+   toast('연결이 잠시 어려워요. 로그인 정보는 유지했어요.');
+  }
+ }finally{resumingLogin=false;}
+}
 async function startup(){
  if(!(await init())){document.documentElement.classList.remove('restoring-session');return;}
  if(entryMode==='guest'&&saved){restoreGuest();start();detect();return;}
- if(entryMode==='account'||(token&&entryMode!=='signedout')){
-  $('boot').textContent='이전 로그인 정보를 확인하고 있어요…';
-  try{
-   if(!(await detect()))throw Error('서버에 연결할 수 없어요.');
-   let snap=await api('state',{},token),nextToken=token;
-   if(token){const migrated=await api('remember',{},token);nextToken=migrated.token;snap=await api('state',{},nextToken);}
-   setSession(snap.profile,snap,nextToken);start(ownHome());return;
-  }catch(e){if([401,403,428].includes(e.status)){clearAccount();rememberMode('signedout');}else{token='';}coverReady();if(e.status===428)toast('새 운영정책에 동의하려면 로그인해 주세요.');else if(!e.status)toast('서버 연결을 확인한 뒤 로그인해 주세요.');return;}
- }
+ if(entryMode==='account'||(token&&entryMode!=='signedout')){await reconnectSavedLogin();return;}
  coverReady();detect();
 }
 
