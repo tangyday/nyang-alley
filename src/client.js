@@ -23,7 +23,7 @@ function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(
 function safeText(parent,tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
 function button(parent,text,fn,cls=''){const e=safeText(parent,'button',text,cls);e.type='button';e.onclick=fn;return e}
 function clearInput(){key.clear();joy.x=joy.z=0;joy.id=null;$('knob').style.transform='';walk=null;drag=null}
-function overlay(kind,title){clearInput();$('cover').inert=true;$('cover').setAttribute('aria-hidden','true');openKind=kind;$('overlay').dataset.kind=kind;panel.replaceChildren();$('modal-title').textContent=title;$('overlay').hidden=false;$('overlay').classList.toggle('custom',['avatar','room'].includes(kind));return panel;}
+function overlay(kind,title){clearInput();$('cover').inert=true;$('cover').setAttribute('aria-hidden','true');openKind=kind;$('overlay').dataset.kind=kind;panel.replaceChildren();panel.scrollTop=0;$('overlay').classList.toggle('friends-long',kind==='friends'&&!!account);$('modal-title').textContent=title;$('overlay').hidden=false;$('overlay').classList.toggle('custom',['avatar','room'].includes(kind));return panel;}
 function close(){let previous=openKind;if(previous==='ended'&&!active){openKind='';start(account?ownHome():undefined);return;}if(previous==='auth')authEpoch++;$('cover').inert=false;$('cover').removeAttribute('aria-hidden');openKind='';$('overlay').hidden=true;preview=false;game.classList.remove('customizing');$('preview-tools').hidden=true;previewScene=null;previewHero=null;disposeRoomPreview();previewRoomFocus=false;game.classList.remove('room-customizing');clearInput();resize();if(world)cameraPose(true);if(previous==='avatar'&&!active)$('cover').hidden=false;if(previous==='exit'&&active)installBackGuard();}
 $('close').onclick=close;
 function locationName(){if(area!=='home')return placeNames[area];if(place==='home:demo')return '친구 다락방 · 체험';if(account&&place==='home:'+account.id||!account&&place==='home')return '내 다락방';const f=friends.find(x=>'home:'+x.id===place);return f?f.name+'의 다락방':'친구의 다락방'}
@@ -509,7 +509,7 @@ function deleteAccountPanel(){
  button(q,'취소',mapPanel,'primary full');
 }
 function friendsPanel(){
- const b=overlay('friends','친구와 함께');const bottom=()=>{const nav=policyLinks(b);nav.classList.add('friends-footer');};
+ const b=overlay('friends','친구와 함께');const bottom=()=>{const nav=policyLinks(b);nav.classList.add('friends-footer');b.scrollTop=0;requestAnimationFrame(()=>{if(openKind==='friends')b.scrollTop=0;});};
  if(!onlineAvailable){
   safeText(b,'p','현재는 혼자 체험하는 모드예요. 친구와 실제로 만나려면 온라인 게임 서버가 필요해요.');
   button(b,'로그인 다시 시도',()=>authPanel('login',false),'primary full');button(b,'친구 집 미리보기',()=>{close();enter('home:demo');updateAtmosphere()},'full');bottom();return;
@@ -530,7 +530,7 @@ function friendsPanel(){
  safeText(heading,'strong','내 친구');safeText(heading,'span',friends.length+'명','friends-count');
  if(!friends.length)safeText(b,'p','아직 연결된 친구가 없어요.','muted');
  else{
-  const list=document.createElement('div');list.className='friends-list';list.setAttribute('aria-label','친구 목록');list.setAttribute('role','region');list.tabIndex=0;b.append(list);
+  const list=document.createElement('div');list.className='friends-list';list.setAttribute('aria-label','친구 목록');list.setAttribute('role','region');b.append(list);
   for(const f of friends){
    const el=document.createElement('div');el.className='friend-row friend-card';list.append(el);
    const head=document.createElement('div');head.className='friend-card-head';el.append(head);

@@ -277,15 +277,11 @@ html.nyang-standalone #tip{top:44px}
  html.nyang-standalone #tip{top:40px}
 }
 
-/* A readable, independently scrollable friend list. Account and safety links
-   remain reachable from the main popup scroll area below the cards. */
+/* Readable friend cards within one popup scroll region. */
 .friends-list-heading{display:flex;justify-content:space-between;align-items:center;margin:15px 0 6px;padding:0 2px}
 .friends-list-heading strong{font-size:1.07rem;color:#425f4b}
 .friends-count{font-family:system-ui,sans-serif;color:#64836a;font-size:.75rem}
-.friends-list{max-height:46vh;max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior-y:auto;scrollbar-width:thin;scrollbar-color:#b6cbb5 #f6f4eb;padding:2px 5px 2px 1px;outline-offset:2px;-webkit-overflow-scrolling:touch}
-.friends-list::-webkit-scrollbar{width:6px}
-.friends-list::-webkit-scrollbar-thumb{border-radius:6px;background:#b6cbb5}
-.friends-list::-webkit-scrollbar-track{background:#f6f4eb}
+.friends-list{padding:2px 1px;overflow:visible;max-height:none}
 .friend-card{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:11px 12px;border:1px solid #c4d4bd;border-radius:14px;background:#fffdf6;margin:0 0 8px;box-shadow:0 2px 4px #496a4210}
 .friend-card:last-child{margin-bottom:0}
 .friend-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -298,7 +294,7 @@ html.nyang-standalone #tip{top:44px}
 .friend-card-actions button{flex:1;min-height:34px;border-color:#b7ceaf;background:#eef5e6;color:#43654c;font-size:.79rem}
 .friend-card-tools button{padding:3px 8px;min-height:27px;border-color:#e8e0d3;background:#fffaf1;color:#7e7568;font-size:.7rem}
 @media(max-width:740px){.friend-card{padding:10px}.friend-card .friend-name{font-size:.95rem}}
-@media(orientation:landscape) and (max-height:520px){.friends-list{max-height:43vh}.friend-card{gap:5px;padding:8px 10px}}
+@media(orientation:landscape) and (max-height:520px){.friend-card{gap:5px;padding:8px 10px}}
 
 .guestbook-guide{display:flex;flex-direction:column;gap:4px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;margin:5px 0 12px}
 .guestbook-guide span{display:block}
@@ -308,3 +304,17 @@ html.nyang-standalone #tip{top:44px}
 .guestbook-note.is-archived{border-left-color:#d6b2b5;background:#fffaf6}
 .book-saved{display:inline-block;color:#a37180;font-family:system-ui,sans-serif;font-size:.71rem;line-height:1.4;margin:4px 0 0}
 .guestbook-actions .book-archive-action{margin-right:auto;background:#ecf3e5;border-color:#c0d3bb;color:#42634e}
+
+/* A single scrollable content area, never a nested scroll inside the list.
+   The larger popup leaves room for cards without hiding the close control. */
+#overlay[data-kind="friends"].friends-long{padding:8px 12px;align-items:center}
+#overlay[data-kind="friends"].friends-long #panel{display:flex;flex-direction:column;height:calc(100% - 2px);max-height:100%;max-height:min(760px,100%);overflow:hidden;padding:17px;touch-action:pan-y}
+#overlay[data-kind="friends"].friends-long #panel>header{position:static;flex:0 0 auto;padding:0 0 5px}
+#overlay[data-kind="friends"].friends-long #panel-body{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior-y:contain;overflow-anchor:none;scrollbar-width:thin;scrollbar-color:#b6cbb5 #f6f4eb;padding:2px 4px 10px 1px}
+#overlay[data-kind="friends"].friends-long #panel-body::-webkit-scrollbar{width:6px}
+#overlay[data-kind="friends"].friends-long #panel-body::-webkit-scrollbar-thumb{border-radius:6px;background:#b6cbb5}
+#overlay[data-kind="friends"].friends-long #panel-body::-webkit-scrollbar-track{background:#f6f4eb}
+@media(orientation:landscape) and (max-height:520px){
+ #overlay[data-kind="friends"].friends-long{padding:6px 12px}
+ #overlay[data-kind="friends"].friends-long #panel{width:min(570px,100%);padding:10px 13px}
+}
