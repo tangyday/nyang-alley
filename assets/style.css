@@ -340,3 +340,7 @@ html.nyang-standalone #tip{top:52px}
 
 /* All three exit confirmation actions use the same readable body font. */
 #overlay[data-kind="exit"] #panel-body button{font-family:SnowBody,"Malgun Gothic",system-ui,sans-serif;font-weight:400}
+
+/* Match the gameplay button lettering on the title screen, including resume. */
+#cover .entry-actions,#cover .entry-actions button,#cover .entry-signup button{font-family:SnowBody,"Malgun Gothic",system-ui,sans-serif;font-weight:400}
+#cover .entry-actions>button.primary{font-weight:700}
