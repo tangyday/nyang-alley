@@ -119,3 +119,13 @@ html.restoring-session #cover{visibility:hidden}
  .brand{z-index:1}
 }
 @media(max-height:680px) and (max-width:740px){.cover-inner{padding-top:min(42dvh,285px)}}
+
+/* Desktop title: preserve two intentional lines at every desktop width. */
+@media(min-width:741px) and (pointer:fine){
+ .cover-copy h1{font-size:clamp(2.55rem,5.5vw,5.1rem);}
+ .cover-copy h1 em{white-space:nowrap;}
+}
+
+/* Greeting only, retaining normal-weight guidance. */
+#tip #welcome{font-weight:700;}
+#tip #tip-text{font-weight:400;}

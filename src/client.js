@@ -22,7 +22,7 @@ function safeText(parent,tag,text,cls){const e=document.createElement(tag);e.tex
 function button(parent,text,fn,cls=''){const e=safeText(parent,'button',text,cls);e.type='button';e.onclick=fn;return e}
 function clearInput(){key.clear();joy.x=joy.z=0;joy.id=null;$('knob').style.transform='';walk=null;drag=null}
 function overlay(kind,title){clearInput();$('cover').inert=true;$('cover').setAttribute('aria-hidden','true');openKind=kind;panel.replaceChildren();$('modal-title').textContent=title;$('overlay').hidden=false;$('overlay').classList.toggle('custom',['avatar','room'].includes(kind));return panel;}
-function close(){let previous=openKind;if(previous==='ended'&&!active){openKind='';start(account?ownHome():undefined);return;}if(previous==='auth')authEpoch++;$('cover').inert=false;$('cover').removeAttribute('aria-hidden');openKind='';$('overlay').hidden=true;preview=false;game.classList.remove('customizing');$('preview-tools').hidden=true;previewScene=null;previewHero=null;disposeRoomPreview();game.classList.remove('room-customizing');clearInput();resize();if(world)cameraPose(true);if(previous==='avatar'&&!active)$('cover').hidden=false;}
+function close(){let previous=openKind;if(previous==='ended'&&!active){openKind='';start(account?ownHome():undefined);return;}if(previous==='auth')authEpoch++;$('cover').inert=false;$('cover').removeAttribute('aria-hidden');openKind='';$('overlay').hidden=true;preview=false;game.classList.remove('customizing');$('preview-tools').hidden=true;previewScene=null;previewHero=null;disposeRoomPreview();game.classList.remove('room-customizing');clearInput();resize();if(world)cameraPose(true);if(previous==='avatar'&&!active)$('cover').hidden=false;if(previous==='exit'&&active)installBackGuard();}
 $('close').onclick=close;
 function locationName(){if(area!=='home')return placeNames[area];if(place==='home:demo')return '친구 다락방 · 체험';if(account&&place==='home:'+account.id||!account&&place==='home')return '내 다락방';const f=friends.find(x=>'home:'+x.id===place);return f?f.name+'의 다락방':'친구의 다락방'}
 function period(){if(mode==='day')return 'day';if(mode==='night')return 'night';const h=new Date().getHours();return h<6||h>=19?'night':'day'}
@@ -175,8 +175,43 @@ async function init(){
 function start(target){document.documentElement.classList.remove('restoring-session');rememberMode(account?'account':'guest');active=true;preview=false;$('cover').hidden=true;$('hud').hidden=false;$('tip').hidden=false;$('controls').hidden=false;close();enter(target||(account?ownHome():saved?.area==='home'?ownHome():saved?.area||'snow'),true);updateAtmosphere();hud();save();installBackGuard();}
 function restoreGuest(){clearAccount();room=safeRoom(saved?.room);look=safeLook(saved?.look||defaultLook);nickname=typeof saved?.nickname==='string'?saved.nickname:'';rebuildHero();}
 function coverReady(){document.documentElement.classList.remove('restoring-session');for(const id of ['cover-login','cover-guest','cover-signup'])$(id).disabled=false;$('boot').textContent='';}
-function showCover(){rememberMode('signedout');restoreGuest();active=false;close();$('hud').hidden=true;$('tip').hidden=true;$('controls').hidden=true;$('chat-panel').hidden=true;$('cover').hidden=false;enter('snow',true);cameraPose(true);coverReady();}
-function installBackGuard(){allowExit=false;try{if(!history.state?.nyangGuard){history.replaceState({nyangBase:true},'');history.pushState({nyangGuard:true},'');}}catch{}}
+function showCover(){rememberMode('signedout');restoreGuest();active=false;stopBackWatcher();close();$('hud').hidden=true;$('tip').hidden=true;$('controls').hidden=true;$('chat-panel').hidden=true;$('cover').hidden=false;enter('snow',true);cameraPose(true);coverReady();}
+// Mobile Android back/close requests are not always exposed as history events.
+// Use the native browser close-request API when supported and keep one history
+// entry as a compatibility fallback for older browsers and embedded WebViews.
+let backWatcher=null;
+function stopBackWatcher(){try{backWatcher?.destroy();}catch{}backWatcher=null;}
+function armBackWatcher(){
+ if(!active||allowExit||backWatcher||openKind==='exit'||typeof window.CloseWatcher!=='function')return;
+ if(!matchMedia('(pointer:coarse)').matches&&innerWidth>740)return;
+ try{const watcher=new CloseWatcher();backWatcher=watcher;
+  watcher.addEventListener('close',()=>{if(backWatcher===watcher)backWatcher=null;if(active&&!allowExit)exitPanel();},{once:true});
+ }catch{}
+}
+let backGuardDepth=0;
+function installBackGuard(gesture=false){
+ if(!active)return;allowExit=false;
+ try{
+  const old=history.state||{},guarded=old.nyangGuard===true;
+  backGuardDepth=guarded?(Number(old.nyangGuardDepth)||1):backGuardDepth;
+  // After automatic login, a host may ignore a pre-interaction history entry.
+  // A genuine touch renews that entry once, making WebView.canGoBack reliable.
+  const activated=gesture&&(!navigator.userActivation||navigator.userActivation.hasBeenActive);
+  const renew=guarded&&activated&&old.nyangGuardActive!==true;
+  if(!guarded||renew){
+   if(renew)history.replaceState({...old,nyangGuard:false,nyangBase:true},'',location.href);
+   const depth=renew?backGuardDepth+1:Math.max(1,backGuardDepth);
+   history.pushState({...old,nyangGuard:true,nyangGuardDepth:depth,nyangGuardActive:activated||navigator.userActivation?.hasBeenActive===true},'',location.href);
+   backGuardDepth=depth;
+  }
+ }catch{}
+ armBackWatcher();
+}
+// Capture actual mobile interaction even when the joystick cancels bubbling.
+for(const event of ['pointerup','touchend','click','keydown'])window.addEventListener(event,e=>{
+ if(e.isTrusted&&active&&!allowExit&&openKind!=='exit'){installBackGuard(true);}
+},{capture:true,passive:true});
+window.addEventListener('pageshow',()=>{if(active&&!allowExit)installBackGuard();});
 async function logoutToCover(){
  if(busy)return;busy=true;
  try{if(account||token||entryMode==='account'){try{await api('logout')}catch(e){if(e.status!==401)throw e;}}showCover();toast('로그아웃했어요.');}
@@ -185,18 +220,22 @@ async function logoutToCover(){
 }
 window.nyangLogoutFromApp=logoutToCover;
 function exitGame(){
- save();allowExit=true;active=false;clearInput();close();$('hud').hidden=true;$('tip').hidden=true;$('controls').hidden=true;$('chat-panel').hidden=true;
- if(history.state?.nyangGuard&&history.length>2){history.go(-2);return;}
+ save();allowExit=true;active=false;stopBackWatcher();clearInput();close();$('hud').hidden=true;$('tip').hidden=true;$('controls').hidden=true;$('chat-panel').hidden=true;
  const q=overlay('ended','게임이 종료됐어요.');safeText(q,'p','다음에 다시 만나요!', 'muted');button(q,'다시 접속하기',()=>start(account?ownHome():undefined),'primary full');
+ // If the embedded browser has a previous page, return there. Otherwise the
+ // ended screen remains instead of leaving the player on a frozen game.
+ if(history.state?.nyangGuard&&history.length>backGuardDepth+1){try{history.go(-(backGuardDepth+1));}catch{}}
 }
 function exitPanel(){
  if(!active||openKind==='exit')return;
+ stopBackWatcher();if(openKind)close();
  const q=overlay('exit','게임을 종료하시겠습니까?');
  safeText(q,'p','종료하면 로그인 상태가 유지돼요.', 'muted');
  button(q,'로그아웃',logoutToCover,'full');
  button(q,'종료',exitGame,'primary full');
- button(q,'취소',close,'full');
+ button(q,'취소',()=>{close();installBackGuard();},'full');
 }
+window.nyangRequestExit=exitPanel;
 window.addEventListener('popstate',()=>{if(allowExit||!active)return;installBackGuard();exitPanel()});
 function setSession(result,snapshot,nextToken=''){sessionEpoch++;account=result;token=nextToken;nickname=result.name;room=safeRoom(result.room);look=safeLook(result.look);friends=snapshot?.friends||[];blocks=snapshot?.blocks||[];rememberMode('account');try{sessionStorage.removeItem('nyang.session.v06')}catch{}}
 async function startup(){
@@ -409,7 +448,7 @@ stage.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;co
 for(const e of ['pointercancel','lostpointercapture'])stage.addEventListener(e,()=>drag=null);
 stage.addEventListener('wheel',e=>{if(active&&!openKind){e.preventDefault();zoom=clamp(zoom+e.deltaY*.004,-1.8,2.6)}},{passive:false});
 const keys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
-window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='escape'&&openKind){close();return}if(!active||openKind||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(keys.has(k)){e.preventDefault();key.add(k)}if(k==='e'&&!e.repeat)$('interact').click()});
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='escape'&&openKind){e.preventDefault();close();return}if(!active||openKind||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(keys.has(k)){e.preventDefault();key.add(k)}if(k==='e'&&!e.repeat)$('interact').click()});
 window.addEventListener('keyup',e=>key.delete(e.key.toLowerCase()));window.addEventListener('blur',clearInput);
 $('cam-btn').onclick=()=>{if(Math.abs(view)<.05&&zoom===0){zoom=1.8;toast('넓게 둘러보기');}else{view=0;zoom=0}};$('interact').onclick=()=>{if(sitting){stand();return}if(near)choose(near);else toast('사물 이름표를 누르거나 가까이 다가가 보세요.');};
 setInterval(()=>{updateAtmosphere();hud()},30000);
