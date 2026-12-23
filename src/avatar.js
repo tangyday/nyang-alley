@@ -122,10 +122,29 @@ function flexKnee(leg,amount){
   a.needsUpdate=true;item.geo.computeVertexNormals();item.geo.computeBoundingSphere();item.geo.computeBoundingBox();
  }
 }
+// A seated skirt spreads forward over bent thighs instead of sinking straight
+// into the sofa. The transformed mesh is cached per actor (also CPU-renderer
+// compatible); the original shared geometry is restored for standing/lying.
+const skirtPivot=.68;
+function skirtBend(y){return -1.43*T.MathUtils.smoothstep(skirtPivot-y,0,.17);}
+function seatDrape(v){
+ const y=v.y,z=v.z,t=T.MathUtils.smoothstep(skirtPivot-y,0,.17),bend=skirtBend(y),c=Math.cos(bend),q=Math.sin(bend);
+ const depth=z*(1-.41*t);
+ v.x*=1+.035*t;
+ v.y=Math.max(.57,skirtPivot+(y-skirtPivot)*c-depth*q-.48*Math.max(0,.425-y)*t);
+ v.z=(y-skirtPivot)*q+depth*c+.012*t;
+ return v;
+}
+function drapeMesh(mesh){
+ mesh.updateMatrix();const rest=mesh.geometry,geo=rest.clone(),inv=mesh.matrix.clone().invert(),p=geo.attributes.position,v=new T.Vector3();
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(mesh.matrix);if(v.y<skirtPivot)seatDrape(v);v.applyMatrix4(inv);p.setXYZ(i,v.x,v.y,v.z);}
+ p.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+ return {mesh,rest,geo};
+}
 export function avatar(input){
  const L=safeLook(input),dress=L.outfitStyle===1||L.outfitStyle===3,overalls=L.outfitStyle===2,hair=hairColors[L.hairColor],coat=clothesColors[L.topColor],pants=bottomColors[L.bottomColor];
  const skin=0xffd1ac,blush=0xeaa18d,ink=0x51342f,light=shade(coat,1.12),dark=shade(coat,.83);
- const root=g(null),body=g(root),head=g(body,0,1.595,.022),arms=[],legs=[],eyes=[];head.scale.set(1.075,1.13,1.13);
+ const root=g(null),body=g(root),head=g(body,0,1.595,.022),arms=[],legs=[],eyes=[],skirtFabrics=[],skirtDecor=[];head.scale.set(1.075,1.13,1.13);
  const groundShadow=shadow(root,0,.02,.37,.24);
  // Smooth fabric torso. Different silhouettes are cut for knitwear, blouses,
  // jackets and dresses; the existing head/hair, joints and animation are unchanged.
@@ -136,7 +155,7 @@ export function avatar(input){
  // One-piece floral dress has a single waist-to-hem fabric mesh.
  if(L.outfitStyle===1){
   const onepiece=[[.405,.04,.035],[.416,.30,.206],[.431,.324,.224],[.48,.316,.222],[.54,.282,.205],[.60,.245,.184],[.66,.213,.164],[.716,.204,.154],[.755,.208,.155],...torsoR.filter(r=>r[0]>.76)];
-  garment(body,coat,onepiece,{power:.84});
+  skirtFabrics.push(garment(body,coat,onepiece,{power:.84}));
  }else{
   garment(body,coat,torsoR,{power:.84,stripes:L.top===5&&!dress&&!overalls});
  }
@@ -158,10 +177,10 @@ export function avatar(input){
  const roundedPatch=(c,x,y,w,h,extra=.004)=>patch(c,[[x-w*.5,y-h*.28],[x-w*.30,y-h*.5],[x+w*.30,y-h*.5],[x+w*.5,y-h*.28],[x+w*.5,y+h*.5],[x-w*.5,y+h*.5]],extra);
  if(skirt&&L.outfitStyle!==1){
   const hemY=long?.33:.423,r=long?.315:.309;
-  garment(body,skirtColor,[[hemY-.01,.045,.04],[hemY,r*.92,.221],[hemY+.012,r,.231],[hemY+.05,r*.98,.224],[.52,r*.88,.20],[.58,.258,.192],[.66,.226,.169],[.729,.213,.153],[.75,.204,.15],[.755,.04,.035]],{power:1,fold:L.bottom===3&&!dress?.055:.025});
+  skirtFabrics.push(garment(body,skirtColor,[[hemY-.01,.045,.04],[hemY,r*.92,.221],[hemY+.012,r,.231],[hemY+.05,r*.98,.224],[.52,r*.88,.20],[.58,.258,.192],[.66,.226,.169],[.729,.213,.153],[.75,.204,.15],[.755,.04,.035]],{power:1,fold:L.bottom===3&&!dress?.055:.025}));
   // Fine check design follows fabric instead of intersecting a group of rectangular plates.
-  if(L.bottom===4&&!dress){for(let i=0;i<3;i++){const yy=.475+i*.062,rx=.29-i*.022,rz=.217-i*.015;const points=[];for(let k=0;k<=36;k++){const a=k/36*Math.PI*2;points.push([Math.sin(a)*(rx+.003),yy,Math.cos(a)*(rz+.003)]);}line(body,shade(pants,.84),points,.003);}
-   for(let k=0;k<10;k++){const a=k*Math.PI/5;line(body,shade(pants,1.22),[[Math.sin(a)*.296,.438,Math.cos(a)*.229],[Math.sin(a)*.266,.53,Math.cos(a)*.205],[Math.sin(a)*.226,.641,Math.cos(a)*.174]],.004);}
+  if(L.bottom===4&&!dress){for(let i=0;i<3;i++){const yy=.475+i*.062,rx=.29-i*.022,rz=.217-i*.015;const points=[];for(let k=0;k<=36;k++){const a=k/36*Math.PI*2;points.push([Math.sin(a)*(rx+.003),yy,Math.cos(a)*(rz+.003)]);}skirtFabrics.push(line(body,shade(pants,.84),points,.003));}
+   for(let k=0;k<10;k++){const a=k*Math.PI/5;skirtFabrics.push(line(body,shade(pants,1.22),[[Math.sin(a)*.296,.438,Math.cos(a)*.229],[Math.sin(a)*.266,.53,Math.cos(a)*.205],[Math.sin(a)*.226,.641,Math.cos(a)*.174]],.004));}
   }
  }else if(!skirt){
   // Smooth common pelvis under the shirt covers the moving trouser joints.
@@ -206,7 +225,7 @@ export function avatar(input){
    // Thin surface collar and a stitched waist, with delicate daisy embroidery.
    for(const d of [-1,1]){patch(0xfff0de,[[d*.024,1.15],[d*.111,1.119],[d*.159,1.075],[d*.087,1.066],[d*.018,1.099]],.008);
     for(let j=0;j<4;j++){const xx=d*(.065+j*.054),yy=.50+(j%2)*.09,z=.211*Math.sqrt(Math.max(.16,1-(xx/.31)**2))+.006;
-     for(let k=0;k<5;k++){const a=k*Math.PI*2/5;ball(body,0xf4e7cd,xx+Math.cos(a)*.015,yy+Math.sin(a)*.015,z,.011,.010,.004);}ball(body,0xeab56b,xx,yy,z+.004,.009,.009,.005);}
+     for(let k=0;k<5;k++){const a=k*Math.PI*2/5;skirtDecor.push(ball(body,0xf4e7cd,xx+Math.cos(a)*.015,yy+Math.sin(a)*.015,z,.011,.010,.004));}skirtDecor.push(ball(body,0xeab56b,xx,yy,z+.004,.009,.009,.005));}
    }
   }else{
    // Bib and straps lie against the cloth. Natural lines and real pockets,
@@ -380,6 +399,17 @@ export function avatar(input){
  if(L.hat===2){const cap=ball(head,hc,-.055,.428,-.05,.459,.148,.39);cap.rotation.z=.13;cyl(head,hd,0,.343,-.06,.396,.051,.34);ball(head,hd,-.075,.576,-.06,.024,.043,.024);}
  if(L.hat===3){cyl(head,hc,0,.402,-.05,.43,.235,.37);cyl(head,hc,0,.32,-.05,.53,.07,.46);cyl(head,hd,0,.345,-.05,.435,.042,.375);}
  if(L.hat===4){ball(head,hc,0,.385,-.035,.427,.205,.363);cyl(head,hd,0,.32,-.03,.426,.044,.345);ball(head,hc,0,.29,.324,.33,.042,.28);box(head,0xf6e8d3,0,.411,.303,.106,.075,.027);}
+ let spread=false,spreadCache=null;
+ function skirtRest(on){
+  if(!skirtFabrics.length||spread===on)return;spread=on;
+  if(!spreadCache){
+   spreadCache={cloth:skirtFabrics.map(drapeMesh),decor:skirtDecor.map(o=>({o,p:o.position.clone(),q:o.quaternion.clone()}))};
+  }
+  for(const c of spreadCache.cloth)c.mesh.geometry=on?c.geo:c.rest;
+  for(const d of spreadCache.decor){d.o.position.copy(d.p);d.o.quaternion.copy(d.q);
+   if(on){seatDrape(d.o.position);jointQ.setFromAxisAngle(hingeAxis,skirtBend(d.p.y));d.o.quaternion.copy(jointQ).multiply(d.q);}
+  }
+ }
  let t=0,walking=0,sit=0,priorFurniture=false;
  // Furniture pose uses the actual cushion height as root.y.
  // Legacy sitting remains supported for earlier callers.
@@ -390,7 +420,7 @@ export function avatar(input){
   sit=explicit||priorFurniture?sitTarget:sit+(sitTarget-sit)*Math.min(1,dt*10);priorFurniture=seated||lying;
   walking+=(Number(moving&&!seated&&!lying)-walking)*Math.min(1,dt*12);
   const c=Math.sin(t*10.3),idle=Math.sin(t*2.4);
-  groundShadow.visible=!seated&&!lying;
+  groundShadow.visible=!seated&&!lying;skirtRest(seated);
   if(lying){
    body.position.y=.265+idle*.003;body.rotation.x=-Math.PI/2;body.rotation.z=0;
    head.position.z=.18;head.rotation.x=.075;head.rotation.z=.018*idle;

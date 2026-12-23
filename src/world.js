@@ -1102,6 +1102,26 @@ function roomPlant(p,x,z,style){
  const q=group(p,x,0,z);round(q,style===1?0xb47e60:0xe7c5b4,0,.26,0,.58,.52,.58);round(q,0x745b48,0,.53,0,.54,.07,.54);
  for(let i=0;i<7;i++){const a=i*Math.PI*2/7,xx=Math.cos(a)*.46,zz=Math.sin(a)*.41,h=style===1?1.05+(i%3)*.19:.89+(i%3)*.13;bend(q,0x61875e,[0,.49,0],[xx,h,zz],.026);const leaf=ball(q,style===1?(i%2?0x528264:0x739c70):0x73a37b,xx,h,zz,.47,.13,.29);leaf.rotation.y=-a;leaf.rotation.z=.25*Math.cos(a);if(style===2){for(let j=0;j<5;j++){const b=j*Math.PI*2/5;ball(q,i%2?0xe8afbd:0xffdd9c,xx+Math.cos(b)*.10,h+.10+Math.sin(b)*.09,zz,.16,.16,.14);}ball(q,0xf2c66b,xx,h+.10,zz+.04,.105,.105,.13);}}
 }
+// Lightweight props are created once per pet on first use, reused between care actions.
+function petBowl(scene,isDog){
+ const q=group(scene,0,0,0),tone=isDog?0x97afd1:0xe2a4ab;
+ round(q,tone,0,.043,0,.40,.085,.40);round(q,0xf9eadb,0,.081,0,.35,.025,.35);
+ const rim=ring(q,tone,0,.103,0,.36,.36,.36);rim.rotation.x=-Math.PI/2;
+ const kibble=[];
+ for(let i=0;i<9;i++){const a=i*2.399,r=i===0?0:.105;const k=ball(q,[0x9e694c,0xb87d56,0xc89160][i%3],Math.cos(a)*r,.104+(i%2)*.009,Math.sin(a)*r,.072,.044,.059);k.rotation.y=i*.7;kibble.push(k);}
+ // Tiny paw motif embossed on the front of the bowl.
+ ball(q,0xffe6d9,0,.047,.198,.049,.034,.008);
+ for(const x of [-.038,0,.038])ball(q,0xffe6d9,x,.077,.194,.023,.024,.008);
+ q.visible=false;return {root:q,kibble};
+}
+function petToy(scene,isDog){
+ const q=group(scene,0,0,0),tone=isDog?0xe4b979:0xca8bb1,accent=isDog?0xfce8b9:0xf2c6dc;
+ ball(q,tone,0,0,0,.24,.24,.24);
+ const a=ring(q,accent,0,0,0,.225,.225,.225);a.rotation.y=.63;
+ const b=ring(q,accent,0,0,0,.218,.218,.218);b.rotation.x=1.21;b.rotation.z=.49;
+ if(!isDog){bend(q,accent,[.07,-.08,.05],[.16,-.055,.12],.009);bend(q,accent,[.16,-.055,.12],[.20,-.02,.14],.009);}
+ q.visible=false;return {root:q};
+}
 export function makeSocialWorld(kind,roomInput){
  const room=safeRoom(roomInput);
  const scene=new T.Scene(),sun=new T.DirectionalLight(0xffe5b9,2.15);sun.position.set(-6,10,7);
@@ -1146,7 +1166,10 @@ export function makeSocialWorld(kind,roomInput){
   ball(table1,0xeacb90,.57,1.021,-.15,.055,.050,.08);
   spot('guestbook','방명록',-3.45,-.11,1.12,1.45,'펼치기');
   catTower(scene,3.10,-2.93,room.tower);obstacle(3.10,-2.93,.70);spot('tower','캣타워',3.10,-2.93,2.75,1.55,'살펴보기');
-  const shelf=parcelShelf(scene,-2.0,-5.76,false);obstacle(-2.0,-5.76,1.25);spot('books','책장',-2.0,-5.76,2.45,1.68,'책 보기');
+  // The extra-furniture choice replaces the left-side bookshelf in place.
+  obstacle(-2.0,-5.76,1.25);
+  if(room.extra){const item=roomExtra(scene,room.extra,-2.0,-5.76);item.scale.set(1.80,1.08,.94);spot('extra',extraNames[room.extra],-2.0,-5.76,room.extra===2?2.19:room.extra===1?1.88:1.92,1.68,'살펴보기');}
+  else{parcelShelf(scene,-2.0,-5.76,false);spot('books','책장',-2.0,-5.76,2.45,1.68,'책 보기');}
   const side=table(scene,-5.8,1.8,1.1);obstacle(-5.8,1.8,.53);
   round(side,0x9c6f45,0,1.23,0,.08,.55,.08);lampShade=cone(side,0xefbb80,0,1.60,0,.56,.37,.56,.58);lampShade.userData.animated=true;lampGlow=glowOrb(scene,-5.8,1.66,1.8,1.62,0xffca87);lampPool=lightPool(scene,-5.8,1.8,3.3,3.1,0xffce99);strength(lampGlow,.70);strength(lampPool,.48);
   const lamp=holidayPoint(scene,-5.8,1.7,1.8,0xffbe7d,5);lamp.intensity=8;
@@ -1156,7 +1179,6 @@ export function makeSocialWorld(kind,roomInput){
   cushion(bed,bedColors[room.bed],0,.76,.36,2.46,.16,1.54);
   for(const d of [-1,1])cushion(bed,0xffeee0,d*.62,.82,-.86,1.10,.20,.56);
   obstacle(4.8,.7,1.40);spot('bed','포근한 침대',4.8,.7,1.28,2.02,'눕기');
-  if(room.extra){roomExtra(scene,room.extra,5.72,3.92);obstacle(5.72,3.92,.68);spot('extra',extraNames[room.extra],5.72,3.92,room.extra===2?2.04:1.56,1.45,'살펴보기');}
   if(room.plant){roomPlant(scene,-6.20,-3.85,room.plant);obstacle(-6.20,-3.85,.48);}
   if(room.tree){const tree=fir(scene,5.7,-4.6,.79,room.tree===1);star(tree,0,2.68,0,.23);obstacle(5.7,-4.6,1.04);}
   // Slot IDs remain stable for older interaction handlers even when the models change.
@@ -1288,7 +1310,7 @@ export function makeSocialWorld(kind,roomInput){
    else if(s.id==='books'){w=3.05;h=2.49;d=.78;}
    else if(s.id==='lamp'){w=1.17;h=1.86;d=1.12;}
    else if(s.id==='tower'){w=1.50;h=2.57;d=1.35;}
-   else if(s.id==='extra'){w=1.5;h=s.h;d=.90;}
+   else if(s.id==='extra'){w=2.60;h=s.h;d=.87;}
    else if(s.id==='coco'||s.id==='nana'){const pet=pets.find(x=>x.id===s.id);base=pet?.elevation||0;w=.76;h=s.h-base;d=1.10;}
    else if(s.id==='pond'){w=4.25;h=.22;d=3.30;}
    else if(s.id==='tree'){w=3.2;h=4.5;d=3.0;}
@@ -1330,17 +1352,77 @@ export function makeSocialWorld(kind,roomInput){
  }
  function advance(p,distance){
   let x=p.px,z=p.pz;
-  while(p.walk.length&&distance>0){const node=p.walk[0],dx=node.x-x,dz=node.z-z,len=Math.hypot(dx,dz);if(len<=distance+.001){x=node.x;z=node.z;distance-=len;p.walk.shift();}else{x+=dx/len*distance;z+=dz/len*distance;break;}}
+  while(p.walk.length&&distance>0){
+   const node=p.walk[0],dx=node.x-x,dz=node.z-z,len=Math.hypot(dx,dz),step=len<=distance+.001?1:distance/len,nx=x+dx*step,nz=z+dz*step;
+   // Wait for another pet's care moment rather than walking through its bowl
+   // or its stationary body. An overlapping starting point may move outward.
+   if(pets.some(q=>q!==p&&q.care&&[[q.px,q.pz,.53],[q.care.x,q.care.z,.35]].some(([ox,oz,r])=>Math.hypot(nx-ox,nz-oz)<r&&Math.hypot(nx-ox,nz-oz)<Math.hypot(x-ox,z-oz))))break;
+   x=nx;z=nz;if(step===1){distance-=len;p.walk.shift();}else break;
+  }
   return {x,z};
  }
  let t=0,fxAt=-100,fxX=0,fxZ=0,fxY=0;
  function spark(x,z,y=.8,tone=0xf8c77a){fxX=x;fxZ=z;fxY=y;fxAt=t;for(const star of effects)star.material=color(tone,.12);}
+ const careDurations={feed:3.4,play:3.0},careCooldowns={feed:10.4,play:6.0};
+ function careReason(p,kind){
+  if(!p)return '돌봐 줄 펫이 없어요.';
+  if(p.towerPhase)return '캣타워에서 내려오면 함께할 수 있어요.';
+  if(p.care)return '지금은 이미 함께하고 있어요.';
+  if(t-p.petAt<1.65)return '잠시 쓰다듬고 나서 다시 해볼까요?';
+  if(t<(p.careNext?.[kind]||0))return kind==='feed'?'조금 쉬었다가 밥을 주세요.':'잠시 후 다시 놀아 주세요.';
+  return '';
+ }
+ function careStatus(id){
+  const p=pets.find(x=>x.id===id),feedReason=careReason(p,'feed'),playReason=careReason(p,'play');
+  return {busy:!!p?.care||!!p?.towerPhase,canStroke:!!p&&!p.care,canFeed:!feedReason,canPlay:!playReason,reason:feedReason||playReason,feedReason,playReason};
+ }
+ function carePosition(p,kind){
+  // Try the pet's current heading first. Leave space around the prop so no
+  // bowl or rolling ball intersects a shelf, bed, tower or another pet.
+  const distance=kind==='play'?(p.isDog?.64:.57):(p.isDog?.56:.48),steps=[0,.5,-.5,1,-1,1.5,-1.5,2];
+  const clear=(x,z)=>Math.abs(x)<6.66&&z>-5.55&&z<5.42&&!obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+(kind==='feed'?.23:.20))**2)&&pets.every(q=>q===p||(Math.hypot(x-q.px,z-q.pz)>.58&&(!q.care||Math.hypot(x-q.care.x,z-q.care.z)>.42)));
+  for(const offset of steps){
+   const yaw=p.yaw+offset*Math.PI/2,fx=Math.sin(yaw),fz=-Math.cos(yaw),x=p.px+fx*distance,z=p.pz+fz*distance,sw=kind==='play'?.13:.01;
+   if(clear(x,z)&&clear(x+fz*sw,z-fx*sw)&&clear(x-fz*sw,z+fx*sw))return {x,z,yaw,fx,fz};
+  }
+  return null;
+ }
+ function stopCare(p){
+  if(!p.care)return;
+  p.care.prop.root.visible=false;p.care=null;p.nextWander=Math.max(p.nextWander,t+2.5);
+ }
+ function beginCare(id,kind){
+  const p=pets.find(x=>x.id===id);if(careReason(p,kind))return false;
+  const pos=carePosition(p,kind);if(!pos)return false;
+  if(!p.careProps)p.careProps={};
+  const prop=p.careProps[kind]||(p.careProps[kind]=kind==='feed'?petBowl(scene,p.isDog):petToy(scene,p.isDog));
+  prop.root.visible=true;prop.root.position.set(pos.x,kind==='play'?.13:.005,pos.z);prop.root.rotation.set(0,0,0);
+  if(prop.kibble)prop.kibble.forEach(k=>k.visible=true);
+  p.care={...pos,kind,prop,at:t,duration:careDurations[kind]};p.careNext={...(p.careNext||{}),[kind]:t+careCooldowns[kind]};
+  p.nextWander=Math.max(p.nextWander,t+careDurations[kind]+2.5);
+  spark(pos.x,pos.z,kind==='feed'?.23:.31,kind==='feed'?0xf4cc9b:0xeab3d9);return true;
+ }
  function update(dt,night=false){
   dt=Math.max(0,Math.min(4,dt));t+=dt;
   for(const [idx,p] of pets.entries()){
    let elev=0,x=p.px,z=p.pz,speed=0;
-   const petting=t-p.petAt<1.8;
-   if(p===towerPet&&p.towerPhase){
+   const petting=t-p.petAt<1.8;let eat=0,play=0,careTime=0;
+   if(p.care){
+    const c=p.care;careTime=t-c.at;
+    if(careTime>=c.duration){spark(p.px,p.pz,.61,0xf1bacf);stopCare(p);}
+    else{
+     p.yaw+=Math.atan2(Math.sin(c.yaw-p.yaw),Math.cos(c.yaw-p.yaw))*Math.min(1,dt*10);
+     const strength=Math.max(0,Math.min(1,(careTime-.18)/.46,(c.duration-careTime)/.45));
+     if(c.kind==='feed'){
+      eat=strength;const remain=Math.max(0,Math.ceil(9*(1-Math.max(0,careTime-.62)/(c.duration-1.02))));
+      for(let k=0;k<c.prop.kibble.length;k++)c.prop.kibble[k].visible=k<remain;
+     }else{
+      play=strength;const swing=Math.sin(careTime*5.2)*.13*strength;
+      c.prop.root.position.set(c.x+c.fz*swing,.13+.11*Math.abs(Math.sin(careTime*8.5))*strength,c.z-c.fx*swing);
+      c.prop.root.rotation.x=careTime*3.5;c.prop.root.rotation.z=careTime*2.2;
+     }
+    }
+   }else if(p===towerPet&&p.towerPhase){
     if(p.towerPhase==='approach'){
      ({x,z}=advance(p,dt*2.35));speed=1;
      if(!p.walk.length){p.towerPhase='jumpUp';p.jumpAt=t;p.jumpX=x;p.jumpZ=z;}
@@ -1365,7 +1447,7 @@ export function makeSocialWorld(kind,roomInput){
    const moved=Math.hypot(x-p.px,z-p.pz);
    if(moved>.0002){const desired=Math.PI-Math.atan2(x-p.px,z-p.pz);p.yaw+=Math.atan2(Math.sin(desired-p.yaw),Math.cos(desired-p.yaw))*Math.min(1,dt*8);}
    p.px=x;p.pz=z;p.elevation=elev;p.marker.x=x;p.marker.z=z;p.marker.h=p.markerBaseHeight+elev;
-   p.actor.update(dt,{x,z,yaw:p.yaw,speed:moved>.0002?speed:0,elevation:elev,interact:petting?Math.sin(Math.PI*Math.max(0,(t-p.petAt)/1.8)):0,win:t-p.petAt<1.6});
+   p.actor.update(dt,{x,z,yaw:p.yaw,speed:moved>.0002?speed:0,elevation:elev,interact:petting?Math.sin(Math.PI*Math.max(0,(t-p.petAt)/1.8)):0,win:t-p.petAt<1.6,eat,play,careTime});
   }
   for(const m of motions.values()){const u=t-m.at,k=u>=0&&u<1.1?Math.sin(Math.PI*u/1.1):0;m.obj.position.y=m.y+(m.effect==='hop'?k*.19:0);m.obj.rotation.z=m.rz+(m.effect==='sway'?Math.sin(u*11)*k*.075:0);}
   effects.forEach((o,i)=>{const u=(t-fxAt)-(i%4)*.10;o.visible=u>0&&u<1.3;if(o.visible){const a=i*2.4,r=.18+u*.52;o.position.set(fxX+Math.cos(a)*r,fxY+.65*u+Math.sin(a)*.18,fxZ+Math.sin(a)*r);o.scale.setScalar(.10+.08*Math.sin(u*Math.PI/1.3));o.rotation.z=t*1.4+i;}});
@@ -1376,8 +1458,11 @@ export function makeSocialWorld(kind,roomInput){
  }
  return {scene,spots,pets,obstacles,update,towerPet,seats,pickSpot,
  focusPet(id){const p=pets.find(p=>p.id===id);if(p)p.focusUntil=t+8;},
- pet(id){const p=pets.find(p=>p.id===id);if(p){p.petAt=t;p.nextWander=Math.max(p.nextWander,t+3);spark(p.px,p.pz,.6+p.elevation,0xefb3c8);}},
- tower(){const p=towerPet;if(!p)return null;if(p.towerPhase&&p.towerPhase!=='perched')return p.atTower;
+ pet(id){const p=pets.find(p=>p.id===id);if(!p||p.care)return false;p.petAt=t;p.nextWander=Math.max(p.nextWander,t+3);spark(p.px,p.pz,.6+p.elevation,0xefb3c8);return true;},
+ petCareStatus:careStatus,
+ feedPet(id){return beginCare(id,'feed');},
+ playPet(id){return beginCare(id,'play');},
+ tower(){const p=towerPet;if(!p)return null;if(p.care)stopCare(p);if(p.towerPhase&&p.towerPhase!=='perched')return p.atTower;
   p.atTower=!p.atTower;p.towerAt=t;p.walk=[];
   if(p.atTower){p.returnTo={x:p.px,z:p.pz};p.walk=petPath(p,towerApproach);if(!p.walk.length&&Math.hypot(p.px-towerApproach.x,p.pz-towerApproach.z)>.18){p.atTower=false;return false;}p.towerPhase='approach';}
   else{p.towerPhase='jumpDown';p.jumpAt=t;}
