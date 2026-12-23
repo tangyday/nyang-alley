@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import {safeRoom} from './src/decor.js';
+import {appendBookNote,setBookArchived} from './src/guestbook.js';
 
 const TERMS='2026-12-22-v1', RETENTION=30*86400000, SESSION_AGE=30*86400000;
 const SESSION_COOKIE='__Host-nyang_session';
@@ -136,7 +137,7 @@ export class AlleyWorld extends DurableObject {
    if(op==='remember'){if(!this.limit('remember:'+a.id,4))return err(429,'잠시 후 다시 시도해 주세요.');return reply(200,await this.issue(a))}
    if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');a.room=safeRoom(d.room);await this.persist();return reply(200,profile(a))}
    if(op==='look'){a.look=safeLook(d.look);await this.persist();return reply(200,profile(a))}
-   if(['guestbook','guestbook-write','guestbook-delete'].includes(op)){
+   if(['guestbook','guestbook-write','guestbook-delete','guestbook-archive'].includes(op)){
     const home=typeof d.home==='string'?this.accounts[d.home]:null;
     if(!home||home.suspended||!this.allowed(a,'home:'+home.id))return err(403,'친구의 방에서만 방명록을 이용할 수 있어요.');
     if(home.id!==a.id&&s.scene!=='home:'+home.id)return err(403,'친구 집으로 방문한 뒤 방명록을 열어 주세요.');
@@ -151,7 +152,16 @@ export class AlleyWorld extends DurableObject {
       if(this.accounts[home.id]!==home||this.accounts[a.id]!==a||!this.allowed(a,'home:'+home.id))throw Error('book access');
       const entries=(await tx.get(key))||[];
       if(entries.some(e=>e.author===a.id&&Date.now()-e.at<10000))throw Error('book rate');
-      await tx.put(key,[entry,...entries].slice(0,30));
+      await tx.put(key,appendBookNote(entries,entry));
+     });
+    }else if(op==='guestbook-archive'){
+     if(home.id!==a.id)return err(403,'내 방명록만 보관할 수 있어요.');
+     if(typeof d.entryId!=='string'||typeof d.archived!=='boolean')return err(400,'보관할 인사를 확인해 주세요.');
+     if(!this.limit('book-archive:'+a.id,60))return err(429,'잠시 후 다시 시도해 주세요.');
+     await this.ctx.storage.transaction(async tx=>{
+      if(this.accounts[home.id]!==home||this.accounts[a.id]!==a)throw Error('book access');
+      const entries=(await tx.get(key))||[];
+      await tx.put(key,setBookArchived(entries,d.entryId,d.archived));
      });
     }else if(op==='guestbook-delete'){
      const entries=await this.readBook(home.id),entry=entries.find(e=>e.id===d.entryId);
@@ -161,7 +171,7 @@ export class AlleyWorld extends DurableObject {
     // The room owner sees all incoming notes; visitors see only their own notes.
     const entries=await this.readBook(home.id);
     if(!this.allowed(a,'home:'+home.id)||home.id!==a.id&&s.scene!=='home:'+home.id)return err(403,'방문할 수 없는 공간이에요.');
-    const visible=entries.filter(e=>{const writer=this.accounts[e.author];return writer&&!writer.suspended&&!this.blocked(a,writer)&&(home.id===a.id||e.author===a.id);}).map(e=>({id:e.id,author:e.author,name:this.accounts[e.author].name,message:e.message,at:e.at,canDelete:home.id===a.id||e.author===a.id,canReport:home.id===a.id&&e.author!==a.id}));
+    const visible=entries.filter(e=>{const writer=this.accounts[e.author];return writer&&!writer.suspended&&!this.blocked(a,writer)&&(home.id===a.id||e.author===a.id);}).map(e=>({id:e.id,author:e.author,name:this.accounts[e.author].name,message:e.message,at:e.at,archived:e.archived===true,archivedAt:e.archivedAt||null,canArchive:home.id===a.id,canDelete:home.id===a.id||e.author===a.id,canReport:home.id===a.id&&e.author!==a.id}));
     return reply(200,{home:home.id,name:home.name,owner:home.id===a.id,entries:visible});
    }
    if(op==='friend'){
@@ -217,7 +227,7 @@ export class AlleyWorld extends DurableObject {
    }
    if(op==='state')return reply(200,this.snapshot(a,s));
    return err(404,'지원하지 않는 기능이에요.');
-  }catch(e){if(e?.message==='book rate')return err(429,'잠시 후 다시 인사를 남겨 주세요.');if(e?.message==='book access')return err(403,'방문할 수 없는 공간이에요.');console.error('Alley API error',e?.name);return err(400,'요청을 처리할 수 없어요.')}
+  }catch(e){if(e?.message==='book rate')return err(429,'잠시 후 다시 인사를 남겨 주세요.');if(e?.message==='book access')return err(403,'방문할 수 없는 공간이에요.');if(e?.message==='book missing')return err(404,'선택한 방명록이 없어요.');if(e?.message==='book archive full')return err(409,'보관함이 가득 찼어요. 보관한 인사를 하나 꺼내거나 삭제해 주세요.');if(e?.message==='book recent full')return err(409,'받은 인사가 가득 찼어요. 먼저 인사를 하나 보관하거나 삭제해 주세요.');console.error('Alley API error',e?.name);return err(400,'요청을 처리할 수 없어요.')}
  }
 }
 

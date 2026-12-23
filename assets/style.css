@@ -140,8 +140,8 @@ html.restoring-session #cover{visibility:hidden}
 .room-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .room-tabs button{padding:6px 3px;font-family:system-ui,"Malgun Gothic",sans-serif;font-size:.78rem}
 .map-time{font-family:system-ui,"Malgun Gothic",sans-serif;font-size:.76rem;font-weight:400}
-.map-account-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:14px;margin-top:12px;border-top:1px solid #d7dfcd}
-.map-account-actions button{min-width:0;padding:8px 4px;border-radius:12px;font-family:system-ui,"Malgun Gothic",sans-serif;font-size:.82rem}
+.map-account-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:14px;margin-top:12px;border-top:1px solid #d7dfcd}
+.map-account-actions button{min-width:0;padding:8px 4px;border-radius:12px;font-family:SnowBody,"Malgun Gothic",system-ui,sans-serif;font-size:.9rem}
 .map-account-actions button:first-child{background:#3e674e;border-color:#345a44;color:#fffaf0}
 .map-account-actions .danger-action{color:#976673;background:#f8ede9;border-color:#dbc4ba}
 .guestbook-form{padding:10px 12px;background:#ecf2e5;border:1px solid #c7d7bd;border-radius:14px;margin:9px 0 15px}
@@ -152,7 +152,7 @@ html.restoring-session #cover{visibility:hidden}
 .guestbook-message{white-space:pre-wrap;overflow-wrap:anywhere;font-family:SnowBody,system-ui,sans-serif;line-height:1.55}
 .guestbook-actions{display:flex;justify-content:flex-end;gap:5px}
 .guestbook-actions button{font-family:system-ui,sans-serif;font-size:.72rem;min-height:30px;padding:4px 9px;border-radius:9px}
-@media(max-width:740px){.room-tabs button{font-size:.70rem}.map-account-actions button{font-size:.76rem}}
+@media(max-width:740px){.room-tabs button{font-size:.70rem}.map-account-actions button{font-size:.86rem}}
 
 /* Landscape phone mode. Portrait and normal PC layouts remain unchanged. */
 @media (orientation:landscape) and (min-width:550px) and (pointer:coarse),
@@ -276,3 +276,35 @@ html.nyang-standalone #tip{top:44px}
  html.nyang-standalone #game{--land-top:4px}
  html.nyang-standalone #tip{top:40px}
 }
+
+/* A readable, independently scrollable friend list. Account and safety links
+   remain reachable from the main popup scroll area below the cards. */
+.friends-list-heading{display:flex;justify-content:space-between;align-items:center;margin:15px 0 6px;padding:0 2px}
+.friends-list-heading strong{font-size:1.07rem;color:#425f4b}
+.friends-count{font-family:system-ui,sans-serif;color:#64836a;font-size:.75rem}
+.friends-list{max-height:46vh;max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior-y:auto;scrollbar-width:thin;scrollbar-color:#b6cbb5 #f6f4eb;padding:2px 5px 2px 1px;outline-offset:2px;-webkit-overflow-scrolling:touch}
+.friends-list::-webkit-scrollbar{width:6px}
+.friends-list::-webkit-scrollbar-thumb{border-radius:6px;background:#b6cbb5}
+.friends-list::-webkit-scrollbar-track{background:#f6f4eb}
+.friend-card{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:11px 12px;border:1px solid #c4d4bd;border-radius:14px;background:#fffdf6;margin:0 0 8px;box-shadow:0 2px 4px #496a4210}
+.friend-card:last-child{margin-bottom:0}
+.friend-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.friend-card .friend-name{font-family:SnowBody,"Malgun Gothic",system-ui,sans-serif;font-weight:700;font-size:1rem;color:#385d45;overflow-wrap:anywhere;min-width:0}
+.friend-card .friend-status{font-family:system-ui,sans-serif;flex:none;white-space:nowrap;flex-basis:auto;font-size:.68rem;line-height:1.3;color:#757a72;background:#f0f1e9;border-radius:999px;padding:4px 7px}
+.friend-status:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#9da39b;margin-right:4px;vertical-align:1px}
+.friend-card .friend-status.online{color:#477252;background:#e2f3db}
+.friend-status.online:before{background:#65a176}
+.friend-card-actions,.friend-card-tools{display:flex;gap:6px;flex-wrap:wrap}
+.friend-card-actions button{flex:1;min-height:34px;border-color:#b7ceaf;background:#eef5e6;color:#43654c;font-size:.79rem}
+.friend-card-tools button{padding:3px 8px;min-height:27px;border-color:#e8e0d3;background:#fffaf1;color:#7e7568;font-size:.7rem}
+@media(max-width:740px){.friend-card{padding:10px}.friend-card .friend-name{font-size:.95rem}}
+@media(orientation:landscape) and (max-height:520px){.friends-list{max-height:43vh}.friend-card{gap:5px;padding:8px 10px}}
+
+.guestbook-guide{display:flex;flex-direction:column;gap:4px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;margin:5px 0 12px}
+.guestbook-guide span{display:block}
+.book-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 13px}
+.book-tabs button{min-width:0;min-height:37px;font-family:SnowBody,system-ui,sans-serif;font-size:.82rem;padding:6px 8px;border-radius:11px}
+.book-tabs button[aria-pressed=true]{background:#e3efdf;color:#42634e;border-color:#9ab79c;font-weight:700}
+.guestbook-note.is-archived{border-left-color:#d6b2b5;background:#fffaf6}
+.book-saved{display:inline-block;color:#a37180;font-family:system-ui,sans-serif;font-size:.71rem;line-height:1.4;margin:4px 0 0}
+.guestbook-actions .book-archive-action{margin-right:auto;background:#ecf3e5;border-color:#c0d3bb;color:#42634e}

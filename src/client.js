@@ -243,10 +243,14 @@ function exitGame(){
  save();hideRotateHint();allowExit=true;active=false;stopBackWatcher();clearInput();close();$('hud').hidden=true;$('tip').hidden=true;$('controls').hidden=true;$('chat-panel').hidden=true;
  // Native Activity closes directly. Do not render a second game-ended popup.
  try{if(typeof window.NyangNative?.finishGame==='function'){window.NyangNative.finishGame();return;}}catch{}
- const q=overlay('ended','게임이 종료됐어요.');safeText(q,'p','다음에 다시 만나요!', 'muted');button(q,'다시 접속하기',()=>start(account?ownHome():undefined),'primary full');
- // If the embedded browser has a previous page, return there. Otherwise the
- // ended screen remains instead of leaving the player on a frozen game.
- if(history.state?.nyangGuard&&history.length>backGuardDepth+1){try{history.go(-(backGuardDepth+1));}catch{}}
+ // Never show an additional "game ended" modal in a browser or embedded
+ // Nyamplay WebView. Close a child window or unwind the guarded history.
+ // If the host cannot close or navigate back, return to the game catalogue.
+ const exitUrl=location.href;
+ const fallback=setTimeout(()=>{if(allowExit&&!active&&location.href===exitUrl)location.replace('https://nyamplay.pages.dev/');},280);
+ window.addEventListener('pagehide',()=>clearTimeout(fallback),{once:true});
+ if(history.state?.nyangGuard&&history.length>backGuardDepth+1){try{history.go(-(backGuardDepth+1));return;}catch{}}
+ try{window.close();}catch{}
 }
 function exitPanel(){
  if(!active||openKind==='exit')return;
@@ -372,7 +376,7 @@ $('avatar-btn').onclick=customizeMenu;
 function mapPanel(){const b=overlay('map','마을 지도');safeText(b,'p','어디로 산책할까요?','muted');const cards=document.createElement('div');cards.className='cards';b.append(cards);for(const [id,ico,desc] of [['snow','❄️','눈송이와 반짝이는 크리스마스 트리'],['forest','🌿','햇살과 초록빛 나무가 있는 아늑한 숲'],['cherry','🌸','꽃잎이 흩날리는 분홍빛 골목'],['home','🏠','반려동물과 캣타워가 있는 내 다락방']]){const el=button(cards,'',()=>{close();enter(id);updateAtmosphere()},'map-card');safeText(el,'span',ico,'ico');const text=document.createElement('span');el.append(text);safeText(text,'strong',placeNames[id]);safeText(text,'small',desc);}
  button(b,mode==='auto'?'시간: 실제 시각':mode==='day'?'시간: 낮':'시간: 밤',e=>{},'full map-time').onclick=e=>{mode=mode==='auto'?'day':mode==='day'?'night':'auto';updateAtmosphere();hud();mapPanel()};
  const menu=document.createElement('div');menu.className='map-account-actions';b.append(menu);
- button(menu,'종료',exitGame);button(menu,'로그아웃',logoutToCover);const del=button(menu,'계정 삭제',deleteAccountPanel,'danger-action');del.disabled=!account;if(!account)del.title='로그인 후 이용할 수 있어요.';
+ button(menu,'종료',exitGame);button(menu,'로그아웃',logoutToCover);
 
 }
 $('map-btn').onclick=mapPanel;
@@ -394,7 +398,8 @@ const TERMS='2026-12-22-v1';
 function policyLinks(parent){const n=document.createElement('nav');n.className='safety-links';parent.append(n);for(const [id,label] of [['privacy-link','개인정보처리방침'],['terms-link','이용약관·운영정책'],['delete-link','계정 탈퇴'],['support-link','고객 문의']]){const a=document.createElement('a');a.textContent=label;a.href=$(id).href;n.append(a);}return n;}
 function reportPanel(f,messageId,guestbookId){const b=overlay('report','신고하기');safeText(b,'p',f.name+'님의 부적절한 행동을 신고합니다. 신고한 내용은 운영자가 확인하며 상대에게 신고자 정보를 알리지 않아요.','muted');const select=document.createElement('select');select.setAttribute('aria-label','신고 사유');for(const reason of ['괴롭힘·욕설','성적·부적절한 내용','개인정보 요구·사기','혐오·위협','기타'])safeText(select,'option',reason);b.append(select);const detail=document.createElement('textarea');detail.maxLength=300;detail.placeholder='추가 설명 (선택, 개인정보는 적지 마세요)';detail.setAttribute('aria-label','추가 설명');b.append(detail);const status=friendStatus(b,'');button(b,'신고 접수',async()=>{if(busy)return;busy=true;try{await api('report',{id:f.id,messageId,guestbookId,reason:select.value,detail:detail.value});toast('신고가 접수됐어요.');if(guestbookId)guestbookPanel();else friendsPanel()}catch(e){status.textContent=e.message}finally{busy=false}},'primary full');button(b,'취소',guestbookId?guestbookPanel:friendsPanel,'full');}
 function blockPanel(f){const b=overlay('block','친구 차단');safeText(b,'p',f.name+'님을 차단하면 서로 채팅하거나 친구 추가, 집 방문을 할 수 없어요. 친구 목록에서도 삭제됩니다.');button(b,'차단하기',async()=>{try{await api('block',{id:f.id});friends=friends.filter(x=>x.id!==f.id);blocks.push({id:f.id,name:f.name});for(const e of [...$('messages').children])if(e.dataset.sender===f.id)e.remove();if(place==='home:'+f.id)enter(ownHome(),true);friendsPanel();toast('친구를 차단했어요.')}catch(e){toast(e.message)}},'primary full');button(b,'취소',friendsPanel,'full');}
-async function guestbookPanel(){
+async function guestbookPanel(view='recent'){
+ view=view==='archive'?'archive':'recent';
  if(area!=='home'){toast('다락방에서 방명록을 볼 수 있어요.');return;}
  const b=overlay('guestbook','방명록');
  if(!account||place==='home:demo'){
@@ -407,11 +412,18 @@ async function guestbookPanel(){
   if(home!==account.id){const r=await api('move',{scene:visit,x:+p.x.toFixed(2),z:+p.z.toFixed(2),yaw:p.yaw,sitting});if(!alive())return;r.messages?.forEach(chatMessage);}
   const r=await api('guestbook',{home});if(!alive())return;
   $('modal-title').textContent=r.owner?'내 방명록':r.name+'님의 방명록';
-  info.textContent=r.owner?'친구들이 남긴 따뜻한 인사예요. 최신 30개가 저장돼요.':'집주인에게 인사를 남겨 보세요. 내가 쓴 글만 볼 수 있어요.';
+  info.classList.add('guestbook-guide');info.replaceChildren();
+  if(r.owner){
+   safeText(info,'span','친구들이 남긴 따뜻한 인사예요.');
+   safeText(info,'span','받은 인사 30개, 보관함 30개까지 저장돼요.');
+  }else{
+   safeText(info,'span','집주인에게 따뜻한 인사를 남겨 보세요.');
+   safeText(info,'span','내가 쓴 글만 볼 수 있어요.');
+  }
   if(!r.owner){
    const form=document.createElement('form');form.className='guestbook-form';b.insertBefore(form,list);
    const ta=document.createElement('textarea');ta.maxLength=120;ta.required=true;ta.placeholder='오늘도 반가웠어! ♡';ta.setAttribute('aria-label','방명록 인사');form.append(ta);
-   safeText(form,'small','집주인에게만 전달되며 저장됩니다. 개인정보는 남기지 마세요.','muted');
+   safeText(form,'small','집주인에게만 전달되며 보관할 수 있어요. 내가 쓴 글은 삭제할 수 있어요. 개인정보는 남기지 마세요.','muted');
    const status=safeText(form,'p','','muted');status.setAttribute('role','status');
    const submit=button(form,'인사 남기기',()=>{},'primary full');submit.type='submit';
    form.onsubmit=async e=>{e.preventDefault();if(busy||!ta.value.trim()||!alive())return;busy=true;submit.disabled=true;
@@ -419,16 +431,31 @@ async function guestbookPanel(){
     catch(e){if(alive())status.textContent=e.message;}finally{busy=false;submit.disabled=false;}
    };
   }
-  if(!r.entries.length)safeText(list,'p',r.owner?'아직 남겨진 인사가 없어요.':'아직 남긴 인사가 없어요.','muted');
-  for(const note of r.entries){
-   const card=document.createElement('article');card.className='guestbook-note';list.append(card);
-   const head=document.createElement('div');head.className='guestbook-head';card.append(head);
-   safeText(head,'strong',note.name);safeText(head,'small',new Date(note.at).toLocaleDateString('ko-KR'),'muted');
-   safeText(card,'p',note.message,'guestbook-message');
-   const actions=document.createElement('div');actions.className='guestbook-actions';card.append(actions);
-   if(note.canReport){button(actions,'신고',()=>reportPanel({id:note.author,name:note.name},null,note.id));button(actions,'차단',()=>blockPanel({id:note.author,name:note.name}));}
-   if(note.canDelete)button(actions,'삭제',()=>{const q=overlay('book-delete','방명록 삭제');safeText(q,'p','선택한 인사를 삭제할까요?');const status=safeText(q,'p','','muted');button(q,'삭제하기',async()=>{if(busy)return;busy=true;try{await api('guestbook-delete',{home,entryId:note.id});toast('방명록을 삭제했어요.');guestbookPanel()}catch(e){status.textContent=e.message;}finally{busy=false;}},'primary full');button(q,'취소',guestbookPanel,'full');});
+  const recent=r.entries.filter(n=>!n.archived),archived=r.entries.filter(n=>n.archived).sort((a,b)=>(b.archivedAt||b.at)-(a.archivedAt||a.at));
+  let recentTab,archiveTab;
+  if(r.owner){
+   const tabs=document.createElement('div');tabs.className='book-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','방명록 보관함');b.insertBefore(tabs,list);
+   recentTab=button(tabs,'받은 인사 '+recent.length+'/30',()=>{view='recent';renderNotes();});
+   archiveTab=button(tabs,'보관함 '+archived.length+'/30',()=>{view='archive';renderNotes();});
   }
+  function renderNotes(){
+   list.replaceChildren();
+   if(recentTab){recentTab.setAttribute('aria-pressed',String(view==='recent'));archiveTab.setAttribute('aria-pressed',String(view==='archive'));}
+   const notes=r.owner?(view==='archive'?archived:recent):r.entries;
+   if(!notes.length)safeText(list,'p',r.owner?(view==='archive'?'아직 보관한 인사가 없어요.':'아직 남겨진 인사가 없어요.'):'아직 남긴 인사가 없어요.','muted');
+   for(const note of notes){
+    const card=document.createElement('article');card.className='guestbook-note'+(note.archived?' is-archived':'');list.append(card);
+    const head=document.createElement('div');head.className='guestbook-head';card.append(head);
+    safeText(head,'strong',note.name);safeText(head,'small',new Date(note.at).toLocaleDateString('ko-KR'),'muted');
+    if(note.archived)safeText(card,'small','♡ 보관된 인사','book-saved');
+    safeText(card,'p',note.message,'guestbook-message');
+    const actions=document.createElement('div');actions.className='guestbook-actions';card.append(actions);
+    if(note.canArchive)button(actions,note.archived?'꺼내기':'보관',async()=>{if(busy)return;busy=true;try{await api('guestbook-archive',{home,entryId:note.id,archived:!note.archived});if(alive()){toast(note.archived?'받은 인사로 옮겼어요.':'보관함에 소중히 저장했어요.');guestbookPanel(view)}}catch(e){if(alive())toast(e.message)}finally{busy=false}},'book-archive-action');
+    if(note.canReport){button(actions,'신고',()=>reportPanel({id:note.author,name:note.name},null,note.id));button(actions,'차단',()=>blockPanel({id:note.author,name:note.name}));}
+    if(note.canDelete)button(actions,'삭제',()=>{const q=overlay('book-delete','방명록 삭제');safeText(q,'p','선택한 인사를 삭제할까요?');const status=safeText(q,'p','','muted');button(q,'삭제하기',async()=>{if(busy)return;busy=true;try{await api('guestbook-delete',{home,entryId:note.id});toast('방명록을 삭제했어요.');guestbookPanel(view)}catch(e){status.textContent=e.message;}finally{busy=false;}},'primary full');button(q,'취소',()=>guestbookPanel(view),'full');});
+   }
+  }
+  renderNotes();
  }catch(e){if(alive()){info.textContent=e.message;button(b,'다시 시도',guestbookPanel,'primary full');}}
 }
 function authPanel(preferred='login',entry=false){
@@ -499,9 +526,22 @@ function friendsPanel(){
  safeText(b,'p','서로 친구가 되려면 초대 코드를 공유해요. 친구만 같은 마을과 집에서 만날 수 있어요.','muted');
  const row=document.createElement('div');row.className='form-row';b.append(row);const code=field(row,'친구 초대 코드');code.maxLength=12;
  button(row,'친구 추가',async()=>{try{const f=await api('friend',{code:code.value});const s=await api('state');friends=s.friends;blocks=s.blocks||[];friendsPanel();toast(f.name+'님과 친구가 되었어요.');}catch(e){toast(e.message)}},'primary');
- safeText(b,'strong','내 친구');
+ const heading=document.createElement('div');heading.className='friends-list-heading';b.append(heading);
+ safeText(heading,'strong','내 친구');safeText(heading,'span',friends.length+'명','friends-count');
  if(!friends.length)safeText(b,'p','아직 연결된 친구가 없어요.','muted');
- for(const f of friends){const el=document.createElement('div');el.className='friend-row';b.append(el);safeText(el,'span',f.name+(f.online?' · 접속 중':' · 오프라인'));button(el,'집 방문',()=>{close();enter('home:'+f.id);updateAtmosphere()});if(f.online&&['snow','forest','cherry'].includes(f.scene))button(el,'같은 마을',()=>{close();enter(f.scene);updateAtmosphere()});button(el,'신고',()=>reportPanel(f));button(el,'차단',()=>blockPanel(f));button(el,'삭제',async()=>{try{await api('remove',{id:f.id});friends=friends.filter(x=>x.id!==f.id);friendsPanel()}catch(e){toast(e.message)}});}
+ else{
+  const list=document.createElement('div');list.className='friends-list';list.setAttribute('aria-label','친구 목록');list.setAttribute('role','region');list.tabIndex=0;b.append(list);
+  for(const f of friends){
+   const el=document.createElement('div');el.className='friend-row friend-card';list.append(el);
+   const head=document.createElement('div');head.className='friend-card-head';el.append(head);
+   safeText(head,'strong',f.name,'friend-name');safeText(head,'span',f.online?'접속 중':'오프라인','friend-status'+(f.online?' online':''));
+   const actions=document.createElement('div');actions.className='friend-card-actions';el.append(actions);
+   button(actions,'집 방문',()=>{close();enter('home:'+f.id);updateAtmosphere()},'friend-visit');
+   if(f.online&&['snow','forest','cherry'].includes(f.scene))button(actions,'같은 마을',()=>{close();enter(f.scene);updateAtmosphere()},'friend-meet');
+   const tools=document.createElement('div');tools.className='friend-card-tools';el.append(tools);
+   button(tools,'신고',()=>reportPanel(f));button(tools,'차단',()=>blockPanel(f));button(tools,'삭제',async()=>{try{await api('remove',{id:f.id});friends=friends.filter(x=>x.id!==f.id);friendsPanel()}catch(e){toast(e.message)}});
+  }
+ }
  if(blocks.length){safeText(b,'strong','차단한 사용자');for(const f of blocks){const row=document.createElement('div');row.className='friend-row';b.append(row);safeText(row,'span',f.name);button(row,'차단 해제',async()=>{try{await api('unblock',{id:f.id});blocks=blocks.filter(x=>x.id!==f.id);friendsPanel();toast('차단을 해제했어요.')}catch(e){toast(e.message)}});button(row,'신고',()=>reportPanel(f));}}
  bottom();
 }
