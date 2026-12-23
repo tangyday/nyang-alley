@@ -41,11 +41,22 @@ export class AlleyWorld extends DurableObject {
  }
  newPresence(id){return{id,last:0,scene:'home:'+id,x:0,z:3.8,yaw:0,queue:[],chatAt:0,sitting:false}}
  async persist(){await this.ctx.storage.put('accounts',this.accounts)}
+ bookKey(id){return 'guestbook:'+id}
+ async readBook(id){return (await this.ctx.storage.get(this.bookKey(id)))||[];}
+ async removeBookEntry(home,id){const key=this.bookKey(home);await this.ctx.storage.transaction(async tx=>{const entries=(await tx.get(key))||[];const next=entries.filter(e=>e.id!==id);if(next.length)await tx.put(key,next);else await tx.delete(key)});}
+ async clearBookAuthor(home,author){const key=this.bookKey(home);await this.ctx.storage.transaction(async tx=>{const entries=(await tx.get(key))||[];const next=entries.filter(e=>e.author!==author);if(next.length!==entries.length){if(next.length)await tx.put(key,next);else await tx.delete(key)}});}
+ async eraseBookData(id){
+  // One bounded record per home: remove both the account's received notes and all notes it wrote.
+  await this.ctx.storage.delete(this.bookKey(id));
+  const records=await this.ctx.storage.list({prefix:'guestbook:'});
+  for(const [key,entries] of records){if(Array.isArray(entries)&&entries.some(e=>e.author===id))await this.clearBookAuthor(key.slice('guestbook:'.length),id);}
+ }
+
  async persistSafety(){await this.ctx.storage.put({reports:this.reports,tickets:this.tickets});if((this.reports.length||this.tickets.length)&&!(await this.ctx.storage.getAlarm()))await this.ctx.storage.setAlarm(Date.now()+86400000)}
  async alarm(){const cutoff=Date.now()-RETENTION;this.reports=this.reports.filter(r=>r.at>cutoff);this.tickets=this.tickets.filter(r=>r.at>cutoff);await this.ctx.storage.put({reports:this.reports,tickets:this.tickets});if(this.reports.length||this.tickets.length)await this.ctx.storage.setAlarm(Date.now()+86400000)}
  blocked(a,b){return !!b&&((a.blocks||[]).includes(b.id)||(b.blocks||[]).includes(a.id))}
  unlink(a,b){a.friends=a.friends.filter(x=>x!==b.id);b.friends=b.friends.filter(x=>x!==a.id);for(const t of this.sessions.values()){if(t.id===a.id||t.id===b.id)t.queue=t.queue.filter(m=>m.id!== (t.id===a.id?b.id:a.id))}}
- async erase(a){for(const b of Object.values(this.accounts)){b.friends=b.friends.filter(x=>x!==a.id);b.blocks=(b.blocks||[]).filter(x=>x!==a.id)}for(const [k,t] of this.sessions){if(t.id===a.id)this.sessions.delete(k);else t.queue=t.queue.filter(m=>m.id!==a.id)}for(const [k,m] of this.recent)if(m.id===a.id||m.recipients.includes(a.id))this.recent.delete(k);this.reports=this.reports.filter(r=>r.from!==a.id&&r.target!==a.id);this.tickets=this.tickets.filter(t=>t.account!==a.key);delete this.accounts[a.id];await this.persist();await this.persistSafety()}
+ async erase(a){for(const b of Object.values(this.accounts)){b.friends=b.friends.filter(x=>x!==a.id);b.blocks=(b.blocks||[]).filter(x=>x!==a.id)}for(const [k,t] of this.sessions){if(t.id===a.id)this.sessions.delete(k);else t.queue=t.queue.filter(m=>m.id!==a.id)}for(const [k,m] of this.recent)if(m.id===a.id||m.recipients.includes(a.id))this.recent.delete(k);this.reports=this.reports.filter(r=>r.from!==a.id&&r.target!==a.id);this.tickets=this.tickets.filter(t=>t.account!==a.key);delete this.accounts[a.id];await this.persist();await this.eraseBookData(a.id);await this.persistSafety()}
 
  cleanup(){
   const now=Date.now();if(now-this.lastCleanup<60000)return;this.lastCleanup=now;
@@ -87,6 +98,7 @@ export class AlleyWorld extends DurableObject {
     const secret=this.env.MODERATION_SECRET,provided=request.headers.get('authorization')||'';
     if(!secret||secret.length<32||!this.limit('admin:'+ip,30)||!equal(await sha(provided),await sha('Bearer '+secret)))return err(403,'관리자 인증을 확인해 주세요.');
     if(d.action==='list')return reply(200,{reports:this.reports,tickets:this.tickets});
+    if(d.action==='remove-guestbook'){const report=this.reports.find(r=>r.id===d.id&&r.guestbookId&&r.guestbookHome);if(!report)return err(404,'방명록 신고가 없어요.');await this.removeBookEntry(report.guestbookHome,report.guestbookId);return reply(200,{ok:true})}
     if(d.action==='resolve'){this.reports=this.reports.filter(r=>r.id!==d.id);this.tickets=this.tickets.filter(r=>r.id!==d.id);await this.persistSafety();return reply(200,{ok:true})}
     if(d.action==='suspend'||d.action==='restore'){const b=this.accounts[d.target];if(!b)return err(404,'계정이 없어요.');b.suspended=d.action==='suspend';if(b.suspended){if(b.sessionHash)this.sessions.delete(b.sessionHash);delete b.sessionHash;delete b.expires;}await this.persist();return reply(200,{ok:true})}
     return err(400,'관리 작업을 확인해 주세요.');
@@ -124,6 +136,34 @@ export class AlleyWorld extends DurableObject {
    if(op==='remember'){if(!this.limit('remember:'+a.id,4))return err(429,'잠시 후 다시 시도해 주세요.');return reply(200,await this.issue(a))}
    if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');a.room=safeRoom(d.room);await this.persist();return reply(200,profile(a))}
    if(op==='look'){a.look=safeLook(d.look);await this.persist();return reply(200,profile(a))}
+   if(['guestbook','guestbook-write','guestbook-delete'].includes(op)){
+    const home=typeof d.home==='string'?this.accounts[d.home]:null;
+    if(!home||home.suspended||!this.allowed(a,'home:'+home.id))return err(403,'친구의 방에서만 방명록을 이용할 수 있어요.');
+    if(home.id!==a.id&&s.scene!=='home:'+home.id)return err(403,'친구 집으로 방문한 뒤 방명록을 열어 주세요.');
+    const key=this.bookKey(home.id);
+    if(op==='guestbook-write'){
+     if(home.id===a.id)return err(400,'친구의 방에만 방명록을 남길 수 있어요.');
+     const message=typeof d.message==='string'?d.message.trim():'';
+     if(!message||message.length>120||d.consent!==true)return err(400,'120자 이내의 인사를 작성해 주세요.');
+     if(!this.limit('book-write:'+a.id,5))return err(429,'잠시 후 방명록을 남겨 주세요.');
+     const entry={id:random(12),author:a.id,at:Date.now(),message};
+     await this.ctx.storage.transaction(async tx=>{
+      if(this.accounts[home.id]!==home||this.accounts[a.id]!==a||!this.allowed(a,'home:'+home.id))throw Error('book access');
+      const entries=(await tx.get(key))||[];
+      if(entries.some(e=>e.author===a.id&&Date.now()-e.at<10000))throw Error('book rate');
+      await tx.put(key,[entry,...entries].slice(0,30));
+     });
+    }else if(op==='guestbook-delete'){
+     const entries=await this.readBook(home.id),entry=entries.find(e=>e.id===d.entryId);
+     if(!entry||!(home.id===a.id||entry.author===a.id))return err(404,'삭제할 수 있는 방명록이 없어요.');
+     await this.removeBookEntry(home.id,entry.id);
+    }
+    // The room owner sees all incoming notes; visitors see only their own notes.
+    const entries=await this.readBook(home.id);
+    if(!this.allowed(a,'home:'+home.id)||home.id!==a.id&&s.scene!=='home:'+home.id)return err(403,'방문할 수 없는 공간이에요.');
+    const visible=entries.filter(e=>{const writer=this.accounts[e.author];return writer&&!writer.suspended&&!this.blocked(a,writer)&&(home.id===a.id||e.author===a.id);}).map(e=>({id:e.id,author:e.author,name:this.accounts[e.author].name,message:e.message,at:e.at,canDelete:home.id===a.id||e.author===a.id,canReport:home.id===a.id&&e.author!==a.id}));
+    return reply(200,{home:home.id,name:home.name,owner:home.id===a.id,entries:visible});
+   }
    if(op==='friend'){
     const code=typeof d.code==='string'?d.code.trim().toUpperCase():'',b=Object.values(this.accounts).find(x=>x.code===code);
     if(!b||b.id===a.id||b.suspended||this.blocked(a,b))return err(404,'친구의 초대 코드를 확인해 주세요.');
@@ -135,16 +175,19 @@ export class AlleyWorld extends DurableObject {
    }
    if(op==='block'||op==='unblock'){
     const b=this.accounts[d.id];if(!b||b.id===a.id)return err(404,'사용자를 찾을 수 없어요.');
-    a.blocks=a.blocks||[];if(op==='block'){if(a.blocks.length>=100&&!a.blocks.includes(b.id))return err(409,'차단 목록이 가득 찼어요.');if(!a.blocks.includes(b.id))a.blocks.push(b.id);this.unlink(a,b)}else a.blocks=a.blocks.filter(id=>id!==b.id);
+    a.blocks=a.blocks||[];if(op==='block'){if(a.blocks.length>=100&&!a.blocks.includes(b.id))return err(409,'차단 목록이 가득 찼어요.');if(!a.blocks.includes(b.id))a.blocks.push(b.id);this.unlink(a,b);await this.clearBookAuthor(a.id,b.id);await this.clearBookAuthor(b.id,a.id)}else a.blocks=a.blocks.filter(id=>id!==b.id);
     await this.persist();return reply(200,{ok:true});
    }
    if(op==='report'){
     if(!this.limit('report:'+a.id,5))return err(429,'잠시 후 다시 시도해 주세요.');
-    const b=this.accounts[d.id],m=this.recent.get(d.messageId),evidence=m&&m.id===d.id&&m.recipients.includes(a.id)&&Date.now()-m.at<30*60000?m.message:'';
+    const b=this.accounts[d.id],m=this.recent.get(d.messageId);
+    const note=typeof d.guestbookId==='string'?(await this.readBook(a.id)).find(e=>e.id===d.guestbookId&&e.author===d.id):null;
+    const evidence=note?.message||(m&&m.id===d.id&&m.recipients.includes(a.id)&&Date.now()-m.at<30*60000?m.message:'');
+    if(d.guestbookId&&!note)return err(404,'신고할 방명록을 찾지 못했어요.');
     const reasons=['괴롭힘·욕설','성적·부적절한 내용','개인정보 요구·사기','혐오·위협','기타'];
     if(!b||b.id===a.id||!reasons.includes(d.reason)||(!a.friends.includes(b.id)&&!evidence&&!(a.blocks||[]).includes(b.id)))return err(400,'신고 대상과 사유를 확인해 주세요.');
     if(this.reports.length>=45)return err(503,'신고 접수량이 많아요. 잠시 후 다시 시도해 주세요.');
-    const id=random(12);this.reports.push({id,at:Date.now(),from:a.id,fromName:a.name,target:b.id,targetName:b.name,reason:d.reason,detail:typeof d.detail==='string'?d.detail.trim().slice(0,300):'',evidence});await this.persistSafety();return reply(201,{ok:true,id});
+    const id=random(12);this.reports.push({id,at:Date.now(),from:a.id,fromName:a.name,target:b.id,targetName:b.name,reason:d.reason,detail:typeof d.detail==='string'?d.detail.trim().slice(0,300):'',evidence,...(note?{guestbookId:note.id,guestbookHome:a.id}:{})});await this.persistSafety();return reply(201,{ok:true,id});
    }
    if(op==='rotate'){let code;do{code=random(6).toUpperCase()}while(Object.values(this.accounts).some(x=>x.code===code));a.code=code;await this.persist();return reply(200,profile(a))}
    if(op==='delete'){
@@ -174,13 +217,18 @@ export class AlleyWorld extends DurableObject {
    }
    if(op==='state')return reply(200,this.snapshot(a,s));
    return err(404,'지원하지 않는 기능이에요.');
-  }catch(e){console.error('Alley API error',e?.name);return err(400,'요청을 처리할 수 없어요.')}
+  }catch(e){if(e?.message==='book rate')return err(429,'잠시 후 다시 인사를 남겨 주세요.');if(e?.message==='book access')return err(403,'방문할 수 없는 공간이에요.');console.error('Alley API error',e?.name);return err(400,'요청을 처리할 수 없어요.')}
  }
 }
 
 export default {
  async fetch(request,env){
   const u=new URL(request.url);
+  // Fresh entry for embedded WebViews. Same origin preserves logins and room data.
+  // A temporary, non-cached redirect works with old Nyamplay links as well.
+  if((u.pathname==='/'||u.pathname==='/index.html')&&(request.method==='GET'||request.method==='HEAD')){
+   return new Response(null,{status:302,headers:{Location:'/play/','Cache-Control':'no-store, max-age=0'}});
+  }
   if(!u.pathname.startsWith('/api/'))return env.ASSETS.fetch(request);
   if(u.pathname==='/api/health'&&request.method==='GET')return reply(200,{ok:true,online:true,host:'cloudflare'});
   // Only the same site's frontend may use the JSON API from browsers.

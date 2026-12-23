@@ -124,7 +124,6 @@ function interact(s){
  const msg=world.react(s);
  if(msg){toast(msg);return;}
  const descriptions={
-  tea:['따뜻한 차','향긋한 차 한 모금. 마음이 조금 더 따뜻해지는 것 같아요.'],
   books:['작은 책장','여행 사진과 좋아하는 이야기책들이 차곡차곡 놓여 있어요.'],
   snowman:['눈사람과 인사','안녕! 눈사람이 환하게 미소 짓고 있는 것 같아요.'],
   gift:['선물 상자','리본을 살짝 열어 보니 작은 크리스마스 별 장식이 들어 있어요.'],
@@ -139,7 +138,7 @@ function move(dt){
  let dx=joy.x+(key.has('d')||key.has('arrowright')?1:0)-(key.has('a')||key.has('arrowleft')?1:0);
  let dz=joy.z+(key.has('s')||key.has('arrowdown')?1:0)-(key.has('w')||key.has('arrowup')?1:0);
  let x=dx*Math.cos(view)+dz*Math.sin(view),z=dz*Math.cos(view)-dx*Math.sin(view);
- if(Math.abs(x)+Math.abs(z)>.05){walk=null;if(sitting)stand();}
+ if(Math.abs(x)+Math.abs(z)>.05){walk=null;selectedSpot=null;if(sitting)stand();}
  if(walk){const node=walk.path[0];if(node&&Math.hypot(node[0]-p.x,node[1]-p.z)<.11)walk.path.shift();if(!walk.path.length){const spot=walk.spot;walk=null;if(spot){if(Math.hypot(p.x-spot.x,p.z-spot.z)<=spot.range+.14)interact(spot);else choose(spot);}return false;}x=walk.path[0][0]-p.x;z=walk.path[0][1]-p.z;}
  const len=Math.hypot(x,z);if(len<.015||sitting)return false;
  const step=Math.min(walk?len:Infinity,3.3*dt*Math.min(1,walk?1:len)),sx=x/len*step,sz=z/len*step;
@@ -152,6 +151,9 @@ function updateLabels(){
  if(!active||preview){for(const m of marks)m.b.hidden=true;for(const r of remotes.values())r.tag.hidden=true;return}
  const w=game.clientWidth,h=game.clientHeight,widePhone=landscapeLayout(),markerTop=widePhone?60:125,markerBottom=widePhone?62:100;let nearest=Infinity;near=null;
  for(const {spot:s} of marks){const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<=s.range+.08&&d<nearest){near=s;nearest=d}}
+ // Approach the seat from directly in front, not just either armrest.
+ // The book on the nearby table must not steal the sofa interaction.
+ if(area==='home'){const sofa=world.spots.find(s=>s.id==='sofa');if(sofa&&Math.abs(p.x-sofa.x)<=1.33&&p.z-sofa.z>=.6&&p.z-sofa.z<=1.72&&Math.hypot(p.x-sofa.x,p.z-sofa.z)<=sofa.range+.08)near=sofa;}
  if(selectedSpot&&Math.hypot(p.x-selectedSpot.x,p.z-selectedSpot.z)<=selectedSpot.range+.10)near=selectedSpot;else if(!walk)selectedSpot=null;
  for(const {spot:s,b} of marks){
   if(s!==near||sitting||openKind){b.hidden=true;continue}
@@ -359,9 +361,9 @@ function roomPanel(initialTab=0){
 }
 $('avatar-btn').onclick=customizeMenu;
 function mapPanel(){const b=overlay('map','마을 지도');safeText(b,'p','어디로 산책할까요?','muted');const cards=document.createElement('div');cards.className='cards';b.append(cards);for(const [id,ico,desc] of [['snow','❄️','눈송이와 반짝이는 크리스마스 트리'],['forest','🌿','햇살과 초록빛 나무가 있는 아늑한 숲'],['cherry','🌸','꽃잎이 흩날리는 분홍빛 골목'],['home','🏠','반려동물과 캣타워가 있는 내 다락방']]){const el=button(cards,'',()=>{close();enter(id);updateAtmosphere()},'map-card');safeText(el,'span',ico,'ico');const text=document.createElement('span');el.append(text);safeText(text,'strong',placeNames[id]);safeText(text,'small',desc);}
- button(b,mode==='auto'?'시간: 실제 시각':mode==='day'?'시간: 낮':'시간: 밤',e=>{},'full').onclick=e=>{mode=mode==='auto'?'day':mode==='day'?'night':'auto';updateAtmosphere();hud();mapPanel()};
+ button(b,mode==='auto'?'시간: 실제 시각':mode==='day'?'시간: 낮':'시간: 밤',e=>{},'full map-time').onclick=e=>{mode=mode==='auto'?'day':mode==='day'?'night':'auto';updateAtmosphere();hud();mapPanel()};
  const menu=document.createElement('div');menu.className='map-account-actions';b.append(menu);
- button(menu,'종료',exitPanel);button(menu,'로그아웃',logoutToCover);const del=button(menu,'계정 삭제',deleteAccountPanel,'danger-action');del.disabled=!account;if(!account)del.title='로그인 후 이용할 수 있어요.';
+ button(menu,'종료',exitGame);button(menu,'로그아웃',logoutToCover);const del=button(menu,'계정 삭제',deleteAccountPanel,'danger-action');del.disabled=!account;if(!account)del.title='로그인 후 이용할 수 있어요.';
 
 }
 $('map-btn').onclick=mapPanel;
