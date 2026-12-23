@@ -141,6 +141,7 @@ html.restoring-session #cover{visibility:hidden}
 .room-tabs button{padding:6px 3px;font-family:system-ui,"Malgun Gothic",sans-serif;font-size:.78rem}
 .map-account-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:14px;margin-top:12px;border-top:1px solid #d7dfcd}
 .map-account-actions button{min-width:0;padding:8px 4px;border-radius:12px;font-family:system-ui,"Malgun Gothic",sans-serif;font-size:.82rem}
+.map-account-actions button:first-child{background:#3e674e;border-color:#345a44;color:#fffaf0}
 .map-account-actions .danger-action{color:#976673;background:#f8ede9;border-color:#dbc4ba}
 .guestbook-form{padding:10px 12px;background:#ecf2e5;border:1px solid #c7d7bd;border-radius:14px;margin:9px 0 15px}
 .guestbook-form textarea{min-height:74px!important;resize:vertical}
