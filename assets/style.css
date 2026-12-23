@@ -337,3 +337,6 @@ html.nyang-standalone #tip{top:52px}
 .friend-pin svg{width:21px;height:21px;display:block;fill:#b4bcb1;stroke:#9aa699;stroke-width:.75;stroke-linejoin:round}
 .friend-pin[aria-pressed=true] svg{fill:#f1bf4e;stroke:#bf8d2a}
 .friend-pin:focus-visible{outline:2px solid #b7cbb1;outline-offset:1px}
+
+/* All three exit confirmation actions use the same readable body font. */
+#overlay[data-kind="exit"] #panel-body button{font-family:SnowBody,"Malgun Gothic",system-ui,sans-serif;font-weight:400}
