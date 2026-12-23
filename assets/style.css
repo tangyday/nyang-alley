@@ -344,3 +344,12 @@ html.nyang-standalone #tip{top:52px}
 /* Match the gameplay button lettering on the title screen, including resume. */
 #cover .entry-actions,#cover .entry-actions button,#cover .entry-signup button{font-family:SnowBody,"Malgun Gothic",system-ui,sans-serif;font-weight:400}
 #cover .entry-actions>button.primary{font-weight:700}
+
+/* Match the title screen's action button typography inside authentication. */
+#overlay[data-kind="auth"] #panel-body button{font-family:SnowBody,"Malgun Gothic",system-ui,sans-serif;font-weight:400}
+#overlay[data-kind="auth"] #panel-body button.primary{font-weight:700}
+/* Exit confirmation heading stays readable on a single line on narrow phones. */
+#overlay[data-kind="exit"] #modal-title{font-size:clamp(.95rem,5.4vw,1.4rem);line-height:1.22;white-space:nowrap;min-width:0;flex:1}
+#overlay[data-kind="exit"] #close{flex:0 0 35px}
+#overlay[data-kind="exit"] #panel-body button.primary{font-weight:700}
+#overlay[data-kind="map"] .map-account-actions button:first-child{font-weight:700}
