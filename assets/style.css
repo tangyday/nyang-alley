@@ -328,3 +328,10 @@ html.nyang-standalone #tip{top:44px}
 .friend-head-right{display:flex;justify-content:flex-end;align-items:center;gap:4px;flex-wrap:wrap;flex-shrink:0;max-width:60%}
 .friend-head-right .friend-meet{font-family:SnowBody,system-ui,sans-serif;min-height:24px;padding:3px 6px;border-radius:8px;font-size:.67rem;color:#43654c;background:#edf5e6;border-color:#b7ceaf}
 @media(max-width:360px){.friend-card{padding:8px}.friend-card-actions{gap:3px}.friend-card-actions button{padding:4px 2px;font-size:.71rem}}
+
+/* Favorites are private to the account and visually distinguish gray and gold. */
+.friend-title{display:flex;align-items:center;gap:5px;flex:1;min-width:0}
+.friend-card .friend-pin{display:grid;place-items:center;flex:0 0 28px;width:28px;min-height:28px;height:28px;padding:3px;background:transparent;border:0;border-radius:8px;color:#aeb7ac}
+.friend-pin svg{width:21px;height:21px;display:block;fill:#b4bcb1;stroke:#9aa699;stroke-width:.75;stroke-linejoin:round}
+.friend-pin[aria-pressed=true] svg{fill:#f1bf4e;stroke:#bf8d2a}
+.friend-pin:focus-visible{outline:2px solid #b7cbb1;outline-offset:1px}

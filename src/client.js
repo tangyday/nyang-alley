@@ -534,7 +534,18 @@ function friendsPanel(){
   for(const f of friends){
    const el=document.createElement('div');el.className='friend-row friend-card';list.append(el);
    const head=document.createElement('div');head.className='friend-card-head';el.append(head);
-   safeText(head,'strong',f.name,'friend-name');const status=document.createElement('div');status.className='friend-head-right';head.append(status);
+   const title=document.createElement('div');title.className='friend-title';head.append(title);safeText(title,'strong',f.name,'friend-name');
+   const pin=button(title,'',async()=>{
+    if(busy)return;busy=true;pin.disabled=true;const epoch=sessionEpoch;
+    try{const r=await api('friend-pin',{id:f.id,pinned:!f.pinned});if(sessionEpoch!==epoch||!account)return;
+     const ids=r.pinnedFriends||[];const byId=new Map(friends.map(x=>[x.id,x]));
+     const order=r.friendOrder||[...ids,...friends.filter(x=>!ids.includes(x.id)).map(x=>x.id)];friends=order.filter(id=>byId.has(id)).map(id=>({...byId.get(id),pinned:ids.includes(id)}));
+     if(openKind==='friends'){friendsPanel();toast(f.pinned?'친한 친구 고정을 해제했어요.':'친한 친구를 맨 위에 고정했어요.');}
+    }catch(e){toast(e.message)}finally{busy=false;pin.disabled=false;}
+   },'friend-pin');pin.setAttribute('aria-pressed',String(!!f.pinned));pin.setAttribute('aria-label',f.name+(f.pinned?' 친한 친구 고정 해제':' 친한 친구 고정'));pin.title=f.pinned?'친한 친구 고정 해제':'친한 친구 고정';
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+   const star=document.createElementNS('http://www.w3.org/2000/svg','path');star.setAttribute('d','M12 2.8 14.9 8.8 21.5 9.7 16.7 14.4 17.9 21 12 17.9 6.1 21 7.3 14.4 2.5 9.7 9.1 8.8Z');svg.append(star);pin.append(svg);
+   const status=document.createElement('div');status.className='friend-head-right';head.append(status);
    safeText(status,'span',f.online?'접속 중':'오프라인','friend-status'+(f.online?' online':''));
    if(f.online&&['snow','forest','cherry'].includes(f.scene))button(status,'같은 마을',()=>{close();enter(f.scene);updateAtmosphere()},'friend-meet');
    const actions=document.createElement('div');actions.className='friend-card-actions';el.append(actions);

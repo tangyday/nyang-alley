@@ -56,8 +56,8 @@ export class AlleyWorld extends DurableObject {
  async persistSafety(){await this.ctx.storage.put({reports:this.reports,tickets:this.tickets});if((this.reports.length||this.tickets.length)&&!(await this.ctx.storage.getAlarm()))await this.ctx.storage.setAlarm(Date.now()+86400000)}
  async alarm(){const cutoff=Date.now()-RETENTION;this.reports=this.reports.filter(r=>r.at>cutoff);this.tickets=this.tickets.filter(r=>r.at>cutoff);await this.ctx.storage.put({reports:this.reports,tickets:this.tickets});if(this.reports.length||this.tickets.length)await this.ctx.storage.setAlarm(Date.now()+86400000)}
  blocked(a,b){return !!b&&((a.blocks||[]).includes(b.id)||(b.blocks||[]).includes(a.id))}
- unlink(a,b){a.friends=a.friends.filter(x=>x!==b.id);b.friends=b.friends.filter(x=>x!==a.id);for(const t of this.sessions.values()){if(t.id===a.id||t.id===b.id)t.queue=t.queue.filter(m=>m.id!== (t.id===a.id?b.id:a.id))}}
- async erase(a){for(const b of Object.values(this.accounts)){b.friends=b.friends.filter(x=>x!==a.id);b.blocks=(b.blocks||[]).filter(x=>x!==a.id)}for(const [k,t] of this.sessions){if(t.id===a.id)this.sessions.delete(k);else t.queue=t.queue.filter(m=>m.id!==a.id)}for(const [k,m] of this.recent)if(m.id===a.id||m.recipients.includes(a.id))this.recent.delete(k);this.reports=this.reports.filter(r=>r.from!==a.id&&r.target!==a.id);this.tickets=this.tickets.filter(t=>t.account!==a.key);delete this.accounts[a.id];await this.persist();await this.eraseBookData(a.id);await this.persistSafety()}
+ unlink(a,b){a.friends=a.friends.filter(x=>x!==b.id);b.friends=b.friends.filter(x=>x!==a.id);a.pinnedFriends=(a.pinnedFriends||[]).filter(x=>x!==b.id);b.pinnedFriends=(b.pinnedFriends||[]).filter(x=>x!==a.id);for(const t of this.sessions.values()){if(t.id===a.id||t.id===b.id)t.queue=t.queue.filter(m=>m.id!== (t.id===a.id?b.id:a.id))}}
+ async erase(a){for(const b of Object.values(this.accounts)){b.friends=b.friends.filter(x=>x!==a.id);b.pinnedFriends=(b.pinnedFriends||[]).filter(x=>x!==a.id);b.blocks=(b.blocks||[]).filter(x=>x!==a.id)}for(const [k,t] of this.sessions){if(t.id===a.id)this.sessions.delete(k);else t.queue=t.queue.filter(m=>m.id!==a.id)}for(const [k,m] of this.recent)if(m.id===a.id||m.recipients.includes(a.id))this.recent.delete(k);this.reports=this.reports.filter(r=>r.from!==a.id&&r.target!==a.id);this.tickets=this.tickets.filter(t=>t.account!==a.key);delete this.accounts[a.id];await this.persist();await this.eraseBookData(a.id);await this.persistSafety()}
 
  cleanup(){
   const now=Date.now();if(now-this.lastCleanup<60000)return;this.lastCleanup=now;
@@ -79,7 +79,9 @@ export class AlleyWorld extends DurableObject {
  visible(a,s,b,t){return !!t&&!b.suspended&&!this.blocked(a,b)&&t.scene===s.scene&&(a.id===b.id||a.friends.includes(b.id)&&b.friends.includes(a.id))}
  snapshot(a,s){
   const players=[];for(const t of this.sessions.values()){const b=this.accounts[t.id];if(b&&t.id!==a.id&&Date.now()-t.last<15000&&this.visible(a,s,b,t))players.push({id:b.id,name:b.name,look:safeLook(b.look),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true})}
-  const friends=a.friends.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,online:!!t,scene:t?.scene||null,room:safeRoom(b.room)}});
+  const pins=(a.pinnedFriends||[]).filter(id=>a.friends.includes(id));
+  const ordered=[...pins,...a.friends.filter(id=>!pins.includes(id))];
+  const friends=ordered.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,pinned:pins.includes(id),online:!!t,scene:t?.scene||null,room:safeRoom(b.room)}});
   const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id)&&this.accounts[m.id]&&!this.blocked(a,this.accounts[m.id])&&!this.accounts[m.id].suspended);return{players,friends,messages,blocks:(a.blocks||[]).filter(id=>this.accounts[id]).map(id=>({id,name:this.accounts[id].name})),profile:profile(a),scene:s.scene}
  }
  async fetch(request){
@@ -116,7 +118,7 @@ export class AlleyWorld extends DurableObject {
      const salt=random(16),hash=await hashPassword(pw,salt);
      if(Object.values(this.accounts).some(x=>x.key===key))return err(409,'이미 사용 중인 이름이에요.');
      const id=crypto.randomUUID();let code;do{code=random(6).toUpperCase()}while(Object.values(this.accounts).some(x=>x.code===code));
-     a={id,key,name,salt,hash,iterations:100000,code,look:safeLook(d.look),room:safeRoom(d.room),friends:[],blocks:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
+     a={id,key,name,salt,hash,iterations:100000,code,look:safeLook(d.look),room:safeRoom(d.room),friends:[],pinnedFriends:[],blocks:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
      return reply(201,await this.issue(a));
     }
     const hash=await hashPassword(pw,a?.salt||'00000000000000000000000000000000',a?.iterations||100000);
@@ -180,8 +182,16 @@ export class AlleyWorld extends DurableObject {
     if(a.friends.length>=50||b.friends.length>=50)return err(409,'친구 목록이 가득 찼어요.');
     if(!a.friends.includes(b.id))a.friends.push(b.id);if(!b.friends.includes(a.id))b.friends.push(a.id);await this.persist();return reply(200,{id:b.id,name:b.name});
    }
+   if(op==='friend-pin'){
+    if(typeof d.id!=='string'||typeof d.pinned!=='boolean')return err(400,'고정할 친구를 확인해 주세요.');
+    const b=this.accounts[d.id];if(!b||b.suspended||!a.friends.includes(b.id)||!b.friends.includes(a.id)||this.blocked(a,b))return err(403,'친구만 고정할 수 있어요.');
+    if(!this.limit('friend-pin:'+a.id,60))return err(429,'잠시 후 다시 시도해 주세요.');
+    const pins=(a.pinnedFriends||[]).filter(id=>id!==b.id&&a.friends.includes(id));
+    a.pinnedFriends=d.pinned?[b.id,...pins].slice(0,50):pins;
+    await this.persist();return reply(200,{ok:true,pinnedFriends:a.pinnedFriends,friendOrder:[...a.pinnedFriends,...a.friends.filter(id=>!a.pinnedFriends.includes(id))]});
+   }
    if(op==='remove'){
-    const b=this.accounts[d.id];a.friends=a.friends.filter(x=>x!==d.id);if(b)b.friends=b.friends.filter(x=>x!==a.id);await this.persist();return reply(200,{ok:true});
+    const b=this.accounts[d.id];a.friends=a.friends.filter(x=>x!==d.id);a.pinnedFriends=(a.pinnedFriends||[]).filter(x=>x!==d.id);if(b){b.friends=b.friends.filter(x=>x!==a.id);b.pinnedFriends=(b.pinnedFriends||[]).filter(x=>x!==a.id);}await this.persist();return reply(200,{ok:true});
    }
    if(op==='block'||op==='unblock'){
     const b=this.accounts[d.id];if(!b||b.id===a.id)return err(404,'사용자를 찾을 수 없어요.');
