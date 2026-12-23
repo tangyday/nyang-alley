@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import {safeRoom} from './src/decor.js';
+import {safeRoom,roomRestSlots} from './src/decor.js';
 import {appendBookNote,setBookArchived} from './src/guestbook.js';
 
 const TERMS='2026-12-22-v1', RETENTION=30*86400000, SESSION_AGE=30*86400000;
@@ -12,7 +12,7 @@ const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0'))
 const random=(n)=>hex(crypto.getRandomValues(new Uint8Array(n)));
 const sha=async (s)=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)));
 const safeName=x=>typeof x==='string'?x.trim().normalize('NFKC').slice(0,18):'';
-const safeLook=p=>{p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;return {gender:p.gender==='male'?'male':'female',hair:i('hair',11,1),hairColor:i('hairColor',7,3),top:i('top',7,0),topColor:i('topColor',7,0),bottom:i('bottom',6,0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',3,0),hat:i('hat',4,0),hatColor:i('hatColor',7,2)}};
+const safeLook=p=>{p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;return {gender:p.gender==='male'?'male':'female',hair:i('hair',11,1),hairColor:i('hairColor',7,3),top:i('top',7,0),topColor:i('topColor',7,0),bottom:i('bottom',6,0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',3,0),hat:i('hat',4,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0)}};
 const profile=a=>({id:a.id,name:a.name,look:safeLook(a.look),room:safeRoom(a.room),code:a.code});
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 const err=(status,message)=>reply(status,{error:message});
@@ -46,7 +46,7 @@ export class AlleyWorld extends DurableObject {
    }
   });
  }
- newPresence(id){return{id,last:0,scene:'home:'+id,x:0,z:3.8,yaw:0,queue:[],chatAt:0,sitting:false}}
+ newPresence(id){return{id,last:0,scene:'home:'+id,x:0,z:3.8,yaw:0,queue:[],chatAt:0,sitting:false,rest:null}}
  async persist(){await this.ctx.storage.put('accounts',this.accounts)}
  bookKey(id){return 'guestbook:'+id}
  async readBook(id){return (await this.ctx.storage.get(this.bookKey(id)))||[];}
@@ -90,11 +90,11 @@ export class AlleyWorld extends DurableObject {
  visible(a,s,b,t){return !!t&&!b.suspended&&!this.blocked(a,b)&&t.scene===s.scene&&(a.id===b.id||a.friends.includes(b.id)&&b.friends.includes(a.id))}
  snapshot(a,s){
   const latestById=new Map();for(const t of this.sessions.values()){const b=this.accounts[t.id];if(b&&t.id!==a.id&&Date.now()-t.last<15000&&this.visible(a,s,b,t)&&(!latestById.has(t.id)||latestById.get(t.id).last<t.last))latestById.set(t.id,t)}
-  const players=[...latestById.values()].map(t=>{const b=this.accounts[t.id];return{id:b.id,name:b.name,look:safeLook(b.look),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true}});
+  const players=[...latestById.values()].map(t=>{const b=this.accounts[t.id];return{id:b.id,name:b.name,look:safeLook(b.look),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true,rest:t.rest||null}});
   const pins=(a.pinnedFriends||[]).filter(id=>a.friends.includes(id));
   const ordered=[...pins,...a.friends.filter(id=>!pins.includes(id))];
   const friends=ordered.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,pinned:pins.includes(id),online:!!t,scene:t?.scene||null,room:safeRoom(b.room)}});
-  const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id)&&this.accounts[m.id]&&!this.blocked(a,this.accounts[m.id])&&!this.accounts[m.id].suspended);return{players,friends,messages,blocks:(a.blocks||[]).filter(id=>this.accounts[id]).map(id=>({id,name:this.accounts[id].name})),profile:profile(a),scene:s.scene}
+  const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id)&&this.accounts[m.id]&&!this.blocked(a,this.accounts[m.id])&&!this.accounts[m.id].suspended);return{players,friends,messages,blocks:(a.blocks||[]).filter(id=>this.accounts[id]).map(id=>({id,name:this.accounts[id].name})),profile:profile(a),scene:s.scene,rest:s.rest||null}
  }
  async fetch(request){
   try{
@@ -235,13 +235,26 @@ export class AlleyWorld extends DurableObject {
     if(this.accounts[a.id]!==a||!this.validSession(a,digest))return err(401,'다시 로그인해 주세요.');
     await this.erase(a);return reply(200,{ok:true});
    }
-   if(!this.allowed(a,s.scene)){s.scene='home:'+a.id;s.x=0;s.z=3.8;s.queue=[];if(op==='move')return err(403,'방문할 수 없는 공간이에요.')}
+   if(!this.allowed(a,s.scene)){s.scene='home:'+a.id;s.x=0;s.z=3.8;s.queue=[];s.rest=null;s.sitting=false;if(op==='move')return err(403,'방문할 수 없는 공간이에요.')}
    if(op==='move'){
     if(!this.allowed(a,d.scene))return err(403,'친구 등록 후 방문할 수 있어요.');
     const x=Number(d.x),z=Number(d.z),yaw=Number(d.yaw);
     if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(yaw))return err(400,'위치 정보를 확인해 주세요.');
     if(s.scene!==d.scene)s.queue=[];
-    s.scene=d.scene;s.x=Math.max(-7.3,Math.min(7.3,x));s.z=Math.max(-6,Math.min(5.9,z));s.yaw=yaw%(Math.PI*2);s.sitting=d.sitting===true;
+    s.scene=d.scene;s.x=Math.max(-7.3,Math.min(7.3,x));s.z=Math.max(-6,Math.min(5.9,z));s.yaw=yaw%(Math.PI*2);s.sitting=d.sitting===true;s.rest=null;
+    // Reserve one of two fixed furniture anchors atomically per private room.
+    // Older clients may send only the sitting flag, so retain their legacy pose.
+    const requested=d.rest;
+    if(requested!==null&&requested!==undefined){
+     const id=requested.id,slots=Object.prototype.hasOwnProperty.call(roomRestSlots,id)?roomRestSlots[id]:null;
+     s.sitting=false;
+     if(d.sitting===true&&s.scene.startsWith('home:')&&slots&&Number.isInteger(requested.slot)&&requested.slot>=0&&requested.slot<slots.length){
+      const taken=new Set();
+      for(const other of this.sessions.values())if(other!==s&&other.id!==a.id&&other.scene===s.scene&&other.rest?.id===id&&Date.now()-other.last<15000)taken.add(other.rest.slot);
+      const slot=[requested.slot,...slots.map((_,i)=>i)].find(i=>!taken.has(i));
+      if(slot!==undefined){const anchor=slots[slot];s.rest={id,slot};s.sitting=true;s.x=anchor.x;s.z=anchor.z;s.yaw=anchor.yaw;}
+     }
+    }
     return reply(200,this.snapshot(a,s));
    }
    if(op==='chat'){
