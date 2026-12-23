@@ -270,11 +270,12 @@ html.mobile-device #cover .cover-policy{justify-content:center;font-size:12px;li
  html.mobile-device #cover .cover-copy h1{font-size:2.8rem}
 }
 #rotate-hint{position:absolute;left:50%;bottom:111px;transform:translateX(-50%);max-width:86%;width:max-content;z-index:7;pointer-events:none;background:#fff9edea;color:#3e674e;border:1px solid #b9cdb5;box-shadow:0 2px 8px #344d3524;border-radius:999px;text-align:center;font-family:system-ui,sans-serif;font-size:.71rem;padding:6px 10px;line-height:1.3}
-html.nyang-standalone #hud{top:4px}
-html.nyang-standalone #tip{top:44px}
+/* Standalone Android: keep a little breathing room below native system insets. */
+html.nyang-standalone #hud{top:12px}
+html.nyang-standalone #tip{top:52px}
 @media(orientation:landscape) and (min-width:550px){
- html.nyang-standalone #game{--land-top:4px}
- html.nyang-standalone #tip{top:40px}
+ html.nyang-standalone #game{--land-top:12px}
+ html.nyang-standalone #tip{top:48px}
 }
 
 /* Readable friend cards within one popup scroll region. */
