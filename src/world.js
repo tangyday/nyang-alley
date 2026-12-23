@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {makeHero} from './classic-hero.js';
 import {petModel} from './pet-cat.js';
-import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes} from './decor.js';
+import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,roomRestSlots} from './decor.js';
 
 export {T};
 const gBox=new T.BoxGeometry(1,1,1), gBall=new T.SphereGeometry(.5,16,10), gCone=new T.ConeGeometry(.5,1,12), gRound=new T.CylinderGeometry(.5,.5,1,12), gRing=new T.TorusGeometry(.5,.082,6,20);
@@ -1039,12 +1039,39 @@ function socialGate(p,x,z,tone,kind='snow'){
  }
  return q;
 }
-function sofaSocial(p,x,z){
- const q=group(p,x,0,z);
- cushion(q,0xb8868a,0,.44,0,2.56,.6,.97);cushion(q,0xd7a4a4,0,1.03,-.38,2.42,.88,.31);
- for(const d of [-1,1]){cushion(q,0xc69298,d*1.15,.73,0,.3,.55,1.02);cushion(q,0xf5d8cc,d*.51,.77,.04,.98,.18,.8);}
- for(const [dx,c] of [[-.62,0x91b29b],[.62,0xe9c183]]){const p1=cushion(q,c,dx,1.09,-.21,.52,.49,.18);p1.rotation.z=dx*.25;}
- for(const d of [-1,1])for(const s of [-1,1])round(q,wood,d*1.09,.13,s*.35,.13,.27,.13);
+function sofaSocial(p,x,z,style=0){
+ const q=group(p,x,0,z),tone=sofaColors[style],base=style===0?0xb8868a:new T.Color(tone).multiplyScalar(.84).getHex(),arms=style===0?0xc69298:new T.Color(tone).multiplyScalar(.92).getHex();
+ cushion(q,base,0,.44,0,2.96,.60,1.09);cushion(q,tone,0,1.03,-.40,2.80,.88,.31);
+ for(const d of [-1,1]){cushion(q,arms,d*1.34,.73,0,.32,.55,1.13);cushion(q,0xf5d8cc,d*.62,.77,.04,1.17,.18,.88);}
+ // Cushions tucked away from the two sitting positions.
+ for(const [dx,c] of [[-1.03,0x91b29b],[1.03,0xe9c183]]){const p1=cushion(q,c,dx,1.09,-.21,.42,.43,.17);p1.rotation.z=dx*.17;}
+ for(const d of [-1,1])for(const v of [-1,1])round(q,wood,d*1.29,.13,v*.39,.13,.27,.13);
+ return q;
+}
+function roomCoffeeTable(scene,style){
+ if(style===0)return table(scene,-3.45,-.11,1.4);
+ const q=group(scene,-3.45,0,-.11),tone=style===1?0xc79d76:0xf0e3d0,leg=style===1?0xb58362:0xad8a73;
+ if(style===1){round(q,tone,0,.91,0,1.55,.16,1.23);round(q,leg,0,.445,0,.24,.93,.24);round(q,leg,0,.10,0,.86,.18,.76);}
+ else{cushion(q,tone,0,.91,0,1.46,.16,1.16);for(const x of [-.53,.53])for(const z of [-.43,.43])round(q,leg,x,.425,z,.13,.85,.13);}
+ return q;
+}
+function roomExtra(scene,index,x,z){
+ const q=group(scene,x,0,z),base=[0,0xb9896a,0xc6a286,0xe2c3b6][index];
+ if(index===1){
+  cushion(q,base,0,.72,0,1.28,1.26,.68);cushion(q,0xe6c6a3,0,1.39,0,1.38,.13,.76);
+  for(let i=0;i<3;i++){const y=.30+i*.36;cushion(q,0xe5c4a1,0,y,.36,1.15,.29,.055);ball(q,0xae7953,0,y,.42,.14,.07,.07);}
+  for(const i of [-1,1])for(const j of [-1,1])round(q,0x946449,i*.52,.09,j*.23,.14,.18,.14);
+  round(q,0xd9aeb3,-.40,1.55,.06,.25,.26,.25);ball(q,0x8dac84,-.40,1.78,.05,.34,.26,.32);
+ }else if(index===2){
+  cushion(q,base,0,.95,-.28,1.29,1.78,.14);
+  for(const d of [-1,1])cushion(q,base,d*.59,.94,0,.12,1.81,.65);
+  for(let i=0;i<3;i++){const y=.18+i*.68;cushion(q,base,0,y,0,1.29,.105,.65);for(let j=0;j<3;j++){const xx=(j-1)*.36;round(q,[0xdbaeb2,0x9bbcac,0xe0c59a][(i+j)%3],xx,y+.20,.05,.24,.30,.24);}}
+  cushion(q,base,0,1.94,0,1.38,.13,.70);
+ }else if(index===3){
+  cushion(q,base,0,.96,0,1.44,.16,.72);for(const x1 of [-.57,.57])for(const z1 of [-.24,.24])round(q,0xb48c81,x1,.46,z1,.13,.88,.13);
+  cushion(q,0xc49aa1,0,1.32,-.29,1.10,.71,.14);ball(q,0xa4bbbd,0,1.37,-.19,.88,.64,.07);
+  cushion(q,0xf0e3d2,.36,1.07,.15,.43,.08,.26);round(q,0xc594a5,-.48,1.14,.06,.20,.25,.20);
+ }
  return q;
 }
 function catTower(p,x,z,style=0){
@@ -1081,12 +1108,15 @@ export function makeSocialWorld(kind,roomInput){
  const hemi=new T.HemisphereLight(0xfff0d8,0x9aa9b7,1.65);
  scene.add(sun,hemi);const fill=new T.DirectionalLight(0xe0ecff,.64);fill.position.set(6,5,-7);scene.add(fill);
  const winter=kind==='snow',inside=kind==='home',rose=kind==='cherry',obstacles=[],spots=[],pets=[],effects=[],treeBulbs=[];
- let treeGlow=null,treePool=null,treeLight=null,treeOn=false,lampShade=null,lampGlow=null,lampPool=null,lampOn=true,rippleRings=[],ripplesAt=-100,towerPet=null;
+ let treeGlow=null,treePool=null,treeLight=null,treeOn=false,lampShade=null,lampGlow=null,lampPool=null,lampOn=true,rippleRings=[],ripplesAt=-100,towerPet=null,motions=new Map();
  const hue=inside?0xe1c4ae:winter?0x9eb7dc:rose?0xf0bfcc:0x9fc9bf;
  scene.background=new T.Color(hue);scene.fog=new T.FogExp2(hue,inside?.017:.026);
  scene.userData.sky=inside?['#eee1cf','#e4bdab']:winter?['#718bb6','#c2d6e8']:rose?['#efb9ce','#f9e3d5']:['#afd2c7','#e6e8c7'];
  const spot=(id,label,x,z,h,range=1.35,verb='조사')=>{const o={id,label,x,z,h,range,verb};spots.push(o);return o};
  const obstacle=(x,z,r)=>obstacles.push({x,z,r});
+ const animateObject=(id,obj,effect='hop')=>{obj.traverse(o=>o.userData.animated=true);motions.set(id,{obj,effect,x:obj.position.x,y:obj.position.y,rz:obj.rotation.z,at:-100});return obj;};
+ const seats=inside?roomRestSlots:rose?{pergola:[{x:4.55,z:1.25,y:.56,yaw:0,exitX:4.55,exitZ:2.48,pose:'sit'}]}:{};
+
  if(inside){
   // Keep the original wood plank joints and room trim, adjusted to each palette.
   const plankSeams=[0xb98872,0xc6a37d,0xa89483,0x927254,0x6c5144,0xb7a692];
@@ -1098,8 +1128,8 @@ export function makeSocialWorld(kind,roomInput){
   // Curtain rail, folded fabric and cozy warm lighting.
   for(const x of [-4.4,3.7]){bend(scene,0xb18070,[x-1.49,3.02,-6.47],[x+1.49,3.02,-6.47],.052);for(const d of [-1,1])for(let j=0;j<4;j++)cushion(scene,0xc49baf,x+d*(.91+j*.12),2.20,-6.40,.19,1.60,.17);}
   runner(scene,0,.5,4.8,6.1,rugColors[room.rug],0xf4dec4);
-  sofaSocial(scene,-3.20,-2.71);obstacle(-3.20,-2.71,1.19);spot('sofa','소파',-3.20,-2.71,1.56,2.02,'앉기');
-  const table1=table(scene,-3.45,-.11,1.4);table1.scale.y=.62;
+  sofaSocial(scene,-3.20,-2.71,room.sofa);obstacle(-3.20,-2.71,1.37);spot('sofa','소파',-3.20,-2.71,1.56,2.02,'앉기');
+  const table1=roomCoffeeTable(scene,room.table);table1.scale.y=.62;
   // A single coffee table with the guestbook and a decorative cup.
   ball(table1,0xf4ebd9,-.48,1.01,.07,.30,.075,.25);ball(table1,0x9e7865,-.48,1.12,.07,.17,.19,.17);
   obstacle(-3.45,-.11,.63);
@@ -1121,7 +1151,12 @@ export function makeSocialWorld(kind,roomInput){
   round(side,0x9c6f45,0,1.23,0,.08,.55,.08);lampShade=cone(side,0xefbb80,0,1.60,0,.56,.37,.56,.58);lampShade.userData.animated=true;lampGlow=glowOrb(scene,-5.8,1.66,1.8,1.62,0xffca87);lampPool=lightPool(scene,-5.8,1.8,3.3,3.1,0xffce99);strength(lampGlow,.70);strength(lampPool,.48);
   const lamp=holidayPoint(scene,-5.8,1.7,1.8,0xffbe7d,5);lamp.intensity=8;
   spot('lamp','무드등',-5.8,1.8,1.95,1.5,'조명 끄기');
-  const bed=group(scene,4.8,0,.7);cushion(bed,0xa98176,0,.30,0,2.00,.45,2.65);cushion(bed,0xf2ddc6,0,.58,0,1.92,.29,2.5);cushion(bed,bedColors[room.bed],0,.76,.36,1.93,.16,1.54);cushion(bed,0xffeee0,0,.82,-.86,1.42,.20,.56);obstacle(4.8,.7,1.28);spot('bed','포근한 침대',4.8,.7,1.28,1.88,'쉬기');
+  const bed=group(scene,4.8,0,.7);
+  cushion(bed,0xa98176,0,.30,0,2.55,.45,2.65);cushion(bed,0xf2ddc6,0,.58,0,2.45,.29,2.5);
+  cushion(bed,bedColors[room.bed],0,.76,.36,2.46,.16,1.54);
+  for(const d of [-1,1])cushion(bed,0xffeee0,d*.62,.82,-.86,1.10,.20,.56);
+  obstacle(4.8,.7,1.40);spot('bed','포근한 침대',4.8,.7,1.28,2.02,'눕기');
+  if(room.extra){roomExtra(scene,room.extra,5.72,3.92);obstacle(5.72,3.92,.68);spot('extra',extraNames[room.extra],5.72,3.92,room.extra===2?2.04:1.56,1.45,'살펴보기');}
   if(room.plant){roomPlant(scene,-6.20,-3.85,room.plant);obstacle(-6.20,-3.85,.48);}
   if(room.tree){const tree=fir(scene,5.7,-4.6,.79,room.tree===1);star(tree,0,2.68,0,.23);obstacle(5.7,-4.6,1.04);}
   // Slot IDs remain stable for older interaction handlers even when the models change.
@@ -1129,7 +1164,7 @@ export function makeSocialWorld(kind,roomInput){
    const type=petTypes[index],isDog=index>=4,name=petNames[index]+(room.pet1===room.pet2?(id==='coco'?' 1':' 2'):'');
    const actor=petModel(type);actor.root.scale.setScalar(1.05);actor.root.traverse(o=>o.userData.animated=true);scene.add(actor.root);
    const markerBaseHeight=isDog?1.08:.96,marker=spot(id,name,x,z,markerBaseHeight,1.32,'쓰다듬기');
-   pets.push({actor,x,z,id,name,type,isDog,species:isDog?'dog':'cat',petAt:-100,marker,markerBaseHeight,atTower:false,towerAt:-100,px:x,pz:z,elevation:0});
+   pets.push({actor,x,z,id,name,type,isDog,species:isDog?'dog':'cat',petAt:-100,marker,markerBaseHeight,atTower:false,towerAt:-100,px:x,pz:z,elevation:0,yaw:Math.PI-.2,walk:[],wanderIndex:0,nextWander:id==='coco'?4.2:7.1});
   }
   // Prefer pet 2 as before, or pet 1 when the second slot is a dog.
   // Dogs never climb the tower; when both slots are dogs it is inspect-only.
@@ -1146,9 +1181,9 @@ export function makeSocialWorld(kind,roomInput){
    const t=fir(scene,.15,-1.45,1.45,true,treeBulbs);obstacle(.15,-1.45,1.32);
    const starTop=star(t,0,3.39,.015,.58);starTop.userData.animated=true;
    treeBulbs.forEach(x=>x.bulb.userData.animated=true);treeGlow=glowOrb(scene,.15,4.8,-1.43,3.0,0xffc77a);treePool=lightPool(scene,.15,-1.45,6.2,6.0,0xffcc87);treeLight=holidayPoint(scene,.15,2.5,-1.1,0xffd091,8);
-   gift(scene,-1.35,0,-.4,.48,0xb28da0);gift(scene,1.5,0,-.6,.57,0x77aaa5);
-   snowman(scene,4.9,1.9);obstacle(4.9,1.9,.6);
-   const sled=sleigh(scene,-3.85,.75);sled.scale.setScalar(.80);sled.rotation.y=-.30;obstacle(-3.85,.75,.97);
+   gift(scene,-1.35,0,-.4,.48,0xb28da0);animateObject('gift',gift(scene,1.5,0,-.6,.57,0x77aaa5));
+   animateObject('snowman',snowman(scene,4.9,1.9),'sway');obstacle(4.9,1.9,.6);
+   const sled=animateObject('sleigh',sleigh(scene,-3.85,.75),'sway');sled.scale.setScalar(.80);sled.rotation.y=-.30;obstacle(-3.85,.75,.97);
    spot('tree','별빛 트리',.15,-1.45,3.8,1.95,'불 켜기');spot('snowman','눈사람',4.9,1.9,2.35,1.55,'인사하기');spot('gift','선물 상자',1.5,-.6,1.1,1.25,'열어 보기');spot('sleigh','작은 선물 썰매',-3.85,.75,1.45,1.62,'구경하기');
    cabin(scene,-4.5,-4.8,.85,0xbe8c85);cabin(scene,4.5,-4.8,.85,0x86a998);
    obstacle(-4.5,-4.8,1.32);obstacle(4.5,-4.8,1.32);
@@ -1240,34 +1275,120 @@ export function makeSocialWorld(kind,roomInput){
  packVillageDecor(scene);
  for(let i=0;i<10;i++){const obj=star(scene,0,0,0,.10+(i%3)*.033);obj.visible=false;effects.push(obj);}
  const flakes=inside||(!winter&&!rose)?[]:Array.from({length:winter?35:24},(_,i)=>({m:ball(scene,winter?0xf8fdff:0xf6c3ce,0,0,0,winter?.045:.085,winter?.045:.035,.045),x:Math.sin(i*42.32)*10,z:Math.cos(i*77.32)*9,h:i*1.73%7}));
- let t=0,fxAt=-100,fxX=0,fxZ=0,fxY=0;
- function spark(x,z,y=.8){fxX=x;fxZ=z;fxY=y;fxAt=t;}
- function update(dt,night=false){
-  t+=dt;
-  for(const p of pets){
-   let elev=0,x=p.x,z=p.z,speed=0;
-   if(p===towerPet&&p.towerAt>-99){
-    const elapsed=t-p.towerAt,u=Math.min(1,elapsed/1.65),q=Math.min(1,Math.max(0,(elapsed-1.65)/.60));
-    if(p.atTower){x=p.x+(3.48-p.x)*u;z=p.z+(-2.61-p.z)*u;elev=q*.68+.27*Math.sin(q*Math.PI);speed=u<1?1:0;}
-    else{const k=Math.min(1,elapsed/.70),w=Math.min(1,Math.max(0,(elapsed-.70)/1.62));x=3.48+(p.x-3.48)*w;z=-2.61+(p.z+2.61)*w;elev=.68*(1-k)+.22*Math.sin(k*Math.PI);speed=w>0&&w<1?1:0;}
-   }
-   const ya=Math.abs(x-p.px)+Math.abs(z-p.pz)>.004?Math.PI-Math.atan2(x-p.px,z-p.pz):Math.PI-.2;
-   p.px=x;p.pz=z;p.elevation=elev;p.marker.x=x;p.marker.z=z;p.marker.h=p.markerBaseHeight+elev;
-   p.actor.update(dt,{x,z,yaw:ya,speed,elevation:elev,interact:t-p.petAt<1.8?Math.sin(Math.PI*Math.max(0,(t-p.petAt)/1.8)):0,win:t-p.petAt<1.6});
+ // Small invisible geometric proxies are used for picking only, never added to
+ // the scene; unlike render meshes they survive the scenery instancing pass.
+ function pickSpot(raycaster){
+  const ray=raycaster?.ray||raycaster;if(!ray?.intersectBox)return null;
+  const hit=new T.Vector3(),min=new T.Vector3(),max=new T.Vector3(),bb=new T.Box3();let best=null,distance=Infinity;
+  for(const s of spots){
+   let w=1.1,h=s.h,d=1.1,dx=0,dz=0,base=0;
+   if(s.id==='sofa'){w=3.04;h=1.55;d=1.28;}
+   else if(s.id==='bed'){w=2.60;h=1.06;d=2.65;}
+   else if(s.id==='guestbook'){w=1.47;h=.76;d=1.20;}
+   else if(s.id==='books'){w=3.05;h=2.49;d=.78;}
+   else if(s.id==='lamp'){w=1.17;h=1.86;d=1.12;}
+   else if(s.id==='tower'){w=1.50;h=2.57;d=1.35;}
+   else if(s.id==='extra'){w=1.5;h=s.h;d=.90;}
+   else if(s.id==='coco'||s.id==='nana'){const pet=pets.find(x=>x.id===s.id);base=pet?.elevation||0;w=.76;h=s.h-base;d=1.10;}
+   else if(s.id==='pond'){w=4.25;h=.22;d=3.30;}
+   else if(s.id==='tree'){w=3.2;h=4.5;d=3.0;}
+   else if(s.id==='gift'){w=.68;h=.72;d=.67;}
+   else if(s.id==='snowman'){w=1.50;h=2.19;d=1.18;}
+   else if(s.id==='sleigh'){w=2.2;h=1.43;d=1.28;}
+   else if(s.id==='flowers'){w=1.5;h=.65;d=1.35;}
+   else if(s.id==='bigtree'){w=2.2;h=3.7;d=2.3;}
+   else if(s.id==='pergola'){w=1.95;h=2.56;d=1.72;}
+   else if(s.id==='home'||s.id==='friends'){w=2.65;h=3.0;d=2.5;dz=-.82;}
+   else if(inside&&s.id==='forest'){w=1.48;h=2.45;d=.45;dz=-.59;}
+   else if(['snow','forest','cherry'].includes(s.id)){w=1.66;h=2.25;d=.58;}
+   min.set(s.x+dx-w/2,base,s.z+dz-d/2);max.set(s.x+dx+w/2,base+h,s.z+dz+d/2);bb.set(min,max);
+   if(ray.intersectBox(bb,hit)){const dist=ray.origin.distanceToSquared(hit);if(dist<distance){distance=dist;best=s;}}
   }
+  return best;
+ }
+ const wanderPoints=[[[-1.45,1.12],[-.60,1.74],[-.45,-1.54],[-1.6,-.85]],[[1.36,-.65],[.72,1.88],[2.40,.04],[2.0,1.2]]];
+ const towerLanding={x:3.48,z:-2.61,y:.68},towerApproach={x:3.45,z:-1.77};
+ const petBlocked=(x,z)=>Math.abs(x)>6.8||z<-5.7||z>5.5||obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+.12)**2);
+ function alongClear(a,b){
+  const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(d/.16));for(let i=1;i<=n;i++){const t=i/n;if(petBlocked(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false;}return true;
+ }
+ function petPath(p,target){
+  const start={x:p.px,z:p.pz};if(petBlocked(target.x,target.z))return [];
+  if(alongClear(start,target))return [target];
+  // Four-way small fixed grid search runs only when a pet chooses a new path.
+  const step=.32,sx=Math.round(start.x/step),sz=Math.round(start.z/step),tx=Math.round(target.x/step),tz=Math.round(target.z/step);
+  const queue=[[sx,sz]],parent=new Map([[sx+','+sz,null]]);let goal=null;
+  for(let at=0;at<queue.length&&at<1400;at++){
+   const [x,z]=queue[at],key=x+','+z,pt={x:x*step,z:z*step};
+   if(Math.hypot(x-tx,z-tz)<=1.5&&alongClear(pt,target)){goal=key;break;}
+   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,nz=z+dz,k=nx+','+nz;if(parent.has(k)||petBlocked(nx*step,nz*step))continue;parent.set(k,key);queue.push([nx,nz]);}
+  }
+  if(!goal)return [];
+  const route=[target];while(parent.get(goal)){const [x,z]=goal.split(',').map(Number);route.unshift({x:x*step,z:z*step});goal=parent.get(goal);}
+  if(route.length&&!alongClear(start,route[0]))return [];
+  return route;
+ }
+ function advance(p,distance){
+  let x=p.px,z=p.pz;
+  while(p.walk.length&&distance>0){const node=p.walk[0],dx=node.x-x,dz=node.z-z,len=Math.hypot(dx,dz);if(len<=distance+.001){x=node.x;z=node.z;distance-=len;p.walk.shift();}else{x+=dx/len*distance;z+=dz/len*distance;break;}}
+  return {x,z};
+ }
+ let t=0,fxAt=-100,fxX=0,fxZ=0,fxY=0;
+ function spark(x,z,y=.8,tone=0xf8c77a){fxX=x;fxZ=z;fxY=y;fxAt=t;for(const star of effects)star.material=color(tone,.12);}
+ function update(dt,night=false){
+  dt=Math.max(0,Math.min(4,dt));t+=dt;
+  for(const [idx,p] of pets.entries()){
+   let elev=0,x=p.px,z=p.pz,speed=0;
+   const petting=t-p.petAt<1.8;
+   if(p===towerPet&&p.towerPhase){
+    if(p.towerPhase==='approach'){
+     ({x,z}=advance(p,dt*2.35));speed=1;
+     if(!p.walk.length){p.towerPhase='jumpUp';p.jumpAt=t;p.jumpX=x;p.jumpZ=z;}
+    }else if(p.towerPhase==='jumpUp'){
+     const u=Math.min(1,(t-p.jumpAt)/.65);x=p.jumpX+(towerLanding.x-p.jumpX)*u;z=p.jumpZ+(towerLanding.z-p.jumpZ)*u;elev=towerLanding.y*u+.27*Math.sin(u*Math.PI);speed=u<1?1:0;
+     if(u>=1)p.towerPhase='perched';
+    }else if(p.towerPhase==='perched'){x=towerLanding.x;z=towerLanding.z;elev=towerLanding.y;}
+    else if(p.towerPhase==='jumpDown'){
+     const u=Math.min(1,(t-p.jumpAt)/.70);x=towerLanding.x+(towerApproach.x-towerLanding.x)*u;z=towerLanding.z+(towerApproach.z-towerLanding.z)*u;elev=towerLanding.y*(1-u)+.22*Math.sin(u*Math.PI);speed=u<1?1:0;
+     if(u>=1){p.px=x;p.pz=z;p.towerPhase='return';p.walk=petPath(p,p.returnTo||{x:p.x,z:p.z});}
+    }else if(p.towerPhase==='return'){
+     ({x,z}=advance(p,dt*1.6));speed=p.walk.length?1:0;
+     if(!p.walk.length){p.towerPhase=null;p.nextWander=t+4.5;}
+    }
+   }else if(!petting&&t>=(p.focusUntil||0)){
+    if(!p.walk.length&&t>=p.nextWander){
+     const [wx,wz]=wanderPoints[idx][p.wanderIndex++%wanderPoints[idx].length];p.walk=petPath(p,{x:wx,z:wz});
+     p.nextWander=t+5+((p.wanderIndex+idx)%4)*.8;
+    }
+    if(p.walk.length){({x,z}=advance(p,.64*dt));speed=.72;if(!p.walk.length)p.nextWander=Math.max(p.nextWander,t+2.1);}
+   }
+   const moved=Math.hypot(x-p.px,z-p.pz);
+   if(moved>.0002){const desired=Math.PI-Math.atan2(x-p.px,z-p.pz);p.yaw+=Math.atan2(Math.sin(desired-p.yaw),Math.cos(desired-p.yaw))*Math.min(1,dt*8);}
+   p.px=x;p.pz=z;p.elevation=elev;p.marker.x=x;p.marker.z=z;p.marker.h=p.markerBaseHeight+elev;
+   p.actor.update(dt,{x,z,yaw:p.yaw,speed:moved>.0002?speed:0,elevation:elev,interact:petting?Math.sin(Math.PI*Math.max(0,(t-p.petAt)/1.8)):0,win:t-p.petAt<1.6});
+  }
+  for(const m of motions.values()){const u=t-m.at,k=u>=0&&u<1.1?Math.sin(Math.PI*u/1.1):0;m.obj.position.y=m.y+(m.effect==='hop'?k*.19:0);m.obj.rotation.z=m.rz+(m.effect==='sway'?Math.sin(u*11)*k*.075:0);}
   effects.forEach((o,i)=>{const u=(t-fxAt)-(i%4)*.10;o.visible=u>0&&u<1.3;if(o.visible){const a=i*2.4,r=.18+u*.52;o.position.set(fxX+Math.cos(a)*r,fxY+.65*u+Math.sin(a)*.18,fxZ+Math.sin(a)*r);o.scale.setScalar(.10+.08*Math.sin(u*Math.PI/1.3));o.rotation.z=t*1.4+i;}});
   rippleRings.forEach((r,i)=>{const u=t-ripplesAt-i*.25;r.visible=u>0&&u<1.6;if(r.visible){r.scale.set(.16+u*.7,.16+u*.5,1);r.material.opacity=.65*(1-u/1.6);}});
 
   for(const f of flakes)f.m.position.set(f.x+Math.sin(t*.7+f.h)*.55,(f.h+70-t*(winter?.8:.43)%7)%7,f.z+Math.cos(t*.55+f.h)*.35);
   const level=night?(inside?.86:.54):1;sun.intensity=2.15*level;hemi.intensity=1.65*(night?.74:1);
  }
- return {scene,spots,pets,obstacles,update,towerPet,
- pet(id){const p=pets.find(p=>p.id===id);if(p){p.petAt=t;spark(p.px,p.pz,.6+p.elevation);}},
- tower(){const p=towerPet;if(!p)return null;if(t-p.towerAt<2.5)return p.atTower;p.atTower=!p.atTower;p.towerAt=t;const marker=spots.find(s=>s.id==='tower');marker.verb=p.atTower?p.name+' 내려오기':p.name+' 부르기';spark(3.48,-2.61,1);return p.atTower;},
+ return {scene,spots,pets,obstacles,update,towerPet,seats,pickSpot,
+ focusPet(id){const p=pets.find(p=>p.id===id);if(p)p.focusUntil=t+8;},
+ pet(id){const p=pets.find(p=>p.id===id);if(p){p.petAt=t;p.nextWander=Math.max(p.nextWander,t+3);spark(p.px,p.pz,.6+p.elevation,0xefb3c8);}},
+ tower(){const p=towerPet;if(!p)return null;if(p.towerPhase&&p.towerPhase!=='perched')return p.atTower;
+  p.atTower=!p.atTower;p.towerAt=t;p.walk=[];
+  if(p.atTower){p.returnTo={x:p.px,z:p.pz};p.walk=petPath(p,towerApproach);if(!p.walk.length&&Math.hypot(p.px-towerApproach.x,p.pz-towerApproach.z)>.18){p.atTower=false;return false;}p.towerPhase='approach';}
+  else{p.towerPhase='jumpDown';p.jumpAt=t;}
+  const marker=spots.find(s=>s.id==='tower');marker.verb=p.atTower?p.name+' 내려오기':p.name+' 부르기';spark(towerLanding.x,towerLanding.z,1);return p.atTower;},
  toggleLamp(){const l=scene.userData.lamp;if(l){lampOn=!lampOn;l.intensity=lampOn?8:0;lampShade.material=color(lampOn?0xefbb80:0xc0a28a,lampOn?.82:0);strength(lampGlow,lampOn?.76:0);strength(lampPool,lampOn?.56:0);spots.find(s=>s.id==='lamp').verb=lampOn?'조명 끄기':'조명 켜기';return lampOn;}},
- react(s){spark(s.x,s.z,s.id==='tree'?2.8:s.id==='pond'?.16:.7);
+ react(s){const pink=['flowers','bigtree','extra'].includes(s.id),snowy=s.id==='snowman';
+  spark(s.x,s.z,s.id==='tree'?2.8:s.id==='pond'?.16:s.id==='bigtree'?2.25:Math.max(.55,Math.min(s.h,.9)),pink?0xf4b7cc:snowy?0xd5edff:0xf8c77a);
+  const motion=motions.get(s.id);if(motion)motion.at=t;
   if(s.id==='tree'){treeOn=!treeOn;for(const {bulb,halo} of treeBulbs){bulb.material=color(treeOn?0xffdda1:0xbea58e,treeOn?1.22:0);strength(halo,treeOn?.62:0);}strength(treeGlow,treeOn?.86:0);strength(treePool,treeOn?.62:0);if(treeLight)treeLight.intensity=treeOn?19:0;s.verb=treeOn?'불 끄기':'불 켜기';return treeOn?'별빛 트리가 환하게 밝혀졌어요!':'트리의 불을 껐어요.';}
   if(s.id==='pond'){ripplesAt=t;return '연못 위에 잔잔한 물결이 퍼져요.';}
-  return null;
+  const reactions={books:'책장에 아늑한 반짝임이 스쳐 지나가요.',snowman:'눈사람이 살짝 흔들리며 인사해요!',gift:'선물 상자가 통통 튀어요.',sleigh:'작은 썰매가 살짝 흔들려요.',bigtree:rose?'분홍 꽃빛이 반짝여요.':'나무 곁에 초록빛이 반짝여요.',flowers:'꽃밭 위에 꽃빛이 반짝여요.',extra:'가구 위에 작은 별빛이 반짝여요.',tower:'캣타워를 구경했어요.'};
+  return reactions[s.id]||'작은 반짝임이 피어났어요.';
  }};
 }
