@@ -186,9 +186,15 @@ async function init(){
  requestAnimationFrame(loop);return true;
  }catch(e){console.error(e);$('boot').textContent='3D 화면 준비 중 오류가 발생했어요. 다시 불러와 주세요.';try{if(renderer&&!renderer.isCPU)await fallback()}catch{}}
 }
-function start(target){document.documentElement.classList.remove('restoring-session');rememberMode(account?'account':'guest');active=true;preview=false;$('cover').hidden=true;$('hud').hidden=false;$('tip').hidden=false;$('controls').hidden=false;close();enter(target||(account?ownHome():saved?.area==='home'?ownHome():saved?.area||'snow'),true);updateAtmosphere();hud();save();installBackGuard();}
+let rotateHintTimer=0;
+function nativeGameState(value){try{if(typeof window.NyangNative?.setGameActive==='function')window.NyangNative.setGameActive(!!value);}catch{}}
+function hideRotateHint(){clearTimeout(rotateHintTimer);const hint=$('rotate-hint');if(hint)hint.hidden=true;}
+function showRotateHint(){hideRotateHint();const hint=$('rotate-hint');if(!hint||!document.documentElement.classList.contains('mobile-device')||game.clientWidth>game.clientHeight)return;hint.hidden=false;rotateHintTimer=setTimeout(hideRotateHint,3600);}
+window.addEventListener('orientationchange',hideRotateHint);
+window.addEventListener('resize',()=>{if(game.clientWidth>game.clientHeight)hideRotateHint();});
+function start(target){document.documentElement.classList.remove('restoring-session');rememberMode(account?'account':'guest');active=true;preview=false;$('cover').hidden=true;$('hud').hidden=false;$('tip').hidden=false;$('controls').hidden=false;close();enter(target||(account?ownHome():saved?.area==='home'?ownHome():saved?.area||'snow'),true);updateAtmosphere();hud();save();installBackGuard();nativeGameState(true);showRotateHint();}
 function restoreGuest(){clearAccount();room=safeRoom(saved?.room);look=safeLook(saved?.look||defaultLook);nickname=typeof saved?.nickname==='string'?saved.nickname:'';rebuildHero();}
-function coverReady(){document.documentElement.classList.remove('restoring-session');for(const id of ['cover-login','cover-guest','cover-signup'])$(id).disabled=false;$('boot').textContent='';}
+function coverReady(){hideRotateHint();nativeGameState(false);document.documentElement.classList.remove('restoring-session');for(const id of ['cover-login','cover-guest','cover-signup'])$(id).disabled=false;$('boot').textContent='';}
 function showCover(){rememberMode('signedout');restoreGuest();active=false;stopBackWatcher();close();$('hud').hidden=true;$('tip').hidden=true;$('controls').hidden=true;$('chat-panel').hidden=true;$('cover').hidden=false;enter('snow',true);cameraPose(true);coverReady();}
 // Mobile Android back/close requests are not always exposed as history events.
 // Use the native browser close-request API when supported and keep one history
@@ -234,7 +240,9 @@ async function logoutToCover(){
 }
 window.nyangLogoutFromApp=logoutToCover;
 function exitGame(){
- save();allowExit=true;active=false;stopBackWatcher();clearInput();close();$('hud').hidden=true;$('tip').hidden=true;$('controls').hidden=true;$('chat-panel').hidden=true;
+ save();hideRotateHint();allowExit=true;active=false;stopBackWatcher();clearInput();close();$('hud').hidden=true;$('tip').hidden=true;$('controls').hidden=true;$('chat-panel').hidden=true;
+ // Native Activity closes directly. Do not render a second game-ended popup.
+ try{if(typeof window.NyangNative?.finishGame==='function'){window.NyangNative.finishGame();return;}}catch{}
  const q=overlay('ended','게임이 종료됐어요.');safeText(q,'p','다음에 다시 만나요!', 'muted');button(q,'다시 접속하기',()=>start(account?ownHome():undefined),'primary full');
  // If the embedded browser has a previous page, return there. Otherwise the
  // ended screen remains instead of leaving the player on a frozen game.
@@ -250,6 +258,7 @@ function exitPanel(){
  button(q,'취소',()=>{close();installBackGuard();},'full');
 }
 window.nyangRequestExit=exitPanel;
+window.nyangDirectNativeExit=true;
 window.addEventListener('popstate',()=>{if(allowExit||!active)return;installBackGuard();exitPanel()});
 function setSession(result,snapshot,nextToken=''){sessionEpoch++;account=result;token=nextToken;nickname=result.name;room=safeRoom(result.room);look=safeLook(result.look);friends=snapshot?.friends||[];blocks=snapshot?.blocks||[];rememberMode('account');try{sessionStorage.removeItem('nyang.session.v06')}catch{}}
 async function startup(){

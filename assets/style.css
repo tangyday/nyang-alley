@@ -241,3 +241,38 @@ html.restoring-session #cover{visibility:hidden}
  #chat-form input{min-height:33px;padding:5px 7px;font-size:.77rem}
  #chat-form button{min-height:33px;padding:5px 9px;font-size:.78rem}
 }
+
+/* The mobile cover always uses the same portrait composition, even if the host
+   WebView reports a wide viewport. Only the gameplay UI changes orientation. */
+html.mobile-device #cover{background:#edf1e5;align-items:flex-start;justify-content:center;overflow:auto}
+html.mobile-device #cover .cover-inner{display:block;max-width:460px;width:100%;min-height:0;margin:0 auto;padding:0 19px 18px;text-align:center;position:relative}
+html.mobile-device #cover .cover-art{display:block;position:relative;flex:none;height:83.3vw;max-height:48vh;margin:0 -19px -13px;overflow:hidden}
+html.mobile-device #cover .cover-art img{width:100%;height:100%;display:block;object-fit:cover;object-position:center}
+html.mobile-device #cover .brand{position:absolute;top:14px;left:14px;padding:5px 9px;background:#fff9e9d9;border-radius:999px;font-size:.85rem;gap:8px;letter-spacing:.12em;z-index:1}
+html.mobile-device #cover .brand img{width:33px}
+html.mobile-device #cover .cover-copy{padding:0 0 8px;position:relative}
+html.mobile-device #cover .cover-copy h1{font-size:clamp(2.6rem,10vw,4rem);line-height:1.01;margin:12px 0}
+html.mobile-device #cover .cover-copy p{font-size:.91rem;line-height:1.48;margin:9px 0 10px}
+html.mobile-device #cover .cover-copy .pill{font-size:.85rem;padding:7px 12px}
+html.mobile-device #cover .entry-actions{width:100%;margin:0 auto}
+html.mobile-device #cover .entry-actions>button{font-size:1rem;min-height:44px;padding:8px 12px;margin:6px 0}
+html.mobile-device #cover .entry-signup{justify-content:center;font-size:.82rem;gap:6px}
+html.mobile-device #cover .entry-signup button{font-size:.84rem;min-height:32px}
+html.mobile-device #cover .cover-policy{justify-content:center;font-size:12px;line-height:1.7;gap:5px 12px;margin:10px 0 0}
+@media(max-height:680px) and (orientation:portrait){
+ html.mobile-device #cover .cover-art{max-height:42vh}
+ html.mobile-device #cover .cover-copy h1{font-size:clamp(2.1rem,8.7vw,3.2rem);margin:8px 0}
+ html.mobile-device #cover .cover-copy p{font-size:.83rem}
+}
+@media(orientation:landscape){
+ html.mobile-device #cover .cover-inner{max-width:390px}
+ html.mobile-device #cover .cover-art{height:300px;max-height:none}
+ html.mobile-device #cover .cover-copy h1{font-size:2.8rem}
+}
+#rotate-hint{position:absolute;left:50%;bottom:111px;transform:translateX(-50%);max-width:86%;width:max-content;z-index:7;pointer-events:none;background:#fff9edea;color:#3e674e;border:1px solid #b9cdb5;box-shadow:0 2px 8px #344d3524;border-radius:999px;text-align:center;font-family:system-ui,sans-serif;font-size:.71rem;padding:6px 10px;line-height:1.3}
+html.nyang-standalone #hud{top:4px}
+html.nyang-standalone #tip{top:44px}
+@media(orientation:landscape) and (min-width:550px){
+ html.nyang-standalone #game{--land-top:4px}
+ html.nyang-standalone #tip{top:40px}
+}
