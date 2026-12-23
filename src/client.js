@@ -25,6 +25,22 @@ function subject(name){const n=String(name),c=n.charCodeAt(n.length-1);return n+
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2900);}
 function safeText(parent,tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
 function button(parent,text,fn,cls=''){const e=safeText(parent,'button',text,cls);e.type='button';e.onclick=fn;return e}
+// A pre-rendered sprite sheet of the actual 3D game models; no extra renderer or
+// dozens of network requests when opening a wardrobe on mobile.
+const cardCounts={gender:['female','male'],expression:6,hair:12,top:8,bottom:7,outfitStyle:4,hat:7,rug:6,bed:6,sofa:7,wall:6,floor:6,tower:3,plant:4,tree:3,table:3,extra:4,pet:6};
+const cardIndexes=new Map();let cardIndex=0;
+for(const [k,values] of Object.entries(cardCounts))for(const v of Array.isArray(values)?values:Array.from({length:values},(_,i)=>i))cardIndexes.set(k+':'+v,cardIndex++);
+const cardURL=new URL('item-cards.webp?v=46',document.querySelector('script[src*="game.bundle.js"]').src).href;
+function pictureOption(b,k,v,label,locked=false){
+ const i=cardIndexes.get((k==='pet1'||k==='pet2'?'pet':k)+':'+v);
+ if(i===undefined)return;
+ b.textContent='';b.classList.add('item-card');b.setAttribute('aria-label',label+(locked?' (잠김)':''));b.title=label;
+ const icon=document.createElement('span');icon.className='item-picture';icon.setAttribute('aria-hidden','true');icon.style.backgroundImage='url("'+cardURL+'")';icon.style.backgroundPosition=(i%8)/7*100+'% '+Math.floor(i/8)/12*100+'%';b.append(icon);
+ if(locked){const badge=safeText(b,'span','잠김','item-lock');badge.setAttribute('aria-hidden','true');}
+}
+function optionHeading(parent,title,label){
+ const heading=safeText(parent,'strong',title,'item-heading');const selected=safeText(heading,'small',label||'','chosen-item');return selected;
+}
 function clearInput(){hidePetCare();key.clear();joy.x=joy.z=0;joy.id=null;$('knob').style.transform='';walk=null;drag=null}
 function overlay(kind,title){clearInput();$('cover').inert=true;$('cover').setAttribute('aria-hidden','true');openKind=kind;$('overlay').dataset.kind=kind;panel.replaceChildren();panel.scrollTop=0;$('overlay').classList.toggle('friends-long',kind==='friends'&&!!account);$('modal-title').textContent=title;$('overlay').hidden=false;$('overlay').classList.toggle('custom',['avatar','room'].includes(kind));return panel;}
 function close(){let previous=openKind;if(previous==='ended'&&!active){openKind='';start(account?ownHome():undefined);return;}if(previous==='auth')authEpoch++;$('cover').inert=false;$('cover').removeAttribute('aria-hidden');openKind='';$('overlay').hidden=true;preview=false;game.classList.remove('customizing');$('preview-tools').hidden=true;previewScene=null;previewHero=null;disposeRoomPreview();previewRoomFocus=false;game.classList.remove('room-customizing');clearInput();resize();if(world)cameraPose(true);if(previous==='avatar'&&!active)$('cover').hidden=false;if(previous==='exit'&&active)installBackGuard();}
@@ -190,7 +206,7 @@ async function collectTreasure(s){
   if(!added){toast('이미 도감에 기록한 보물이에요.');return;}
   const fresh=REWARDS.filter(r=>!unlocked(r,old)&&unlocked(r,collected));
   if(fresh.length)toast('보물 발견! '+fresh.map(r=>r.reward).join(' · ')+' 해금! ✨');
-  else toast(item.name+' 발견! ('+collected.length+'/'+TREASURES.length+')');
+  else toast(item.name+' 발견!');
  }catch(e){toast(e.message||'보물 줍기를 다시 시도해 주세요.');}
  finally{busy=false;}
 }
@@ -421,8 +437,8 @@ function avatarPanel(first=false,initialTab=0){
  const colorNames=['아이보리','민트','하늘색','분홍','머스타드','라벤더','모카','네이비'];
  function change(k,value){draft[k]=value;if(k==='top'||k==='bottom')draft.outfitStyle=0;buildPreview(safeLook(draft));if(k==='hat')tab(4);}
  function options(title,k,values){
-  safeText(content,'strong',title);const wrap=document.createElement('div');wrap.className='options avatar-options';content.append(wrap);
-  values.forEach(([v,label])=>{const req=requirement(k,v),locked=!unlocked(req,collected);const b=button(wrap,label+(locked?' (잠김)':''),()=>{change(k,v);[...wrap.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});b.setAttribute('aria-pressed',String(draft[k]===v));if(req){b.classList.add('reward-option');b.disabled=locked;b.title=locked?rewardHint(req):'보물찾기 보상';}});
+  const selected=optionHeading(content,title,values.find(([v])=>v===draft[k])?.[1]);const wrap=document.createElement('div');wrap.className='options avatar-options item-options';content.append(wrap);
+  values.forEach(([v,label])=>{const req=requirement(k,v),locked=!unlocked(req,collected);const b=button(wrap,label+(locked?' (잠김)':''),()=>{change(k,v);selected.textContent=label;[...wrap.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});pictureOption(b,k,v,label,locked);b.setAttribute('aria-pressed',String(draft[k]===v));if(req){b.classList.add('reward-option');b.disabled=locked;b.title=locked?label+' · '+rewardHint(req):label+' · 보물찾기 보상';}});
  }
  function colors(title,k,palette,names){
   safeText(content,'strong',title);const wrap=document.createElement('div');wrap.className='options avatar-swatches';content.append(wrap);
@@ -471,8 +487,8 @@ function roomPanel(initialTab=0){
   }else{previewRoom=makeSocialWorld('home',draft);previewScene=previewRoom.scene;}
   resize();cameraPose(true);renderNow();
  }
- function options(title,k,names,palette){safeText(fields,'strong',title);const wrap=document.createElement('div');wrap.className='options avatar-options room-options';fields.append(wrap);
-  names.forEach((name,i)=>{const req=requirement(k,i),locked=!unlocked(req,collected);const e=button(wrap,name+(locked?' (잠김)':''),()=>{draft[k]=i;[...wrap.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));previewDecor();});e.setAttribute('aria-pressed',String(draft[k]===i));if(req){e.classList.add('reward-option');e.disabled=locked;e.title=locked?rewardHint(req):'보물찾기 보상';}if(palette){const sw=document.createElement('span');sw.className='room-color';sw.style.background='#'+palette[i].toString(16).padStart(6,'0');e.prepend(sw);}});
+ function options(title,k,names,palette){const selected=optionHeading(fields,title,names[draft[k]]);const wrap=document.createElement('div');wrap.className='options avatar-options room-options item-options';fields.append(wrap);
+  names.forEach((name,i)=>{const req=requirement(k,i),locked=!unlocked(req,collected);const e=button(wrap,name+(locked?' (잠김)':''),()=>{draft[k]=i;selected.textContent=name;[...wrap.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));previewDecor();});pictureOption(e,k,i,name,locked);e.setAttribute('aria-pressed',String(draft[k]===i));if(req){e.classList.add('reward-option');e.disabled=locked;e.title=locked?name+' · '+rewardHint(req):name+' · 보물찾기 보상';}});
  }
  function tab(i){[...tabs.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));fields.replaceChildren();fields.scrollTop=0;const wasPet=previewRoomFocus;previewRoomFocus=i===4;if(previewScene&&wasPet!==previewRoomFocus)previewDecor();else if(previewRoom){cameraPose(true);renderNow();}
   if(i===0){options('카펫 색깔','rug',decorNames,rugColors);options('침구 색깔','bed',decorNames,bedColors);options('소파 색깔','sofa',sofaNames,sofaColors);}

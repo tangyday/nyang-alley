@@ -141,6 +141,77 @@ function drapeMesh(mesh){
  p.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
  return {mesh,rest,geo};
 }
+// Sculpt all hairstyles as one flowing cap/curtain. A changing hem follows
+// the forehead contour, then descends over the sides and back. No layered
+// rounded blobs: one surface, continuous normals and fine painted strand flow.
+const hairGeometries=new Map(),hairSurfaceMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.89,side:T.DoubleSide});
+function hairShell(style,color){
+ const key=style+':'+color;if(hairGeometries.has(key))return hairGeometries.get(key);
+ const long=style===2||style===7||style===9,bob=style===1||style===6,wavy=style===5||style===7||style===9;
+ const end=[-.23,-.355,-.71,-.14,-.225,-.24,-.33,-.69,-.15,-.57,-.20,-.19][style]??-.22;
+ const N=80,M=34,pos=[],colors=[],idx=[],base=new T.Color(color),clamp=T.MathUtils.clamp;
+ // A continuous oval scalp with a softly tapered lower curtain. Long hair
+ // gently follows the shoulder line instead of ending in stacked balls.
+ const cross=[
+  [-.77,.285,.205,-.155],[-.67,.335,.235,-.13],[-.53,.382,.263,-.105],[-.37,.411,.296,-.095],
+  [-.22,.433,.335,-.075],[-.08,.446,.383,-.065],[.04,.452,.414,-.06],[.15,.449,.437,-.038],
+  [.24,.432,.432,-.033],[.32,.394,.394,-.037],[.39,.337,.343,-.038],[.45,.251,.269,-.040],
+  [.485,.15,.167,-.038],[.505,.055,.057,-.036],[.509,.003,.003,-.035]
+ ];
+ function profile(y){
+  let j=0;while(j<cross.length-2&&cross[j+1][0]<y)j++;
+  const a=cross[j],b=cross[j+1],t=clamp((y-a[0])/(b[0]-a[0]),0,1),dt=b[0]-a[0],u=t*t*(3-2*t);
+  return [1,2,3].map(k=>{
+   const l=cross[Math.max(0,j-1)],r=cross[Math.min(cross.length-1,j+2)];
+   const m0=(b[k]-l[k])/(b[0]-l[0]||1)*dt,m1=(r[k]-a[k])/(r[0]-a[0]||1)*dt;
+   return a[k]*(1-u)+b[k]*u+m0*t*(1-t)*(1-t)-m1*t*t*(1-t);
+  });
+ }
+ function hairline(a){
+  const q=Math.abs(a),part=style===0||style===2||style===6||style===7||style===9,up=style===3||style===8||style===10||style===11;
+  let fore=part?.196+.083*Math.exp(-((a+.075)**2)/.080)+.028*Math.sin(a*2.1):up?.29+.028*Math.cos(a*3):.173+.012*Math.cos(a*9);
+  if(style===4)fore=.177+.110*Math.sin(a*1.9)+.019*Math.cos(a*4);
+  if(style===5)fore=.172+.027*Math.cos(a*7)+.013*Math.sin(a*4);
+  // The face stays open: across the temples the hem falls naturally to
+  // the side and then to the length at the back.
+  let fall=T.MathUtils.smoothstep(q,part?.43:.50,long?1.30:bob?1.16:1.35);
+  let hem=fore*(1-fall)+end*fall;
+  if(long)hem+=fall*(.025*Math.cos(a*3)+.014*Math.cos(a*7));
+  if(wavy)hem+=fall*.018*Math.sin(a*6);
+  if(!long&&!bob){hem+=fall*(.075*Math.exp(-((q-1.53)**2)/.14)-.035*Math.exp(-((q-Math.PI)**2)/.48));}
+  return hem;
+ }
+ function vertex(a,v,inner=false){
+  const hem=hairline(a),y=.509+(hem-.509)*v,[rx0,rz0,cz]=profile(y);
+  let rx=Math.max(.002,rx0),rz=Math.max(.002,rz0);
+  const lower=T.MathUtils.smoothstep(-y,.03,.48),crown=T.MathUtils.smoothstep(y,.18,.40);
+  // Fine vertical relief suggests hair fibres without separate tube locks.
+  const grooves=(.0045*Math.cos(a*15+v*.7)+.0025*Math.cos(a*27+v*.4))*Math.sin(Math.PI*v);
+  const wave=wavy?(style===5?.012:.018)*Math.sin(a*6+v*(style===5?4:8))*Math.sin(Math.PI*v):0;
+  const fullness=style===5?.018*crown:0,thick=(grooves+wave+fullness);
+  rx+=thick;rz+=thick;
+  if(long){rx+=.012*lower;rz-=.014*lower;}
+  if(bob&&y<-.16){const bend=T.MathUtils.smoothstep(-y,.16,.38);rx-=.048*bend;rz-=.024*bend;}
+  const edge=T.MathUtils.smoothstep(v,.74,1),q=Math.abs(a);
+  if(!long&&!bob){const tuck=edge*T.MathUtils.smoothstep(q,.55,1.35);rx-=.040*tuck;rz-=.034*tuck;}
+  else{rx-=.012*edge;rz-=.009*edge;}
+  const faceClearance=.023*Math.exp(-((q-.65)**2)/.15)*T.MathUtils.smoothstep(y,-.14,.14);
+  const x=Math.sin(a)*Math.max(.001,rx-(inner?.028:0)),z=Math.cos(a)*Math.max(.001,rz-(inner?.027:0))+cz+faceClearance;
+  // A tiny coherent warm sheen along the front sweep and flowing lengths.
+  const sheen=.99+.034*Math.cos(a*3+v*.5)+.017*Math.cos(a*15+v*.7)+.035*Math.exp(-((y-.31)**2)/.024);
+  return [x,y+(inner?.008:0),z,base.clone().multiplyScalar(inner?.80:sheen)];
+ }
+ for(let j=0;j<=M;j++)for(let i=0;i<=N;i++){
+  const a=i/N*Math.PI*2-Math.PI,v=Math.pow(j/M,1.57),[x,y,z,c]=vertex(a,v);pos.push(x,y,z);colors.push(c.r,c.g,c.b);
+  if(j<M&&i<N){const k=j*(N+1)+i,b=k+N+1;idx.push(k,b,k+1,b,b+1,k+1);}
+ }
+ // Rounded hem with visible thickness when viewed from underneath.
+ const edge=(M+1)*(N+1);for(let i=0;i<=N;i++){const a=i/N*Math.PI*2-Math.PI,[x,y,z,c]=vertex(a,1,true);pos.push(x,y,z);colors.push(c.r,c.g,c.b);}
+ for(let i=0;i<N;i++){const k=M*(N+1)+i,b=edge+i;idx.push(k,b,k+1,b,b+1,k+1);}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
+ const n=geo.attributes.normal;for(let j=0;j<=M;j++){const a=j*(N+1),b=a+N,v=new T.Vector3(n.getX(a)+n.getX(b),n.getY(a)+n.getY(b),n.getZ(a)+n.getZ(b)).normalize();n.setXYZ(a,v.x,v.y,v.z);n.setXYZ(b,v.x,v.y,v.z);}
+ n.needsUpdate=true;geo.computeBoundingSphere();hairGeometries.set(key,geo);return geo;
+}
 export function avatar(input){
  const L=safeLook(input),dress=L.outfitStyle===1||L.outfitStyle===3,overalls=L.outfitStyle===2,hair=hairColors[L.hairColor],coat=clothesColors[L.topColor],pants=bottomColors[L.bottomColor];
  const skin=0xffd1ac,blush=0xeaa18d,ink=0x51342f,light=shade(coat,1.12),dark=shade(coat,.83);
@@ -266,8 +337,7 @@ export function avatar(input){
   seam(dark,[[-.075,1.13],[0,1.111],[.075,1.13]],.004);
  }
  // Round storybook doll: more circular face, smaller cheeks and gentle jaw.
- ball(head,shade(hair,.86),0,.013,-.122,.426,.420,.322);
- ball(head,hair,0,.155,-.066,.439,.336,.345);
+ head.add(new T.Mesh(hairShell(L.hair,hair),hairSurfaceMaterial));
  const fx=.381,fy=.385,fcY=-.025,fz=.325,fcZ=.083;
  const face=new T.Mesh(faceG,faceMat);face.position.set(0,fcY,fcZ);face.scale.set(fx,fy,fz);head.add(face);
  const surface=(x,y)=>{const yy=(y-fcY)/fy,xx=x/(fx*faceWidth(yy));return fcZ+fz*Math.sqrt(Math.max(.014,1-xx*xx-yy*yy))*faceDepth(yy);};
@@ -307,90 +377,37 @@ export function avatar(input){
  else if(ex===4){traced(mouthInk,[[-.024,-.180],[0,-.187],[.024,-.180]],.0055);}
  else if(ex===5){traced(mouthInk,[[-.036,-.184],[-.014,-.178],[0,-.181],[.014,-.178],[.036,-.184]],.006);}
  else traced(mouthInk,[[-.043,-.174],[-.021,-.188],[0,-.192],[.021,-.188],[.043,-.174]],.007);
- // Smooth curved locks, shaped like illustrated hair rather than a helmet or square fringe.
+ // Tied-up hairstyles add only the part that truly separates from the
+ // scalp: a single bun or a smooth tapered ponytail, with a small elastic.
  const lock=(x,y,z,w,h,d,rot=0,c=hair)=>{const a=ball(head,c,x,y,z,w,h,d);a.rotation.z=rot;return a};
- // Continuous, tapered sculpted strands. Each hair style has a different silhouette in 360°.
- const strand=(points,r,c=hair,tip=.12)=>{
-  const curve=new T.CatmullRomCurve3(points.map(q=>new T.Vector3(...q))),N=20,M=12,geo=new T.TubeGeometry(curve,N,r,M,false),pos=geo.attributes.position,v=new T.Vector3();
-  for(let j=0;j<=N;j++){const t=j/N,center=curve.getPointAt(t),width=(.66+.34*Math.sin(Math.PI*t))*(1-(1-tip)*Math.max(0,(t-.70)/.30));for(let k=0;k<=M;k++){let i=j*(M+1)+k;v.fromBufferAttribute(pos,i).sub(center).multiplyScalar(width).add(center);pos.setXYZ(i,v.x,v.y,v.z);}}
+ const strand=(points,r,c=hair,tip=.08)=>{
+  const curve=new T.CatmullRomCurve3(points.map(q=>new T.Vector3(...q))),N=32,M=16,geo=new T.TubeGeometry(curve,N,r,M,false),pos=geo.attributes.position,v=new T.Vector3();
+  for(let j=0;j<=N;j++){
+   const t=j/N,center=curve.getPointAt(t),width=(.76+.24*Math.sin(Math.PI*t))*(1-(1-tip)*T.MathUtils.smoothstep(t,.72,1));
+   for(let k=0;k<=M;k++){const i=j*(M+1)+k;v.fromBufferAttribute(pos,i).sub(center).multiplyScalar(width).add(center);pos.setXYZ(i,v.x,v.y,v.z);}
+  }
   geo.computeVertexNormals();head.add(new T.Mesh(geo,mat(c)));
  };
- const capSides=()=>{for(const d of [-1,1])lock(d*.354,.022,-.075,.085,.185,.18,-d*.08)};
- const sidePart=()=>{lock(-.177,.255,.214,.253,.147,.16,.46);lock(.179,.267,.19,.198,.137,.151,-.39);};
  const bow=(x,y,z,c=0xe4a9b3)=>{lock(x-.065,y,z,.072,.036,.029,.40,c);lock(x+.065,y,z,.072,.036,.029,-.40,c);lock(x,y,z+.015,.03,.033,.032,0,shade(c,.90));};
- if(L.hair===0){
-  for(const d of [-1,1])lock(d*.357,.025,-.061,.084,.204,.215,-d*.08);
-  lock(-.186,.238,.205,.250,.153,.161,.52);lock(.145,.268,.198,.223,.147,.155,-.36);
-  lock(-.276,.156,.245,.123,.107,.113,.53);lock(.290,.176,.179,.105,.114,.137,-.42);
-  line(head,shade(hair,1.19),[[-.33,.237,.293],[-.205,.337,.337],[-.071,.313,.338]],.008);
- }else if(L.hair===1){
-  for(const d of [-1,1])lock(d*.352,-.063,-.027,.123,.265,.208,d*.12);
-  lock(-.185,.244,.211,.221,.149,.161,.50);lock(.182,.250,.208,.221,.151,.158,-.48);
-  lock(-.037,.253,.283,.083,.137,.107,.20);lock(.066,.244,.282,.079,.128,.107,-.26);
-  line(head,shade(hair,1.18),[[-.319,.222,.291],[-.193,.326,.335],[-.072,.288,.37]],.008);
- }else if(L.hair===2){
-  for(const d of [-1,1]){lock(d*.354,-.175,-.077,.135,.378,.217,d*.075);lock(d*.31,-.425,-.08,.12,.16,.17,-d*.08,shade(hair,.98));}
-  lock(-.132,.264,.217,.30,.148,.165,.26);lock(.233,.230,.235,.166,.146,.116,-.35);
- }else if(L.hair===3){
-  lock(0,.425,-.14,.184,.174,.16);lock(0,.329,-.14,.155,.048,.157,0,shade(hair,1.10));
-  for(const d of [-1,1]){lock(d*.347,.036,-.073,.078,.18,.16);lock(d*.166,.257,.209,.213,.138,.15,-d*.34);}
- }else if(L.hair===4){
-  // Neat dandy fringe with a diagonal, tapered sweep.
-  capSides();lock(-.065,.252,.19,.34,.148,.184,.11);
-  strand([[-.30,.29,.23],[-.18,.295,.319],[-.015,.235,.353],[.13,.151,.325]],.086);
-  strand([[-.12,.352,.223],[.033,.296,.335],[.19,.222,.34],[.29,.14,.27]],.075,shade(hair,1.045));
-  line(head,shade(hair,1.12),[[-.33,.29,.25],[-.19,.342,.31],[-.02,.32,.355],[.12,.25,.366]],.006);
- }else if(L.hair===5){
-  // Soft shadow perm, different direction and larger crown with staggered waves.
-  lock(0,.258,-.045,.435,.211,.322,.04);capSides();
-  lock(-.20,.283,.208,.23,.136,.155,.33);lock(.18,.28,.201,.24,.14,.16,-.38);
-  strand([[-.24,.36,.23],[-.20,.306,.32],[-.115,.225,.36],[-.14,.151,.321]],.094);
-  strand([[.01,.37,.22],[.075,.295,.34],[.033,.224,.374],[.095,.157,.32]],.090,shade(hair,1.035));
-  strand([[.27,.33,.2],[.30,.24,.28],[.257,.17,.298],[.33,.13,.231]],.077);
-
- }else if(L.hair===6){
-  // Chin-length rounded bob, side part, ends curled inward.
-  sidePart();
-  for(const d of [-1,1]){
-   lock(d*.36,-.115,-.065,.135,.282,.224,d*.1);
-   strand([[d*.36,.22,.075],[d*.403,.02,.12],[d*.398,-.205,.12],[d*.31,-.33,.157]],.092);
-  }
-  lock(0,-.18,-.20,.36,.262,.23);
- }else if(L.hair===7){
-  // Long loose S-shaped waves, smoothly joined from crown to shoulder.
-  sidePart();lock(0,-.243,-.23,.34,.40,.22);
-  for(const d of [-1,1]){
-   strand([[d*.30,.26,-.02],[d*.423,.04,.08],[d*.35,-.22,.10],[d*.444,-.43,.07],[d*.373,-.68,.12]],.122);
-   strand([[d*.25,.30,-.11],[d*.37,.01,-.13],[d*.31,-.25,-.13],[d*.41,-.49,-.10],[d*.34,-.70,-.06]],.124,shade(hair,.96));
-  }
- }else if(L.hair===8){
-  // High, swept-back ponytail, with a small side fringe and elastic.
-  capSides();sidePart();lock(0,.33,-.31,.19,.17,.16);
-  lock(0,.37,-.40,.09,.09,.044,0,0xb995a4);
-  strand([[0,.39,-.41],[.07,.28,-.60],[.14,.04,-.65],[.19,-.22,-.55],[.23,-.42,-.38]],.145);
-  strand([[.035,.34,-.46],[.13,.13,-.59],[.19,-.10,-.58],[.20,-.31,-.46]],.074,shade(hair,1.07));
+ if(L.hair===3){lock(0,.445,-.18,.182,.174,.166);lock(0,.350,-.18,.149,.036,.151,0,shade(hair,1.044));}
+ else if(L.hair===8){
+  // Swept-back ponytail, a single smooth curve.
+  lock(0,.338,-.435,.105,.055,.045,0,0xb995a4);
+  strand([[0,.34,-.37],[.032,.27,-.50],[.098,.08,-.58],[.17,-.19,-.49],[.19,-.45,-.35]],.145);
  }else if(L.hair===9){
-  // Half-up style: gently curled long sides with small ribbon at the back.
-  sidePart();lock(0,-.17,-.23,.35,.39,.23);
-  for(const d of [-1,1])strand([[d*.30,.20,.04],[d*.40,-.08,.08],[d*.35,-.31,.08],[d*.39,-.54,.13]],.105);
-  lock(0,.20,-.36,.21,.13,.10);bow(0,.22,-.46,0xc9a0bc);
+  // The lower hair stays a flowing curtain; a small ornament keeps the
+  // gathered half-up silhouette legible from the back.
+  bow(0,.19,-.486,0xc9a0bc);
  }else if(L.hair===10){
-  // Twin low ponytails, two clean flowing locks and tiny ties.
   for(const d of [-1,1]){
-   lock(d*.17,.255,.214,.215,.138,.149,-d*.33);
-   lock(d*.355,-.055,-.095,.11,.12,.17);
-   lock(d*.40,-.13,-.10,.081,.055,.08,0,0xd5a2a7);
-   strand([[d*.40,-.15,-.11],[d*.49,-.29,-.08],[d*.45,-.46,.01],[d*.50,-.58,.045]],.106);
+   lock(d*.365,-.105,-.07,.078,.045,.079,0,0xd5a2a7);
+   strand([[d*.365,-.10,-.075],[d*.44,-.225,-.06],[d*.46,-.405,-.015],[d*.405,-.605,.04]],.113);
   }
-  lock(0,.25,.278,.07,.127,.095,.08);
- }else{
-  // Two compact buns with a wispy center fringe.
-  capSides();for(const d of [-1,1]){
-   lock(d*.326,.345,-.14,.17,.165,.164,-d*.22);
-   lock(d*.32,.235,-.12,.123,.060,.13,0,0xc7a3b8);
-   lock(d*.179,.254,.208,.211,.138,.149,-d*.25);
+ }else if(L.hair===11){
+  for(const d of [-1,1]){
+   lock(d*.305,.38,-.16,.16,.163,.155,-d*.15);
+   lock(d*.31,.275,-.15,.12,.034,.113,0,0xc7a3b8);
   }
-  lock(0,.25,.282,.082,.132,.098,.14);
  }
 
  // Accessories sit above the hair and stay attached while walking.
