@@ -30,7 +30,7 @@ function button(parent,text,fn,cls=''){const e=safeText(parent,'button',text,cls
 const cardCounts={gender:['female','male'],expression:6,hair:12,top:8,bottom:7,outfitStyle:4,hat:7,rug:6,bed:6,sofa:7,wall:6,floor:6,tower:3,plant:4,tree:3,table:3,extra:4,pet:6};
 const cardIndexes=new Map();let cardIndex=0;
 for(const [k,values] of Object.entries(cardCounts))for(const v of Array.isArray(values)?values:Array.from({length:values},(_,i)=>i))cardIndexes.set(k+':'+v,cardIndex++);
-const cardURL=new URL('item-cards.webp?v=46',document.querySelector('script[src*="game.bundle.js"]').src).href;
+const cardURL=new URL('item-cards.webp?v=47',document.querySelector('script[src*="game.bundle.js"]').src).href;
 function pictureOption(b,k,v,label,locked=false){
  const i=cardIndexes.get((k==='pet1'||k==='pet2'?'pet':k)+':'+v);
  if(i===undefined)return;

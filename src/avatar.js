@@ -190,6 +190,11 @@ function hairShell(style,color){
   const wave=wavy?(style===5?.012:.018)*Math.sin(a*6+v*(style===5?4:8))*Math.sin(Math.PI*v):0;
   const fullness=style===5?.018*crown:0,thick=(grooves+wave+fullness);
   rx+=thick;rz+=thick;
+  // Slight lift at the roots and temples, continuing into the existing shape.
+  // Fade toward the ends so the haircut length, fringe and face stay unchanged.
+  const rootVolume=T.MathUtils.smoothstep(y,-.30,.20);
+  const sideVolume=.022+.023*rootVolume;
+  rx*=1+sideVolume;rz*=1+.018+.024*rootVolume;
   if(long){rx+=.012*lower;rz-=.014*lower;}
   if(bob&&y<-.16){const bend=T.MathUtils.smoothstep(-y,.16,.38);rx-=.048*bend;rz-=.024*bend;}
   const edge=T.MathUtils.smoothstep(v,.74,1),q=Math.abs(a);
@@ -199,7 +204,7 @@ function hairShell(style,color){
   const x=Math.sin(a)*Math.max(.001,rx-(inner?.028:0)),z=Math.cos(a)*Math.max(.001,rz-(inner?.027:0))+cz+faceClearance;
   // A tiny coherent warm sheen along the front sweep and flowing lengths.
   const sheen=.99+.034*Math.cos(a*3+v*.5)+.017*Math.cos(a*15+v*.7)+.035*Math.exp(-((y-.31)**2)/.024);
-  return [x,y+(inner?.008:0),z,base.clone().multiplyScalar(inner?.80:sheen)];
+  return [x,y+.024*T.MathUtils.smoothstep(y,.03,.509)+(inner?.008:0),z,base.clone().multiplyScalar(inner?.80:sheen)];
  }
  for(let j=0;j<=M;j++)for(let i=0;i<=N;i++){
   const a=i/N*Math.PI*2-Math.PI,v=Math.pow(j/M,1.57),[x,y,z,c]=vertex(a,v);pos.push(x,y,z);colors.push(c.r,c.g,c.b);
@@ -389,15 +394,15 @@ export function avatar(input){
   geo.computeVertexNormals();head.add(new T.Mesh(geo,mat(c)));
  };
  const bow=(x,y,z,c=0xe4a9b3)=>{lock(x-.065,y,z,.072,.036,.029,.40,c);lock(x+.065,y,z,.072,.036,.029,-.40,c);lock(x,y,z+.015,.03,.033,.032,0,shade(c,.90));};
- if(L.hair===3){lock(0,.445,-.18,.182,.174,.166);lock(0,.350,-.18,.149,.036,.151,0,shade(hair,1.044));}
+ if(L.hair===3){lock(0,.463,-.18,.182,.174,.166);lock(0,.368,-.18,.149,.036,.151,0,shade(hair,1.044));}
  else if(L.hair===8){
   // Swept-back ponytail, a single smooth curve.
-  lock(0,.338,-.435,.105,.055,.045,0,0xb995a4);
-  strand([[0,.34,-.37],[.032,.27,-.50],[.098,.08,-.58],[.17,-.19,-.49],[.19,-.45,-.35]],.145);
+  lock(0,.350,-.450,.105,.055,.045,0,0xb995a4);
+  strand([[0,.352,-.385],[.032,.27,-.50],[.098,.08,-.58],[.17,-.19,-.49],[.19,-.45,-.35]],.145);
  }else if(L.hair===9){
   // The lower hair stays a flowing curtain; a small ornament keeps the
   // gathered half-up silhouette legible from the back.
-  bow(0,.19,-.486,0xc9a0bc);
+  bow(0,.202,-.504,0xc9a0bc);
  }else if(L.hair===10){
   for(const d of [-1,1]){
    lock(d*.365,-.105,-.07,.078,.045,.079,0,0xd5a2a7);
@@ -405,25 +410,26 @@ export function avatar(input){
   }
  }else if(L.hair===11){
   for(const d of [-1,1]){
-   lock(d*.305,.38,-.16,.16,.163,.155,-d*.15);
-   lock(d*.31,.275,-.15,.12,.034,.113,0,0xc7a3b8);
+   lock(d*.313,.397,-.16,.16,.163,.155,-d*.15);
+   lock(d*.318,.292,-.15,.12,.034,.113,0,0xc7a3b8);
   }
  }
 
  // Accessories sit above the hair and stay attached while walking.
+ const hatFit=g(head,0,.020,0);hatFit.scale.set(1.04,1,1.04);
  const hc=clothesColors[L.hatColor],hd=shade(hc,.82);
- if(L.hat===1){ball(head,hc,0,.41,-.055,.43,.215,.367);cyl(head,hd,0,.33,-.047,.445,.096,.365);for(let i=0;i<16;i++){const a=i*Math.PI/8;ball(head,shade(hc,1.14),Math.sin(a)*.418,.334,Math.cos(a)*.342-.047,.019,.042,.022);}ball(head,0xf5e6cf,0,.635,-.045,.10,.096,.098);}
- if(L.hat===2){const cap=ball(head,hc,-.055,.428,-.05,.459,.148,.39);cap.rotation.z=.13;cyl(head,hd,0,.343,-.06,.396,.051,.34);ball(head,hd,-.075,.576,-.06,.024,.043,.024);}
- if(L.hat===3){cyl(head,hc,0,.402,-.05,.43,.235,.37);cyl(head,hc,0,.32,-.05,.53,.07,.46);cyl(head,hd,0,.345,-.05,.435,.042,.375);}
- if(L.hat===4){ball(head,hc,0,.385,-.035,.427,.205,.363);cyl(head,hd,0,.32,-.03,.426,.044,.345);ball(head,hc,0,.29,.324,.33,.042,.28);box(head,0xf6e8d3,0,.411,.303,.106,.075,.027);}
+ if(L.hat===1){ball(hatFit,hc,0,.41,-.055,.43,.215,.367);cyl(hatFit,hd,0,.33,-.047,.445,.096,.365);for(let i=0;i<16;i++){const a=i*Math.PI/8;ball(hatFit,shade(hc,1.14),Math.sin(a)*.418,.334,Math.cos(a)*.342-.047,.019,.042,.022);}ball(hatFit,0xf5e6cf,0,.635,-.045,.10,.096,.098);}
+ if(L.hat===2){const cap=ball(hatFit,hc,-.055,.428,-.05,.459,.148,.39);cap.rotation.z=.13;cyl(hatFit,hd,0,.343,-.06,.396,.051,.34);ball(hatFit,hd,-.075,.576,-.06,.024,.043,.024);}
+ if(L.hat===3){cyl(hatFit,hc,0,.402,-.05,.43,.235,.37);cyl(hatFit,hc,0,.32,-.05,.53,.07,.46);cyl(hatFit,hd,0,.345,-.05,.435,.042,.375);}
+ if(L.hat===4){ball(hatFit,hc,0,.385,-.035,.427,.205,.363);cyl(hatFit,hd,0,.32,-.03,.426,.044,.345);ball(hatFit,hc,0,.29,.324,.33,.042,.28);box(hatFit,0xf6e8d3,0,.411,.303,.106,.075,.027);}
  if(L.hat===5){
-  const hat=g(head,0,.29,-.035);const trim=0xfff4df,red=0xc94f59;
+  const hat=g(hatFit,0,.29,-.035);const trim=0xfff4df,red=0xc94f59;
   garment(hat,red,[[.045,.428,.36],[.13,.40,.34],[.24,.325,.29,.045],[.36,.245,.23,.10],[.46,.15,.16,.17],[.43,.085,.087,.25],[.35,.05,.05,.32]],{power:.94,N:36});
   const rim=ball(hat,trim,0,.052,0,.445,.105,.384);rim.rotation.z=-.045;
   ball(hat,0xfff9eb,.335,.35,-.02,.104,.101,.099);
  }
  if(L.hat===6){
-  const crown=g(head,0,.36,-.025);const vine=[];for(let i=0;i<=24;i++){const a=i*Math.PI*2/24;vine.push([Math.sin(a)*.388,.022,Math.cos(a)*.326]);}line(crown,0x82a47a,vine,.017);
+  const crown=g(hatFit,0,.36,-.025);const vine=[];for(let i=0;i<=24;i++){const a=i*Math.PI*2/24;vine.push([Math.sin(a)*.388,.022,Math.cos(a)*.326]);}line(crown,0x82a47a,vine,.017);
   for(let i=0;i<9;i++){const a=i*Math.PI*2/9,x=Math.sin(a)*.386,z=Math.cos(a)*.325,y=.021+.023*Math.sin(i*2);const leaf=ball(crown,0x83a57e,x,y,z,.13,.042,.072);leaf.rotation.y=a+.55;
    if(i%2===0||i===7){for(let j=0;j<5;j++){const b=j*Math.PI*2/5;ball(crown,i%3===0?0xf1a9bf:0xf6d1d9,x+Math.cos(b)*.057,y+.045,z+Math.sin(b)*.044,.052,.035,.045);}ball(crown,0xf2c77e,x,y+.07,z,.027,.023,.027);}
   }
