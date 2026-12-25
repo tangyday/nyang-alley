@@ -30,7 +30,7 @@ function button(parent,text,fn,cls=''){const e=safeText(parent,'button',text,cls
 // A pre-rendered sprite sheet of the actual 3D game models; no extra renderer or
 // dozens of network requests when opening a wardrobe on mobile.
 const cardIndexes=new Map(CARD_ENTRIES.map(([k,v],i)=>[k+':'+v,i]));
-const cardURL=new URL('item-cards.webp?v=50',document.querySelector('script[src*="game.bundle.js"]').src).href;
+const cardURL=new URL('item-cards.webp?v=51',document.querySelector('script[src*="game.bundle.js"]').src).href;
 function pictureOption(b,k,v,label,locked=false){
  const i=cardIndexes.get((k==='pet1'||k==='pet2'?'pet':k)+':'+v);
  if(i===undefined)return;
@@ -411,7 +411,7 @@ function avatarPanel(first=false,initialTab=0){
  const tabs=document.createElement('div');tabs.className='avatar-tabs';body.append(tabs);
  const content=document.createElement('div');content.className='avatar-fields';body.append(content);
  const panelFooter=document.createElement('div');panelFooter.className='avatar-footer';body.append(panelFooter);
- const labelsByTab=['얼굴·머리','상의','하의','한벌옷','모자','신발','소품'];tabs.classList.add('seven-tabs');
+ const labelsByTab=['얼굴·머리','상의','하의','한벌옷','머리 장식','신발','소품'];tabs.classList.add('seven-tabs');
  const topNames=['케이블 니트','가디건','후드','반팔 티셔츠','재킷','줄무늬 티','카라 블라우스','집업 점퍼','꽃 자수 카디건','케이블 터틀넥','카페 앞치마'];
  const bottomNames=['청바지','와이드 팬츠','반바지','플리츠 치마','체크 치마','조거 팬츠','롱 스커트'];
  const colorNames=['아이보리','민트','하늘색','분홍','머스타드','라벤더','모카','네이비'];
@@ -433,7 +433,7 @@ function avatarPanel(first=false,initialTab=0){
   }else if(i===1){options('상의 종류','top',topNames.map((s,i)=>[i,s]));colors('상의 색','topColor',clothesColors,colorNames);}
   else if(i===2){options('하의 종류','bottom',bottomNames.map((s,i)=>[i,s]));colors('하의 색','bottomColor',bottomColors,['진청','차콜','연청','베이지','올리브','장미','브라운','크림']);}
   else if(i===3){options('한벌옷 종류','outfitStyle',outfitNames.map((s,i)=>[i,s]));colors('원피스·상의 색','topColor',clothesColors,colorNames);colors('멜빵 색','bottomColor',bottomColors,['진청','차콜','연청','베이지','올리브','장미','브라운','크림']);}
-  else if(i===4){options('모자 종류','hat',hatNames.map((s,i)=>[i,s]));if([5,6,7].includes(draft.hat))safeText(content,'p','특별 모자는 고유 색상이에요.','muted');else colors('모자 색','hatColor',clothesColors,colorNames);}
+  else if(i===4){options('모자·머리 장식','hat',hatNames.map((s,i)=>[i,s]));if([5,6,7].includes(draft.hat))safeText(content,'p','특별 모자는 고유 색상이에요.','muted');else colors('머리 장식 색','hatColor',clothesColors,colorNames);}
   else if(i===5){options('신발 종류','shoe',shoeNames.map((n,i)=>[i,n]));colors('신발 색','shoeColor',shoeColors,shoeColorNames);}
   else{options('액세서리','accessory',accessoryNames.map((n,i)=>[i,n]));}
  }

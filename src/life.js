@@ -62,11 +62,14 @@ export const SHOP=[
  {id:'cloud-tower',key:'tower',value:3,name:'구름 캣타워',icon:'☁️',price:240,new:true},
  {id:'forest-tower',key:'tower',value:4,name:'나무 요정 캣타워',icon:'🌿',price:250,new:true},
  {id:'berry-wall',key:'wall',value:6,name:'딸기 체크 벽지',icon:'🍓',price:90,new:true},
- {id:'mint-wall',key:'wall',value:7,name:'민트 스트라이프 벽지',icon:'🌿',price:90,new:true}
+ {id:'mint-wall',key:'wall',value:7,name:'민트 스트라이프 벽지',icon:'🌿',price:90,new:true},
+ {id:'pearl-hairpin',key:'hat',value:10,name:'진주 머리핀',icon:'📎',price:45,new:true},
+ {id:'ribbon-headband',key:'hat',value:11,name:'리본 머리띠',icon:'🎀',price:65,new:true},
+ {id:'cat-ear-headband',key:'hat',value:12,name:'고양이 귀 머리띠',icon:'🐱',price:80,new:true}
 ];
 export const LOOK_SHOP_KEYS=['hat','top','outfitStyle','shoe','accessory'];
 export const ROOM_SHOP_KEYS=['sofa','plant','rug','bed','table','extra','tower','wall'];
-export const SHOP_CATEGORIES=[['all','전체'],['fashion','의류'],['hat','모자'],['shoe','신발'],['accessory','액세서리'],['furniture','가구'],['decor','인테리어'],['plant','화분']];
+export const SHOP_CATEGORIES=[['all','전체'],['fashion','의류'],['hat','모자·머리 장식'],['shoe','신발'],['accessory','액세서리'],['furniture','가구'],['decor','인테리어'],['plant','화분']];
 export function shopCategory(key){return ['top','outfitStyle'].includes(key)?'fashion':['sofa','bed','table','extra','tower'].includes(key)?'furniture':['rug','wall'].includes(key)?'decor':key;}
 export const saleItems=[...CROPS,...FISH];
 const cap=(n,max=999999)=>Number.isInteger(n)?Math.max(0,Math.min(max,n)):0;

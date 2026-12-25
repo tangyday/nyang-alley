@@ -1,13 +1,13 @@
 // Shared finite choices for rendering and account validation; old profiles use defaults.
-export const rugColors=[0x87ac93,0xd6a6b4,0x9ebbd5,0xdcc491,0xb5acd5,0xe2d2bb,0xf8eedc,0xeac5d0,0xddc9a8];
-export const sofaColors=[0xd7a4a4,0x86ab8e,0x94b7cd,0xd5b27d,0xb39dc8,0xe2d1b7,0x8e83bd,0xb98b69,0x80b3aa,0xe8b4c3,0x9ebbdc];
+export const rugColors=[0x98ad99,0xc9a8b1,0xa5b9c9,0xd8c29e,0xb3a9c6,0xe2d2bb,0xeee4d5,0xdfbac2,0xddc9a8];
+export const sofaColors=[0xcda9a6,0x92aa94,0x9eafbd,0xc9af87,0xb3a3be,0xe2d1b7,0x9387b0,0xaf8e76,0x94b0a6,0xddb9c4,0xa6b9ca];
 export const sofaNames=['장밋빛','세이지','하늘색','허니','라벤더','크림','별빛 소파','카라멜 밀크 소파','민트 초코 소파','하트 쿠션 소파','구름 소파'];
 export const tableNames=['기본 원목','둥근 티테이블','화이트 우드','꽃잎 티테이블','딸기 케이크 탁자'];
 export const extraNames=['기본 책장','수납 서랍장','아기자기 진열장','작은 화장대','디저트 진열장','파스텔 옷장'];
-export const bedColors=[0xa7bcb5,0xdca9b5,0x9cb8dc,0xe3c17d,0xb5a4ca,0xf0e3cb,0xe4b1bb,0xaec9de];
-export const wallColors=[0xf0d5bf,0xf3e7d4,0xbfd3bd,0xc6dceb,0xdad0e4,0xe8c2c8,0xf4e0d2,0xdce9db];
+export const bedColors=[0xa7bcb5,0xdca9b5,0x9cb8dc,0xe3c17d,0xb5a4ca,0xf0e3cb,0xd9b2b8,0xb2c5d2];
+export const wallColors=[0xe9d5c5,0xf3e7d4,0xbfd3bd,0xc6dceb,0xdad0e4,0xe8c2c8,0xefe0d5,0xdce5d9];
 export const wallNames=['살구 베이지','크림','세이지','하늘빛','라벤더','로즈','딸기 체크 벽지','민트 스트라이프 벽지'];
-export const floorColors=[0xe6bca0,0xebd1ac,0xceb9a6,0xbc936d,0x92705d,0xd8c9b8];
+export const floorColors=[0xdec3ad,0xebd1ac,0xceb9a6,0xbc936d,0x92705d,0xd8c9b8];
 export const floorNames=['따뜻한 원목','밝은 원목','애쉬 베이지','허니 우드','월넛','화이트 오크'];
 export const decorNames=['세이지','장밋빛','하늘색','허니','라벤더','크림'];
 export const rugNames=[...decorNames,'구름 카펫','꽃잎 카펫','발바닥 카펫'];
