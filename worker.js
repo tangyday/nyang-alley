@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {safeRoom,restSlots} from './src/decor.js';
 import {safeCollected} from './src/treasure.js';
-import {AREAS,safeLife,owns,actLife,taskLocation} from './src/life.js';
+import {AREAS,safeLife,owns,actLife,taskLocation,LOOK_SHOP_KEYS,ROOM_SHOP_KEYS} from './src/life.js';
 import {appendBookNote,setBookArchived} from './src/guestbook.js';
 
 const TERMS='2026-12-22-v1', RETENTION=30*86400000, SESSION_AGE=30*86400000;
@@ -14,10 +14,10 @@ const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0'))
 const random=(n)=>hex(crypto.getRandomValues(new Uint8Array(n)));
 const sha=async (s)=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)));
 const safeName=x=>typeof x==='string'?x.trim().normalize('NFKC').slice(0,18):'';
-const safeLook=p=>{p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;return {gender:p.gender==='male'?'male':'female',hair:i('hair',14,p.gender==='male'?4:1),hairColor:i('hairColor',7,3),top:i('top',7,0),topColor:i('topColor',7,0),bottom:i('bottom',6,0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',3,0),hat:i('hat',6,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0),shoe:i('shoe',4,0),shoeColor:i('shoeColor',7,0)}};
+const safeLook=p=>{p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;return {gender:p.gender==='male'?'male':'female',hair:i('hair',14,p.gender==='male'?4:1),hairColor:i('hairColor',7,3),top:i('top',10,0),topColor:i('topColor',7,0),bottom:i('bottom',6,0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',5,0),hat:i('hat',9,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0),shoe:i('shoe',6,0),shoeColor:i('shoeColor',7,0),accessory:i('accessory',3,0)}};
 const accountLife=a=>safeLife(a.life,safeCollected(a.collected));
-const allowedLook=(value,life)=>{const look=safeLook(value);if(!owns(life,'hat',look.hat))look.hat=0;return look;};
-const allowedRoom=(value,life)=>{const room=safeRoom(value);for(const key of ['plant','sofa','rug'])if(!owns(life,key,room[key]))room[key]=0;return room;};
+const allowedLook=(value,life)=>{const look=safeLook(value);for(const key of LOOK_SHOP_KEYS)if(!owns(life,key,look[key]))look[key]=0;return look;};
+const allowedRoom=(value,life)=>{const room=safeRoom(value);for(const key of ROOM_SHOP_KEYS)if(!owns(life,key,room[key]))room[key]=0;return room;};
 const profile=a=>({id:a.id,name:a.name,look:allowedLook(a.look,accountLife(a)),room:allowedRoom(a.room,accountLife(a)),code:a.code,collected:safeCollected(a.collected),life:accountLife(a)});
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 const err=(status,message)=>reply(status,{error:message});
@@ -160,8 +160,8 @@ export class AlleyWorld extends DurableObject {
    if(a.suspended)return err(403,'이용이 제한된 계정이에요.');
    if(a.terms!==TERMS&&op!=='delete')return err(428,'새 운영정책에 동의하려면 다시 로그인해 주세요.');
    if(op==='remember'){if(!this.limit('remember:'+a.id,4))return err(429,'잠시 후 다시 시도해 주세요.');return reply(200,await this.issue(a,digest))}
-   if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');const next=safeRoom(d.room);if(['sofa','plant','rug'].some(k=>!owns(accountLife(a),k,next[k])))return err(403,'아이템샵에서 먼저 구매해 주세요.');a.room=next;await this.persist();return reply(200,profile(a))}
-   if(op==='look'){const next=safeLook(d.look);if(!owns(accountLife(a),'hat',next.hat))return err(403,'아이템샵에서 먼저 구매해 주세요.');a.look=next;await this.persist();return reply(200,profile(a))}
+   if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');const next=safeRoom(d.room);if(ROOM_SHOP_KEYS.some(k=>!owns(accountLife(a),k,next[k])))return err(403,'아이템샵에서 먼저 구매해 주세요.');a.room=next;await this.persist();return reply(200,profile(a))}
+   if(op==='look'){const next=safeLook(d.look);if(LOOK_SHOP_KEYS.some(k=>!owns(accountLife(a),k,next[k])))return err(403,'아이템샵에서 먼저 구매해 주세요.');a.look=next;await this.persist();return reply(200,profile(a))}
    if(op==='collect')return err(410,'보물찾기는 생활 활동으로 바뀌었어요. 게임을 새로고침해 주세요.');
    if(op==='life'){
     if(!this.limit('life:'+a.id,70))return err(429,'잠시 후 다시 시도해 주세요.');
