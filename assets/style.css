@@ -449,3 +449,23 @@ html.nyang-standalone #controls{left:14px;right:14px;bottom:15px}
 @media(max-width:740px){.options.item-options{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.options.item-options .item-card{min-height:64px;padding:3px}.item-picture{width:min(100%,62px)}}
 @media(max-height:520px) and (orientation:landscape){.options.item-options{gap:4px}.options.item-options .item-card{min-height:55px;padding:2px}.item-picture{width:min(100%,53px)}}
 @supports not (aspect-ratio:1){.item-picture{width:58px;height:58px}@media(max-width:740px){.item-picture{width:53px;height:53px}}}
+
+/* Village life, wallet and cozy market */
+#wallet{display:inline-block;margin-top:4px;padding:2px 7px;border:1px solid #dcca92;border-radius:999px;color:#755d28;background:#fff3c9;font-weight:700;font-size:.77rem;line-height:1.2}
+#drink-btn{position:absolute;right:0;bottom:calc(100% + 7px);background:#735e50;border-color:#61483d;color:white;white-space:nowrap}
+.life-wallet{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border:1px solid #d7c38f;background:#fff2cf;border-radius:14px;color:#795e35;margin:0 0 10px}
+.life-wallet strong{font-weight:700;white-space:nowrap}
+.life-task{border:1px solid #d0cfb6;background:#f3ead5;border-radius:18px;padding:18px 14px;text-align:center;margin:12px 0}
+.life-task small,.life-task strong{display:block}.life-step{color:#748068;font-size:.85rem}.life-order{font-size:1.18rem;margin-top:10px;color:#4b6751}
+.life-options,.life-filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.life-options button,.life-filters button{flex:1;min-width:70px}
+.life-filters button[aria-pressed=true]{background:#dcebd6;border-color:#72966d;color:#365c42;font-weight:700}
+.life-choice{padding:14px;background:#f3eddc}.life-grow,.life-fish-art{display:block;font-size:1.75rem;text-align:center;margin:18px 0 9px}.life-timer,.life-success{padding:10px;background:#e7efdb;border:1px solid #b9cba9;border-radius:12px;text-align:center;color:#4c6b50;font-weight:700}
+.life-sale{display:grid;grid-template-columns:1fr 1fr;gap:7px;border:1px solid #d9d5c4;background:#fffaf0;border-radius:14px;padding:10px;margin:8px 0}.life-sale strong,.life-sale small{grid-column:1/-1}.life-sale small{color:#78816b}
+.life-shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.life-shop-card{border:1px solid #d8d4bd;background:#fff9eb;border-radius:14px;padding:10px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px}.life-shop-card strong{font-size:.92rem}.life-shop-card small{color:#796638}.life-shop-card button{width:100%;margin-top:auto;font-size:.86rem}.shop-visual{height:83px;display:grid;place-items:center}.shop-visual .item-card{display:block;width:80px;height:80px;padding:0;border:0;background:none;box-shadow:none}.shop-visual .item-picture{width:80px;height:80px;display:block}
+@media(max-width:410px){#wallet{font-size:.7rem;margin-top:3px}.life-shop-grid{gap:7px}.life-shop-card{padding:7px}.life-options button{font-size:.82rem}}
+@media(min-width:550px) and (max-height:520px){#wallet{font-size:.69rem;margin-top:2px}.life-shop-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#drink-btn{bottom:calc(100% + 5px)}}
+.avatar-tabs.six-tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+.avatar-tabs.six-tabs button{font-family:system-ui,"Malgun Gothic",sans-serif;font-size:.73rem;white-space:nowrap;padding:7px 2px}
+@media(max-width:410px){.avatar-tabs.six-tabs button{font-size:.65rem;padding:6px 1px}}
+.item-picture{background-size:800% 1500%}
+.life-feedback{border-radius:10px;background:#f7e3ca;color:#885e42;padding:8px;font-size:.85rem}
