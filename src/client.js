@@ -30,7 +30,7 @@ function button(parent,text,fn,cls=''){const e=safeText(parent,'button',text,cls
 // A pre-rendered sprite sheet of the actual 3D game models; no extra renderer or
 // dozens of network requests when opening a wardrobe on mobile.
 const cardIndexes=new Map(CARD_ENTRIES.map(([k,v],i)=>[k+':'+v,i]));
-const cardURL=new URL('item-cards.webp?v=49',document.querySelector('script[src*="game.bundle.js"]').src).href;
+const cardURL=new URL('item-cards.webp?v=50',document.querySelector('script[src*="game.bundle.js"]').src).href;
 function pictureOption(b,k,v,label,locked=false){
  const i=cardIndexes.get((k==='pet1'||k==='pet2'?'pet':k)+':'+v);
  if(i===undefined)return;

@@ -156,7 +156,8 @@ function hairShell(style,color,gender,hat=0){
  const underHat=hat>0&&hat!==6,key=style+':'+color+':'+gender+':'+Number(underHat);if(hairGeometries.has(key))return hairGeometries.get(key);
  const long=style===2||style===7||style===9,bob=style===1||style===6,wavy=style===5||style===7||style===9,masc=gender==='male'&&[0,4,5,12,13,14].includes(style)||style>=12;
  const end=masc?[-.09,0,0,0,-.075,-.12,0,0,0,0,0,0,-.035,-.035,-.065][style]:[-.23,-.355,-.71,-.14,-.225,-.24,-.33,-.69,-.15,-.57,-.20,-.19][style]??-.22;
- const N=80,M=34,pos=[],colors=[],idx=[],base=new T.Color(color),clamp=T.MathUtils.clamp;
+ const sculptedFringe=gender==='female'&&[0,1,6].includes(style);
+ const N=sculptedFringe?144:80,M=34,pos=[],colors=[],idx=[],base=new T.Color(color),clamp=T.MathUtils.clamp;
  // A continuous oval scalp with a softly tapered lower curtain. Long hair
  // gently follows the shoulder line instead of ending in stacked balls.
  const cross=[
@@ -173,6 +174,21 @@ function hairShell(style,color,gender,hat=0){
    const m0=(b[k]-l[k])/(b[0]-l[0]||1)*dt,m1=(r[k]-a[k])/(r[0]-a[0]||1)*dt;
    return a[k]*(1-u)+b[k]*u+m0*t*(1-t)*(1-t)-m1*t*t*(1-t);
   });
+ }
+ // Directional three-section bangs: a tapered left lock rises into a
+ // narrow notch, a wide center section curves down toward the brow, and
+ // the right panel sweeps out continuously toward the cheek. Interpolated
+ // with monotone tangents so the edge does not turn into jagged polygons.
+ const fringeEdge=[[-1.45,-.30],[-1.12,-.15],[-.88,-.045],[-.67,.075],[-.52,.155],[-.42,.258],
+  [-.36,.183],[-.28,.127],[-.16,.096],[-.035,.087],[.075,.095],[.128,.116],[.152,.242],
+  [.207,.189],[.30,.137],[.44,.094],[.61,.065],[.77,.040],[.91,-.006],[1.08,-.10],[1.31,-.29],[1.45,-.33]];
+ function fringeAt(a){
+  if(a<fringeEdge[0][0]||a>fringeEdge.at(-1)[0])return null;
+  let i=0;while(i<fringeEdge.length-2&&a>fringeEdge[i+1][0])i++;
+  const l=fringeEdge[Math.max(0,i-1)],p=fringeEdge[i],q=fringeEdge[i+1],r=fringeEdge[Math.min(i+2,fringeEdge.length-1)];
+  const h=q[0]-p[0],u=(a-p[0])/h,m=(q[1]-p[1])/h,d0=(p[1]-l[1])/Math.max(.001,p[0]-l[0]),d1=(r[1]-q[1])/Math.max(.001,r[0]-q[0]);
+  const slope=(a,b)=>a*b>0?2*a*b/(a+b):0,t0=slope(d0,m)*h,t1=slope(m,d1)*h,v=u*u,w=v*u;
+  return (2*w-3*v+1)*p[1]+(w-2*v+u)*t0+(-2*w+3*v)*q[1]+(w-v)*t1;
  }
  function hairline(a){
   const q=Math.abs(a),part=style===0||style===2||style===6||style===7||style===9,up=style===3||style===8||style===10||style===11;
@@ -193,6 +209,14 @@ function hairShell(style,color,gender,hat=0){
    const ear=.153*Math.exp(-((q-1.56)**2)/.13);
    return fore*(1-fall)+(end+ear)*fall;
   }
+  if(sculptedFringe){
+   const fringe=fringeAt(a);
+   if(fringe!==null){
+    const lift=style===0?.018:style===6?.010:0;
+    const blend=1-T.MathUtils.smoothstep(q,1.18,1.45);
+    return (fringe+lift)*blend+end*(1-blend);
+   }
+  }
   // The face stays open: across the temples the hem falls naturally to
   // the side and then to the length at the back.
   let fall=T.MathUtils.smoothstep(q,part?.43:.50,long?1.30:bob?1.16:1.35);
@@ -210,7 +234,12 @@ function hairShell(style,color,gender,hat=0){
   const flow=a+(masc?.38:.33)*Math.sin(Math.PI*v*.9)*Math.cos(a*.5)+(wavy?.14*Math.sin(v*7+a*3):.052*Math.sin(v*4));
   const grooves=(.009*Math.cos(flow*9+v*1.15)+.0028*Math.cos(flow*20+v*.8)+.0016*Math.sin(flow*34+v*.5))*Math.sin(Math.PI*v);
   const wave=wavy?(style===5?.017:.025)*Math.sin(a*6+v*(style===5?4:7))*Math.sin(Math.PI*v):0;
-  const fullness=(style===5?.025:masc?.027:.019)*crown,thick=(grooves+wave+fullness);
+  const fullness=(style===5?.025:masc?.027:.019)*crown;
+  const frontSculpt=sculptedFringe?T.MathUtils.smoothstep(v,.16,.73)*(1-T.MathUtils.smoothstep(Math.abs(a),.94,1.37)):0;
+  const div1=-.42+.23*(1-v),div2=.152-.08*(1-v);
+  const divide=sculptedFringe?Math.exp(-((a-div1)**2)/.0023)+Math.exp(-((a-div2)**2)/.0019):0;
+  const fringeVolume=frontSculpt*(.016-.012*divide);
+  const thick=(grooves+wave+fullness+fringeVolume);
   rx+=thick;rz+=thick;
   // Slight lift at the roots and temples, continuing into the existing shape.
   // Fade toward the ends so the haircut length, fringe and face stay unchanged.
@@ -230,14 +259,14 @@ function hairShell(style,color,gender,hat=0){
   const edge=T.MathUtils.smoothstep(v,.74,1),q=Math.abs(a);
   if(!long&&!bob){const tuck=edge*T.MathUtils.smoothstep(q,.55,1.35);rx-=.040*tuck;rz-=.034*tuck;}
   else{rx-=.012*edge;rz-=.009*edge;}
-  const faceClearance=.023*Math.exp(-((q-.65)**2)/.15)*T.MathUtils.smoothstep(y,-.14,.14);
+  const faceClearance=.023*Math.exp(-((q-.65)**2)/.15)*T.MathUtils.smoothstep(y,-.14,.14)+(sculptedFringe?.024*T.MathUtils.smoothstep(v,.65,1)*(1-T.MathUtils.smoothstep(q,.55,1.08)):0);
   // Under hats, compress only the concealed crown; the bangs and long ends remain sculpted.
   const tall=style>=12||style===3||style===8||style===10||style===11;
-  const under=underHat?T.MathUtils.smoothstep(y,tall?.15:.22,tall?.36:.49):0;
-  rx*=1-(tall?.16:.095)*under;rz*=1-(tall?.20:.11)*under;
+  const under=underHat?T.MathUtils.smoothstep(y,tall?.15:sculptedFringe?.20:.22,tall?.36:sculptedFringe?.39:.49):0;
+  rx*=1-(tall?.16:sculptedFringe?.13:.095)*under;rz*=1-(tall?.20:sculptedFringe?.16:.11)*under;
   const x=Math.sin(a)*Math.max(.001,rx-(inner?.019:0)),z=Math.cos(a)*Math.max(.001,rz-(inner?.019:0))+cz+faceClearance;
   // A tiny coherent warm sheen along the front sweep and flowing lengths.
-  const sheen=.98+.035*Math.cos(a*3+v*.5)+.049*Math.cos(flow*9+v*1.15)+.012*Math.cos(flow*20+v*.8)+.065*Math.exp(-((y-.31)**2)/.024);
+  const sheen=.98+.035*Math.cos(a*3+v*.5)+.049*Math.cos(flow*9+v*1.15)+.012*Math.cos(flow*20+v*.8)+.065*Math.exp(-((y-.31)**2)/.024)-.055*frontSculpt*divide;
   const lift=(masc?(style===14?.087:style===12?.069:.058):.061)*T.MathUtils.smoothstep(y,.05,.509);
   const crest=masc?T.MathUtils.smoothstep(v,.03,.19)*(1-T.MathUtils.smoothstep(v,.45,.83))*(style===14?.092:style===12?.070:style===0?.045:.027)*Math.max(0,Math.cos(a+.35)):0;
   const sweep=masc&&[0,12,14].includes(style)?(.056*Math.sin(a)*crown):.008*Math.sin(a)*crown;
@@ -443,37 +472,31 @@ export function avatar(input){
  const face=new T.Mesh(faceG,faceMat);face.position.set(0,fcY,fcZ);face.scale.set(fx,fy,fz);head.add(face);
  const surface=(x,y)=>{const yy=(y-fcY)/fy,xx=x/(fx*faceWidth(yy));return fcZ+fz*faceZ(Math.sqrt(Math.max(.014,1-xx*xx-yy*yy)))*faceDepth(yy);};
  const traced=(c,pts,r)=>line(head,c,pts.map(([x,y])=>[x,y,surface(x,y)+.010]),r);
- const ex=L.expression,eyeInk=0x46302a,mouthInk=0x954f36;
+ const ex=L.expression,eyeInk=0x472d28,mouthInk=0x954f36;
  const faceColor=c=>()=>new T.Color(c);
  const coloredMouth=(y,w,h)=>{
   facePatch(head,surface,0,y,w,h,faceColor(0x69382d),{offset:.010});
   facePatch(head,surface,0,y-h*.31,w*.78,h*.47,faceColor(0xe98266),{offset:.013});
  };
- // Cream sclera with a simple near-black vertical oval. A single tiny
- // highlight and a gracefully curved top lid replace the layered anime iris.
- function dollEye(x,y,w,h,side,half=false){
-  const eye=g(head,x,y,0),surf=(u,v)=>surface(x+u,y+v),tilt=side*.004;
-  facePatch(eye,surf,0,0,w,h,faceColor(0xfff4dd),{offset:.010,almond:.08,tilt});
-  const ix=side*.012;
-  facePatch(eye,surf,ix,-.004,w*.72,h*.87,(_,v)=>new T.Color(0x332821).lerp(new T.Color(0x66433a),Math.max(0,-v)*.24),{offset:.014});
-  facePatch(eye,surf,ix-w*.22,h*.43,w*.102,h*.112,faceColor(0xfff9e8),{offset:.016});
-  const points=[[-.83*w,.44*h],[-.48*w,.88*h],[0,1.015*h],[.48*w,.88*h],[.87*w,.40*h]];
-  line(eye,eyeInk,points.map(([u,v])=>[u,v,surf(u,v)+.017]),half?.0065:.0085);
-  return eye;
- }
+ // v0.48 eye geometry, gaze and highlights restored exactly; current face stays.
+ const iris=0x704632,irisLight=0xc9a27d,eyeTrace=(c,pts,r)=>line(head,c,pts.map(([x,y])=>[x,y,surface(x,y)+.008]),r);
  for(const side of [-1,1]){
   ball(head,skin,side*.366,-.080,.052,.061,.075,.049);
   ball(head,0xe9a06f,side*.398,-.080,.080,.018,.032,.012);
   if(ex===1){
-   traced(eyeInk,[[side*.072,-.028],[side*.108,.021],[side*.143,.036],[side*.177,.019],[side*.211,-.023]],.011);
+   eyeTrace(eyeInk,[[side*.061,-.026],[side*.101,.014],[side*.138,.032],[side*.175,.016],[side*.209,-.025]],.009);
    eyes.push(null);
+  }else if(ex===4){
+   const e=storyEye(head,surface,side*.136,-.034,.082,.050,{side,tone:iris,light:irisLight,ink:eyeInk});eyes.push(e);
+   eyeTrace(eyeInk,[[side*.062,-.008],[side*.132,.003],[side*.208,-.009]],.0055);
   }else{
-   const specs=ex===3?[.075,.100,.001]:ex===5?[.073,.070,-.020]:ex===2?[.073,.085,-.024]:ex===4?[.075,.058,-.028]:[.075,.092,-.017];
-   const e=dollEye(side*.142,specs[2],specs[0]*(L.gender==='male'?.98:1),specs[1]*(L.gender==='male'?.94:1),side,ex===4);eyes.push(e);
-   if(L.gender==='female'&&ex!==5&&ex!==4)traced(eyeInk,[[side*.199,.027],[side*.214,.051]],.005);
+   const specs=ex===3?[.085,.096,.000]:ex===5?[.085,.063,-.022]:ex===2?[.085,.080,-.031]:[.088,.086,-.024];
+   const e=storyEye(head,surface,side*.136,specs[2],specs[0]*(L.gender==='male'?.95:1),specs[1]*(L.gender==='male'?.91:1),{side,tone:iris,light:irisLight,ink:eyeInk});eyes.push(e);
+   if(L.gender==='female'&&ex!==5)eyeTrace(shade(hair,.78),[[side*.193,.018],[side*.211,.035]],.0045);
   }
-  const yy=ex===3?.148:ex===1?.130:ex===4?.09:.132,mid=yy+(ex===5?.005:L.gender==='male'?.012:.022),near=yy+(ex===5?-.028:0);
-  traced(shade(hair,.72),[[side*.085,near],[side*.130,mid],[side*.176,yy+.007]],L.gender==='male'?.012:.010);
+  const yy=ex===3?.131:ex===1?.110:ex===4?.075:.096;
+  const mid=yy+(ex===5?.004:L.gender==='male'?.009:.018),near=yy+(ex===5?-.025:0);
+  eyeTrace(shade(hair,.93),[[side*.087,near],[side*.135,mid],[side*.181,yy+.002]],L.gender==='male'?.009:.007);
   // Soft circular orange-coral blush, not a rectangular painted stripe.
   const base=new T.Color(0xffbd81),pink=new T.Color(0xf28b62);
   facePatch(head,surface,side*.229,-.131,.060,.045,(_,v,r)=>base.clone().lerp(pink,(ex===2?.92:ex===1?.84:.70)*(1-T.MathUtils.smoothstep(r,.64,1))),{offset:.007});
