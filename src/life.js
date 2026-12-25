@@ -31,8 +31,43 @@ export const SHOP=[
  {id:'caramel-sofa',key:'sofa',value:7,name:'카라멜 밀크 소파',icon:'🛋️',price:160},
  {id:'mint-sofa',key:'sofa',value:8,name:'민트 초코 소파',icon:'🛋️',price:180},
  {id:'berry-pot',key:'plant',value:4,name:'딸기 화분',icon:'🍓',price:100},
- {id:'ivory-rug',key:'rug',value:6,name:'구름 카펫',icon:'☁️',price:90}
+ {id:'ivory-rug',key:'rug',value:6,name:'구름 카펫',icon:'☁️',price:90},
+ // v0.49 boutique collection: add only, never recycle earlier IDs.
+ {id:'straw-sunhat',key:'hat',value:7,name:'밀짚 햇',icon:'👒',price:110,new:true},
+ {id:'cat-knit-hat',key:'hat',value:8,name:'고양이 귀 니트 모자',icon:'🐱',price:140,new:true},
+ {id:'ribbon-bonnet',key:'hat',value:9,name:'리본 보닛',icon:'🎀',price:130,new:true},
+ {id:'flower-cardigan',key:'top',value:8,name:'꽃 자수 카디건',icon:'🌼',price:160,new:true},
+ {id:'cable-turtleneck',key:'top',value:9,name:'케이블 터틀넥',icon:'🧶',price:145,new:true},
+ {id:'cafe-apron',key:'top',value:10,name:'카페 앞치마',icon:'☕',price:100,new:true},
+ {id:'knit-dress',key:'outfitStyle',value:4,name:'니트 원피스',icon:'👗',price:190,new:true},
+ {id:'linen-dress',key:'outfitStyle',value:5,name:'린넨 원피스',icon:'👗',price:185,new:true},
+ {id:'ribbon-flats',key:'shoe',value:5,name:'리본 플랫',icon:'🩰',price:95,new:true},
+ {id:'summer-sandals',key:'shoe',value:6,name:'샌들',icon:'👡',price:85,new:true},
+ {id:'mini-crossbody',key:'accessory',value:1,name:'미니 크로스백',icon:'👜',price:125,new:true},
+ {id:'ribbon-pendant',key:'accessory',value:2,name:'리본 목걸이',icon:'🎀',price:75,new:true},
+ {id:'little-tote',key:'accessory',value:3,name:'미니 토트백',icon:'👜',price:110,new:true},
+ {id:'heart-sofa',key:'sofa',value:9,name:'하트 쿠션 소파',icon:'💗',price:230,new:true},
+ {id:'cloud-sofa',key:'sofa',value:10,name:'구름 소파',icon:'☁️',price:245,new:true},
+ {id:'petal-rug',key:'rug',value:7,name:'꽃잎 카펫',icon:'🌸',price:125,new:true},
+ {id:'paw-rug',key:'rug',value:8,name:'발바닥 카펫',icon:'🐾',price:120,new:true},
+ {id:'strawberry-bed',key:'bed',value:6,name:'딸기 퀼트 침구',icon:'🍓',price:185,new:true},
+ {id:'cloud-bed',key:'bed',value:7,name:'하늘 구름 침구',icon:'☁️',price:180,new:true},
+ {id:'flower-table',key:'table',value:3,name:'꽃잎 티테이블',icon:'🌼',price:150,new:true},
+ {id:'cake-table',key:'table',value:4,name:'딸기 케이크 탁자',icon:'🍰',price:165,new:true},
+ {id:'dessert-cabinet',key:'extra',value:4,name:'디저트 진열장',icon:'🧁',price:190,new:true},
+ {id:'pastel-wardrobe',key:'extra',value:5,name:'파스텔 옷장',icon:'🪞',price:210,new:true},
+ {id:'lavender-pot',key:'plant',value:5,name:'라벤더 한 다발',icon:'🪻',price:90,new:true},
+ {id:'sunflower-pot',key:'plant',value:6,name:'해바라기 화분',icon:'🌻',price:105,new:true},
+ {id:'bonsai-pot',key:'plant',value:7,name:'작은 분재',icon:'🌳',price:135,new:true},
+ {id:'cloud-tower',key:'tower',value:3,name:'구름 캣타워',icon:'☁️',price:240,new:true},
+ {id:'forest-tower',key:'tower',value:4,name:'나무 요정 캣타워',icon:'🌿',price:250,new:true},
+ {id:'berry-wall',key:'wall',value:6,name:'딸기 체크 벽지',icon:'🍓',price:90,new:true},
+ {id:'mint-wall',key:'wall',value:7,name:'민트 스트라이프 벽지',icon:'🌿',price:90,new:true}
 ];
+export const LOOK_SHOP_KEYS=['hat','top','outfitStyle','shoe','accessory'];
+export const ROOM_SHOP_KEYS=['sofa','plant','rug','bed','table','extra','tower','wall'];
+export const SHOP_CATEGORIES=[['all','전체'],['fashion','의류'],['hat','모자'],['shoe','신발'],['accessory','액세서리'],['furniture','가구'],['decor','인테리어'],['plant','화분']];
+export function shopCategory(key){return ['top','outfitStyle'].includes(key)?'fashion':['sofa','bed','table','extra','tower'].includes(key)?'furniture':['rug','wall'].includes(key)?'decor':key;}
 export const saleItems=[...CROPS,...FISH];
 const cap=(n,max=999999)=>Number.isInteger(n)?Math.max(0,Math.min(max,n)):0;
 const valid=(list,id)=>list.some(o=>o.id===id);
@@ -53,7 +88,7 @@ export function taskLocation(action,d){
  if(['job-start','job-step'].includes(action)){const j=JOBS[d.area];if(!j)error('일거리를 확인해 주세요.');return {area:d.area,...j};}
  if(['plant','harvest'].includes(action)){const v=PLOTS[d.plot];if(!Number.isInteger(d.plot)||!v)error('밭을 선택해 주세요.');return {area:'farm',...v,range:1.75};}
  if(['fish-start','fish-catch'].includes(action))return {area:'lake',...FISH_SPOT};
- if(action==='buy')return {area:'shop',...MARKET_SPOT,range:7}; // any of the store displays
+ if(action==='buy')return {area:'shop',x:0,z:0,range:10}; // any of the store displays
  if(action==='sell')return null; // sell from inventory using the market menu in the shop or at the farm/lake stalls.
  return null;
 }

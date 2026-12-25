@@ -1,8 +1,9 @@
+import {CARD_ENTRIES,CARD_COLS,CARD_ROWS} from './cards.js';
 import {safeCollected} from './treasure.js';
-import {AREAS,AREA_INFO,JOBS,CROPS,FISH,SHOP,saleItems,safeLife,owns,shopItem,actLife} from './life.js';
+import {AREAS,AREA_INFO,JOBS,CROPS,FISH,SHOP,SHOP_CATEGORIES,shopCategory,LOOK_SHOP_KEYS,saleItems,safeLife,owns,shopItem,actLife} from './life.js';
 import {T,makeSocialWorld,placeNames} from './world.js';
-import {avatar,safeLook,hairNames,hairColors,clothesColors,bottomColors,defaultLook,outfitNames,hatNames,expressionNames,hairChoices,maleHairNames,shoeNames,shoeColors,shoeColorNames} from './avatar.js';
-import {safeRoom,roomKey,rugColors,bedColors,decorNames,rugNames,towerNames,plantNames,treeNames,wallColors,floorColors,wallNames,floorNames,petNames,petTypes,sofaColors,sofaNames,tableNames,extraNames,restSlots} from './decor.js';
+import {avatar,safeLook,hairNames,hairColors,clothesColors,bottomColors,defaultLook,outfitNames,hatNames,expressionNames,hairChoices,maleHairNames,shoeNames,shoeColors,shoeColorNames,accessoryNames} from './avatar.js';
+import {safeRoom,roomKey,rugColors,bedColors,decorNames,rugNames,bedNames,towerNames,plantNames,treeNames,wallColors,floorColors,wallNames,floorNames,petNames,petTypes,sofaColors,sofaNames,tableNames,extraNames,restSlots} from './decor.js';
 import {softwareRenderer} from './soft3d.js';
 import {petModel} from './pet-cat.js';
 (()=>{
@@ -28,16 +29,13 @@ function safeText(parent,tag,text,cls){const e=document.createElement(tag);e.tex
 function button(parent,text,fn,cls=''){const e=safeText(parent,'button',text,cls);e.type='button';e.onclick=fn;return e}
 // A pre-rendered sprite sheet of the actual 3D game models; no extra renderer or
 // dozens of network requests when opening a wardrobe on mobile.
-const cardCounts={gender:['female','male'],expression:6,hair:12,top:8,bottom:7,outfitStyle:4,hat:7,rug:6,bed:6,sofa:7,wall:6,floor:6,tower:3,plant:4,tree:3,table:3,extra:4,pet:6};
-const cardIndexes=new Map();let cardIndex=0;
-for(const [k,values] of Object.entries(cardCounts))for(const v of Array.isArray(values)?values:Array.from({length:values},(_,i)=>i))cardIndexes.set(k+':'+v,cardIndex++);
-for(const [k,v] of [['sofa',7],['sofa',8],['plant',4],['rug',6],['hair',12],['hair',13],['hair',14],['shoe',0],['shoe',1],['shoe',2],['shoe',3],['shoe',4],['maleHair',0]])cardIndexes.set(k+':'+v,cardIndex++);
-const cardURL=new URL('item-cards.webp?v=48',document.querySelector('script[src*="game.bundle.js"]').src).href;
+const cardIndexes=new Map(CARD_ENTRIES.map(([k,v],i)=>[k+':'+v,i]));
+const cardURL=new URL('item-cards.webp?v=49',document.querySelector('script[src*="game.bundle.js"]').src).href;
 function pictureOption(b,k,v,label,locked=false){
  const i=cardIndexes.get((k==='pet1'||k==='pet2'?'pet':k)+':'+v);
  if(i===undefined)return;
  b.textContent='';b.classList.add('item-card');b.setAttribute('aria-label',label+(locked?' (잠김)':''));b.title=label;
- const icon=document.createElement('span');icon.className='item-picture';icon.setAttribute('aria-hidden','true');icon.style.backgroundImage='url("'+cardURL+'")';icon.style.backgroundPosition=(i%8)/7*100+'% '+Math.floor(i/8)/14*100+'%';b.append(icon);
+ const icon=document.createElement('span');icon.className='item-picture';icon.setAttribute('aria-hidden','true');icon.style.backgroundImage='url("'+cardURL+'")';icon.style.backgroundSize=(CARD_COLS*100)+'% '+(CARD_ROWS*100)+'%';icon.style.backgroundPosition=(i%CARD_COLS)/(CARD_COLS-1)*100+'% '+Math.floor(i/CARD_COLS)/(CARD_ROWS-1)*100+'%';b.append(icon);
  if(locked){const badge=safeText(b,'span','잠김','item-lock');badge.setAttribute('aria-hidden','true');}
 }
 function optionHeading(parent,title,label){
@@ -194,7 +192,7 @@ function interact(s){
  if(s.plot!==undefined){farmPanel(s.plot);return;}
  if(id==='fish'){fishPanel();return;}
  if(id.startsWith('sell:')){sellPanel();return;}
- if(s.shop){shopPanel(s.shop);return;}
+ if(s.shop){shopPanel(s.shop==='sofa'?'furniture':s.shop);return;}
  if([...AREAS,'home'].includes(id)){enter(id);return}
  if(id==='friends'){friendsPanel();return}
  if(id==='guestbook'){guestbookPanel();return}
@@ -413,8 +411,8 @@ function avatarPanel(first=false,initialTab=0){
  const tabs=document.createElement('div');tabs.className='avatar-tabs';body.append(tabs);
  const content=document.createElement('div');content.className='avatar-fields';body.append(content);
  const panelFooter=document.createElement('div');panelFooter.className='avatar-footer';body.append(panelFooter);
- const labelsByTab=['얼굴·머리','상의','하의','한벌옷','모자','신발'];tabs.classList.add('six-tabs');
- const topNames=['케이블 니트','가디건','후드','반팔 티셔츠','재킷','줄무늬 티','카라 블라우스','집업 점퍼'];
+ const labelsByTab=['얼굴·머리','상의','하의','한벌옷','모자','신발','소품'];tabs.classList.add('seven-tabs');
+ const topNames=['케이블 니트','가디건','후드','반팔 티셔츠','재킷','줄무늬 티','카라 블라우스','집업 점퍼','꽃 자수 카디건','케이블 터틀넥','카페 앞치마'];
  const bottomNames=['청바지','와이드 팬츠','반바지','플리츠 치마','체크 치마','조거 팬츠','롱 스커트'];
  const colorNames=['아이보리','민트','하늘색','분홍','머스타드','라벤더','모카','네이비'];
  function change(k,value){draft[k]=value;if(k==='gender'&&!hairChoices[value].includes(draft.hair))draft.hair=value==='male'?4:1;if(k==='top'||k==='bottom')draft.outfitStyle=0;buildPreview(safeLook(draft));if(k==='hat')tab(4);if(k==='gender')tab(0);}
@@ -435,8 +433,9 @@ function avatarPanel(first=false,initialTab=0){
   }else if(i===1){options('상의 종류','top',topNames.map((s,i)=>[i,s]));colors('상의 색','topColor',clothesColors,colorNames);}
   else if(i===2){options('하의 종류','bottom',bottomNames.map((s,i)=>[i,s]));colors('하의 색','bottomColor',bottomColors,['진청','차콜','연청','베이지','올리브','장미','브라운','크림']);}
   else if(i===3){options('한벌옷 종류','outfitStyle',outfitNames.map((s,i)=>[i,s]));colors('원피스·상의 색','topColor',clothesColors,colorNames);colors('멜빵 색','bottomColor',bottomColors,['진청','차콜','연청','베이지','올리브','장미','브라운','크림']);}
-  else if(i===4){options('모자 종류','hat',hatNames.map((s,i)=>[i,s]));if(draft.hat>=5)safeText(content,'p','특별 모자는 고유 색상이에요.','muted');else colors('모자 색','hatColor',clothesColors,colorNames);}
-  else{options('신발 종류','shoe',shoeNames.map((n,i)=>[i,n]));colors('신발 색','shoeColor',shoeColors,shoeColorNames);}
+  else if(i===4){options('모자 종류','hat',hatNames.map((s,i)=>[i,s]));if([5,6,7].includes(draft.hat))safeText(content,'p','특별 모자는 고유 색상이에요.','muted');else colors('모자 색','hatColor',clothesColors,colorNames);}
+  else if(i===5){options('신발 종류','shoe',shoeNames.map((n,i)=>[i,n]));colors('신발 색','shoeColor',shoeColors,shoeColorNames);}
+  else{options('액세서리','accessory',accessoryNames.map((n,i)=>[i,n]));}
  }
  labelsByTab.forEach((label,i)=>button(tabs,label,()=>tab(i)));
  const saveButton=button(panelFooter,first?'마을로 출발하기':'꾸미기 저장',async()=>{
@@ -474,7 +473,7 @@ function roomPanel(initialTab=0){
   names.forEach((name,i)=>{const req=shopItem(k,i),locked=!owns(life,k,i);const e=button(wrap,name+(locked?' (잠김)':''),()=>{draft[k]=i;selected.textContent=name;[...wrap.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));previewDecor();});pictureOption(e,k,i,name,locked);e.setAttribute('aria-pressed',String(draft[k]===i));if(req){e.classList.add('reward-option');e.disabled=locked;e.title=locked?name+' · 아이템샵 '+req.price+' 코인':name+' · 보유 아이템';}});
  }
  function tab(i){[...tabs.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));fields.replaceChildren();fields.scrollTop=0;const wasPet=previewRoomFocus;previewRoomFocus=i===4;if(previewScene&&wasPet!==previewRoomFocus)previewDecor();else if(previewRoom){cameraPose(true);renderNow();}
-  if(i===0){options('카펫 색깔','rug',rugNames,rugColors);options('침구 색깔','bed',decorNames,bedColors);options('소파 색깔','sofa',sofaNames,sofaColors);}
+  if(i===0){options('카펫 색깔','rug',rugNames,rugColors);options('침구 디자인','bed',bedNames,bedColors);options('소파 색깔','sofa',sofaNames,sofaColors);}
   else if(i===1){options('벽지 색깔','wall',wallNames,wallColors);options('바닥 색깔','floor',floorNames,floorColors);}
   else if(i===2){options('캣타워 모양','tower',towerNames);safeText(fields,'p','고양이 친구가 새 캣타워에서도 놀 수 있어요.','muted');}else if(i===3){options('화분','plant',plantNames);options('트리','tree',treeNames);options('탁자 모양','table',tableNames);options('책장 자리 가구','extra',extraNames);}else{options('첫 번째 펫','pet1',petNames);options('두 번째 펫','pet2',petNames);safeText(fields,'p','두 펫을 자유롭게 골라 보세요. 코코와 나나는 기본 친구예요.','muted');}}
  tabs.classList.add('room-tabs');['색상','벽·바닥','캣타워','소품','펫'].forEach((x,i)=>button(tabs,x,()=>tab(i)));tab(initialTab);
@@ -548,15 +547,26 @@ function sellPanel(){
  if(!found)safeText(b,'p','아직 판매할 물건이 없어요. 먼저 '+(area==='farm'?'열매를 수확':'물고기를 낚아')+' 보세요.','muted');
 }
 function shopPanel(filter='all'){
- const b=overlay('life-shop','🛍️ 냥냥 아이템샵');lifeBalance(b);safeText(b,'p','일해서 모은 코인으로 쇼핑해요. 구매한 물건은 꾸미기에서 바로 사용할 수 있어요.','muted');
- const filters=document.createElement('div');filters.className='life-filters';b.append(filters);for(const [id,label] of [['all','전체'],['hat','모자'],['sofa','가구'],['plant','소품']]){const f=button(filters,label,()=>shopPanel(id));f.setAttribute('aria-pressed',String(filter===id));}
+ const b=overlay('life-shop','🛍️ 냥냥 아이템샵');lifeBalance(b);
+ const heroShop=document.createElement('div');heroShop.className='shop-promo';b.append(heroShop);
+ safeText(heroShop,'small','NYANG BOUTIQUE','shop-kicker');safeText(heroShop,'strong','오늘도 새로운 나를 만나 봐요!');
+ safeText(heroShop,'span',SHOP.length+'가지 아이템 · '+life.owned.length+'개 보유','shop-summary');
+ const filters=document.createElement('div');filters.className='life-filters';b.append(filters);
+ for(const [id,label] of [SHOP_CATEGORIES[0],['new','신상품'],...SHOP_CATEGORIES.slice(1),['owned','보유']]){const f=button(filters,label,()=>shopPanel(id));f.setAttribute('aria-pressed',String(filter===id));}
  const cards=document.createElement('div');cards.className='life-shop-grid';b.append(cards);
- for(const item of SHOP.filter(i=>filter==='all'||filter===i.key||filter==='sofa'&&i.key==='rug')){
+ const items=SHOP.filter(i=>filter==='all'||filter==='new'&&i.new||filter==='owned'&&life.owned.includes(i.id)||filter===shopCategory(i.key)).sort((a,b)=>Number(!!b.new)-Number(!!a.new));
+ const avatarTabs={top:1,outfitStyle:3,hat:4,shoe:5,accessory:6},roomTabs={sofa:0,bed:0,rug:0,wall:1,tower:2,plant:3,table:3,extra:3};
+ for(const item of items){
   const card=document.createElement('div');card.className='life-shop-card';cards.append(card);
+  if(item.new)safeText(card,'span','NEW','shop-new');
   const visual=document.createElement('div');visual.className='shop-visual';card.append(visual);const dummy=document.createElement('span');visual.append(dummy);pictureOption(dummy,item.key,item.value,item.name);if(!dummy.childElementCount)dummy.textContent=item.icon;
-  safeText(card,'strong',item.name);const has=life.owned.includes(item.id);safeText(card,'small',has?'보유 중':item.price+' 코인');
-  const purchase=button(card,has?'구매 완료':life.coins<item.price?'코인 부족':'구매하기',async()=>{if(await lifeAction('buy',{id:item.id})&&openKind==='life-shop')shopPanel(filter);},has?'':'primary');purchase.disabled=has||life.coins<item.price;
+  safeText(card,'strong',item.name);const has=life.owned.includes(item.id);safeText(card,'small',has?'보유 중':'◉ '+item.price+' 코인','shop-price');
+  const purchase=button(card,has?'꾸미기':life.coins<item.price?'코인 부족':'구매하기',async()=>{
+    if(has){if(LOOK_SHOP_KEYS.includes(item.key))avatarPanel(false,avatarTabs[item.key]??0);else roomPanel(roomTabs[item.key]??0);return;}
+    if(await lifeAction('buy',{id:item.id})&&openKind==='life-shop')shopPanel(filter);
+  },has?'shop-owned':'primary');purchase.disabled=!has&&life.coins<item.price;
  }
+ if(!items.length)safeText(b,'p','아직 보유한 아이템이 없어요. 마음에 드는 물건을 골라 보세요.','muted');
 }
 function mapPanel(){const b=overlay('map','마을 지도');lifeBalance(b);safeText(b,'p','오늘은 어디로 놀러 갈까요?','muted');const cards=document.createElement('div');cards.className='cards';b.append(cards);
  for(const [id,info] of [...AREAS.map(id=>[id,AREA_INFO[id]]),['home',{name:'내 다락방',icon:'🏠',desc:'반려동물과 함께 쉬기'}]]){const el=button(cards,'',()=>{close();enter(id);updateAtmosphere()},'map-card');safeText(el,'span',info.icon,'ico');const text=document.createElement('span');el.append(text);safeText(text,'strong',info.name);safeText(text,'small',info.desc);}

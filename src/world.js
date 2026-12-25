@@ -1040,12 +1040,45 @@ function socialGate(p,x,z,tone,kind='snow'){
  }
  return q;
 }
+// Small rounded decorative motifs, built as 3D models rather than flat icons.
+const heartOutline=new T.Shape();heartOutline.moveTo(0,-.47);heartOutline.bezierCurveTo(-.13,-.30,-.54,-.04,-.53,.23);heartOutline.bezierCurveTo(-.52,.52,-.16,.62,0,.35);heartOutline.bezierCurveTo(.16,.62,.52,.52,.53,.23);heartOutline.bezierCurveTo(.54,-.04,.13,-.30,0,-.47);
+const heartGeometry=new T.ExtrudeGeometry(heartOutline,{depth:.16,bevelEnabled:true,bevelThickness:.065,bevelSize:.055,bevelSegments:3,curveSegments:16,steps:1});
+function heart(p,tone,x,y,z,size){return piece(p,heartGeometry,tone,x,y,z,size,size,size);}
+function flowerMotif(p,x,y,z,scale,tone,center=0xffd88b){
+ const q=group(p,x,y,z);for(let i=0;i<6;i++){const a=i*Math.PI/3;const petal=ball(q,tone,Math.sin(a)*scale*.31,0,Math.cos(a)*scale*.31,scale*.48,scale*.09,scale*.58);petal.rotation.y=a;}
+ ball(q,center,0,.03*scale,0,scale*.39,scale*.12,scale*.39);return q;
+}
+function pawMotif(p,x,y,z,scale,tone){
+ const q=group(p,x,y,z);ball(q,tone,0,0,.12*scale,.48*scale,.075*scale,.36*scale);
+ for(let i=0;i<4;i++){const a=(i-1.5)*.24;ball(q,tone,a*scale,0,-(.26-Math.abs(a)*.3)*scale,.19*scale,.075*scale,.23*scale);}return q;
+}
+function roomRug(p,x,z,w,d,style){
+ if(style<7){runner(p,x,z,w,d,rugColors[style],0xf4dec4);return;}
+ const q=group(p,x,.012,z);ball(q,rugColors[style],0,.013,0,w,.031,d);
+ if(style===7){for(let i=0;i<8;i++){const a=i*Math.PI/4;ball(q,0xe7a6b7,Math.sin(a)*w*.335,.014,Math.cos(a)*d*.335,w*.34,.032,d*.34);}
+  ball(q,0xf3c8d0,0,.027,0,w*.71,.033,d*.71);flowerMotif(q,0,.054,0,Math.min(w,d)*.59,0xffe2dd,0xe9b77c);
+ }else{ball(q,0xf1ddba,0,.03,0,w*.86,.035,d*.86);pawMotif(q,0,.065,0,Math.min(w,d)*.86,0xbf9b76);for(const side of [-1,1])pawMotif(q,side*w*.26,.07,d*.24,.50,0xd1b18c);}
+ return q;
+}
+function wallPattern(p,style,w,h,z,y=0){
+ if(style===6){for(let i=-Math.ceil(w/.80);i<=Math.ceil(w/.80);i++){const x=i*.80;if(Math.abs(x)<w/2-.10)box(p,0xe8b8b9,x,y+h/2,z,.34,h,.018);}for(let i=1;i<h/.65;i++)box(p,0xe9bdc0,0,y+i*.65,z+.009,w,.26,.017);}
+ if(style===7){for(let i=-Math.ceil(w/.7);i<=Math.ceil(w/.7);i++){const x=i*.7;if(Math.abs(x)<w/2-.10){box(p,0xb8d4c0,x,y+h/2,z,.20,h,.018);box(p,0xf6eee0,x+.14,y+h/2,z+.007,.036,h,.02);}}}
+}
+function bedSocial(p,x,z,style){
+ const bed=group(p,x,0,z);cushion(bed,style===7?0xa9b2c9:0xa98176,0,.30,0,2.55,.45,2.65);cushion(bed,0xf2ddc6,0,.58,0,2.45,.29,2.5);cushion(bed,bedColors[style],0,.76,.36,2.46,.16,1.54);
+ for(const d of [-1,1])cushion(bed,0xffeee0,d*.62,.82,-.86,1.10,.20,.56);
+ if(style===6){for(let i=0;i<5;i++)for(let j=0;j<3;j++){const xx=(i-2)*.46,zz=(j-1)*.44+.37;cushion(bed,(i+j)%2?0xe8b2bc:0xf2d0d1,xx,.85,zz,.43,.025,.41);if((i+j)%2===0){ball(bed,0xd26d7f,xx,.872,zz,.14,.035,.16);for(let k=0;k<3;k++)ball(bed,0xf4e4ae,xx+(k-1)*.03,.891,zz,.018,.014,.018);ball(bed,0x87a779,xx,.875,zz-.075,.13,.025,.05);}}
+ }else if(style===7){for(let i=0;i<4;i++){let xx=(i%2?1:-1)*.65,zz=(i<2?-.07:.78);for(let j=0;j<3;j++)ball(bed,0xf0eee0,xx+(j-1)*.16,.856,zz,.23,.028,.20+(j===1?.11:0));}}
+ return bed;
+}
 function sofaSocial(p,x,z,style=0){
  const q=group(p,x,0,z),tone=sofaColors[style],base=style===0?0xb8868a:new T.Color(tone).multiplyScalar(.84).getHex(),arms=style===0?0xc69298:new T.Color(tone).multiplyScalar(.92).getHex();
- cushion(q,base,0,.44,0,2.96,.60,1.09);cushion(q,tone,0,1.03,-.40,2.80,.88,.31);
- for(const d of [-1,1]){cushion(q,arms,d*1.34,.73,0,.32,.55,1.13);cushion(q,0xf5d8cc,d*.62,.77,.04,1.17,.18,.88);}
+ cushion(q,base,0,.44,0,2.96,.60,1.09);
+ if(style===10){for(let i=0;i<5;i++){const xx=(i-2)*.52;ball(q,tone,xx,1.04+(i%2)*.10,-.39,.75,.95+(i%2)*.04,.42);}cushion(q,tone,0,.75,-.39,2.70,.27,.39);}
+ else cushion(q,tone,0,1.03,-.40,2.80,.88,.31);
+ for(const d of [-1,1]){cushion(q,arms,d*1.34,.73,0,.32,.55,1.13);cushion(q,style===10?0xe7edf2:style===9?0xf5d4dc:0xf5d8cc,d*.62,.77,.04,1.17,.18,.88);}
  // Cushions tucked away from the two sitting positions.
- for(const [dx,c] of [[-1.03,0x91b29b],[1.03,0xe9c183]]){const p1=cushion(q,style===6?0xf5dfaa:c,dx,1.09,-.21,.42,.43,.17);p1.rotation.z=dx*.17;if(style===6){const detail=star(q,dx,1.09,-.107,.12);detail.rotation.z=dx*.17;}}
+ for(const [dx,c] of [[-1.03,0x91b29b],[1.03,0xe9c183]]){const p1=cushion(q,style===6?0xf5dfaa:style===9?0xf4d7e0:style===10?0xdce8f4:c,dx,1.09,-.21,.42,.43,.17);p1.rotation.z=dx*.17;if(style===6){const detail=star(q,dx,1.09,-.107,.12);detail.rotation.z=dx*.17;}if(style===9){const h=heart(q,0xc97996,dx,1.10,-.105,.32);h.rotation.z=dx*.15;}if(style===10){for(let i=0;i<3;i++)ball(q,0xf4eee7,dx+(i-1)*.10,1.10,-.092,.14,.13+(i===1?.08:0),.045);}}
  for(const d of [-1,1])for(const v of [-1,1])round(q,wood,d*1.29,.13,v*.39,.13,.27,.13);
  return q;
 }
@@ -1053,11 +1086,13 @@ function roomCoffeeTable(scene,style){
  if(style===0)return table(scene,-3.45,-.11,1.4);
  const q=group(scene,-3.45,0,-.11),tone=style===1?0xc79d76:0xf0e3d0,leg=style===1?0xb58362:0xad8a73;
  if(style===1){round(q,tone,0,.91,0,1.55,.16,1.23);round(q,leg,0,.445,0,.24,.93,.24);round(q,leg,0,.10,0,.86,.18,.76);}
+ else if(style===3){round(q,0xedc9a6,0,.42,0,.27,.84,.27);round(q,0xbfa27a,0,.12,0,.84,.14,.76);for(let i=0;i<6;i++){const a=i*Math.PI/3;ball(q,0xe8b6c4,Math.sin(a)*.43,.91,Math.cos(a)*.33,.76,.18,.69);}round(q,0xf5e0c8,0,.965,0,.88,.12,.68);}
+ else if(style===4){round(q,0xba8a7b,0,.43,0,.25,.86,.25);round(q,0xc69a83,0,.09,0,.83,.16,.78);round(q,0xe8b2b8,0,.83,0,1.47,.27,1.18);round(q,0xf5e1ce,0,.965,0,1.48,.10,1.20);for(let i=0;i<10;i++){const a=i*Math.PI/5;ball(q,0xffeee0,Math.sin(a)*.68,.87,Math.cos(a)*.54,.15,.19,.14);}}
  else{cushion(q,tone,0,.91,0,1.46,.16,1.16);for(const x of [-.53,.53])for(const z of [-.43,.43])round(q,leg,x,.425,z,.13,.85,.13);}
  return q;
 }
 function roomExtra(scene,index,x,z){
- const q=group(scene,x,0,z),base=[0,0xb9896a,0xc6a286,0xe2c3b6][index];
+ const q=group(scene,x,0,z),base=[0,0xb9896a,0xc6a286,0xe2c3b6,0xc9a28a,0xb9cbb7][index];
  if(index===1){
   cushion(q,base,0,.72,0,1.28,1.26,.68);cushion(q,0xe6c6a3,0,1.39,0,1.38,.13,.76);
   for(let i=0;i<3;i++){const y=.30+i*.36;cushion(q,0xe5c4a1,0,y,.36,1.15,.29,.055);ball(q,0xae7953,0,y,.42,.14,.07,.07);}
@@ -1072,12 +1107,20 @@ function roomExtra(scene,index,x,z){
   cushion(q,base,0,.96,0,1.44,.16,.72);for(const x1 of [-.57,.57])for(const z1 of [-.24,.24])round(q,0xb48c81,x1,.46,z1,.13,.88,.13);
   cushion(q,0xc49aa1,0,1.32,-.29,1.10,.71,.14);ball(q,0xa4bbbd,0,1.37,-.19,.88,.64,.07);
   cushion(q,0xf0e3d2,.36,1.07,.15,.43,.08,.26);round(q,0xc594a5,-.48,1.14,.06,.20,.25,.20);
+ }else if(index===4){
+  cushion(q,base,0,.55,0,1.37,.92,.69);cushion(q,0xf2ddc2,0,1.04,0,1.48,.13,.76);cushion(q,0xf0d5bd,0,1.77,-.32,1.41,1.30,.12);
+  for(const side of [-1,1])cushion(q,base,side*.65,1.56,0,.12,1.10,.65);
+  for(let i=0;i<2;i++){const yy=1.20+i*.53;cushion(q,0xd1a68d,0,yy,0,1.30,.075,.61);for(let j=0;j<3;j++){const xx=(j-1)*.39;round(q,0xf5dfc2,xx,yy+.095,0,.27,.10,.27);ball(q,[0xdca3b3,0xe4bf86,0xa5bd9e][(i+j)%3],xx,yy+.18,0,.25,.22,.24);ball(q,0xd56e83,xx,yy+.31,0,.07,.07,.07);}}
+  cushion(q,0xe2b5ba,0,2.12,0,1.48,.16,.75);for(let i=0;i<3;i++)heart(q,0xf5dfd4,(i-1)*.35,.63,.36,.13);
+ }else if(index===5){
+  cushion(q,base,0,1.07,0,1.36,2.02,.76);cushion(q,0xf2e0c7,0,2.12,0,1.45,.15,.82);for(const side of [-1,1]){cushion(q,0xd3dfc7,side*.33,1.16,.407,.61,1.53,.075);cushion(q,0xc0cbb7,side*.33,1.16,.46,.49,1.32,.04);ball(q,0xb5936c,side*.12,1.12,.51,.085,.085,.06);round(q,0xaf8b74,side*.48,.10,.20,.12,.2,.12);}
+  heart(q,0xe2b7bd,0,2.04,.47,.24);
  }
  return q;
 }
 function catTower(p,x,z,style=0){
  if(style){
-  const q=group(p,x,0,z),trim=style===1?0xc4b49b:0xd39fac,soft=style===1?0xf2dfc1:0xf1d8d7;
+  const q=group(p,x,0,z),trim=[0,0xc4b49b,0xd39fac,0xaecde0,0xa7b78f][style],soft=[0,0xf2dfc1,0xf1d8d7,0xf2eee7,0xe1e8c4][style];
   cushion(q,trim,0,.10,0,1.40,.19,1.22);
   // Keep the first cat landing at the same world coordinates in every design.
   for(const [a,b,h] of [[.38,.32,.52],[-.38,.04,1.10],[.28,-.23,1.78]]){
@@ -1085,6 +1128,8 @@ function catTower(p,x,z,style=0){
     cushion(q,trim,a,h,b,.91,.165,.77);cushion(q,soft,a,h+.11,b,.81,.12,.67);
   }
   if(style===1){round(q,trim,.28,1.98,-.23,.87,.40,.82);round(q,soft,.28,2.19,-.23,.76,.09,.71);ball(q,0xfbefe1,.28,2.24,-.23,.72,.12,.66);}
+  else if(style===3){for(let i=0;i<5;i++)ball(q,soft,.28+(i-2)*.18,2.10+(.08*(i%2)),-.23,.42,.49,.58);cushion(q,trim,.28,1.94,-.23,.92,.13,.80);star(q,.28,2.40,-.23,.16);}
+  else if(style===4){cushion(q,0x9c8466,.28,2.06,-.23,.92,.55,.75);ball(q,0x6d614d,.28,2.02,.16,.42,.36,.07);for(let i=0;i<5;i++){const a=i*Math.PI*2/5;ball(q,[0x8eaf75,0x9fc18a][i%2],.28+Math.cos(a)*.31,2.37,-.23+Math.sin(a)*.21,.49,.28,.40);}for(let i=0;i<3;i++)ball(q,0xe6c386,.12+i*.16,2.43,-.05,.11,.1,.11);}
   else{cushion(q,trim,.28,2.10,-.23,.94,.56,.75);ball(q,0xf0d4d7,.28,2.14,.155,.86,.50,.13);ball(q,0x9e717c,.28,2.13,.23,.47,.38,.07);for(const side of [-1,1])cone(q,trim,.28+side*.29,2.43,-.23,.26,.33,.21);}
   return q;
  }
@@ -1101,6 +1146,9 @@ function catTower(p,x,z,style=0){
 }
 function roomPlant(p,x,z,style){
  const q=group(p,x,0,z);round(q,style===1?0xb47e60:style===3?0xa3b98b:0xe7c5b4,0,.26,0,.58,.52,.58);round(q,0x745b48,0,.53,0,.54,.07,.54);
+ if(style===5){for(let i=0;i<7;i++){const a=i*2.399,xx=Math.cos(a)*.23,zz=Math.sin(a)*.23,y=.92+(i%3)*.17;bend(q,0x749766,[0,.50,0],[xx,y,zz],.018);for(let n=0;n<5;n++)ball(q,[0xa38ac4,0xb79cd6,0xd2b7dc][i%3],xx, y-.06+n*.045,zz,.11,.075,.11);ball(q,0x83a77a,xx*.55,.72,zz*.55,.23,.08,.15);}return q;}
+ if(style===6){for(const [xx,zz,y] of [[-.22,.09,1.05],[.21,-.09,1.19],[.13,.23,.97]]){bend(q,0x71976a,[0,.50,0],[xx,y,zz],.025);const f=flowerMotif(q,xx,y,zz,.45,0xe8b554,0x936c44);f.rotation.x=1.25;ball(q,0x8cab74,xx*.66,.79,zz+.06,.27,.12,.16);}return q;}
+ if(style===7){bend(q,0x99714f,[0,.51,0],[-.10,.85,.02],.065);bend(q,0x987454,[-.10,.85,.02],[.12,1.13,0],.052);for(const [xx,y,zz,w] of [[-.25,.89,.06,.53],[.23,1.04,-.08,.55],[.06,1.29,0,.52]]){bend(q,0x987454,[0,.8,0],[xx,y,zz],.037);ball(q,0x82a779,xx,y,zz,w,.27,.40);ball(q,0x91ba82,xx-.08,y+.08,zz+.04,w*.65,.23,.26);}return q;}
  if(style===4){for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*.28,z=Math.sin(a)*.28; const stem=ball(q,0x6fa178,x,.75,z,.33,.13,.21);stem.rotation.y=-a;ball(q,0xd96d7a,x,.61,z,.15,.20,.16);ball(q,0x75a083,x,.72,z,.16,.055,.15);for(let j=0;j<3;j++)ball(q,0xffe0aa,x-.04+j*.04,.63,z+.08,.018,.022,.015);}return q;}
  if(style===3){for(const [xx,zz,h,tone] of [[-.18,.06,.33,0xd99088],[.16,-.10,.50,0x89b7a0],[.17,.17,.23,0xe6bc76]]){round(q,0xf7e4c9,xx,.53+h/2,zz,.12,h,.12);ball(q,tone,xx,.53+h,zz,.32,.19,.30);for(let i=0;i<3;i++)ball(q,0xffefda,xx+(i-1)*.06,.53+h+.073,zz+Math.cos(i*2)*.055,.045,.024,.045);}return q;}
 
@@ -1146,12 +1194,12 @@ export function makeSocialWorld(kind,roomInput){
   const plankSeams=[0xb98872,0xc6a37d,0xa89483,0x927254,0x6c5144,0xb7a692];
   box(scene,floorColors[room.floor],0,-.11,0,19,.20,16);
   for(let i=-9;i<=9;i++)box(scene,plankSeams[room.floor],i*.88,.002,0,.035,.014,15.9);
-  box(scene,wallColors[room.wall],0,1.67,-6.8,17,3.36,.15);
+  box(scene,wallColors[room.wall],0,1.67,-6.8,17,3.36,.15);wallPattern(scene,room.wall,17,3.35,-6.716);
   box(scene,0xa67d73,0,.12,-6.68,17,.24,.16);
   for(const x of [-4.4,3.7])stainedWindow(scene,x,2.07,-6.66,2.42,1.72,0xb68c7d,true);
   // Curtain rail, folded fabric and cozy warm lighting.
   for(const x of [-4.4,3.7]){bend(scene,0xb18070,[x-1.49,3.02,-6.47],[x+1.49,3.02,-6.47],.052);for(const d of [-1,1])for(let j=0;j<4;j++)cushion(scene,0xc49baf,x+d*(.91+j*.12),2.20,-6.40,.19,1.60,.17);}
-  runner(scene,0,.5,4.8,6.1,rugColors[room.rug],0xf4dec4);
+  roomRug(scene,0,.5,4.8,6.1,room.rug);
   sofaSocial(scene,-3.20,-2.71,room.sofa);obstacle(-3.20,-2.71,1.37);spot('sofa','소파',-3.20,-2.71,1.56,2.02,'앉기');
   const table1=roomCoffeeTable(scene,room.table);table1.scale.y=.62;
   // A single coffee table with the guestbook and a decorative cup.
@@ -1172,16 +1220,13 @@ export function makeSocialWorld(kind,roomInput){
   catTower(scene,3.10,-2.93,room.tower);obstacle(3.10,-2.93,.70);spot('tower','캣타워',3.10,-2.93,2.75,1.55,'살펴보기');
   // The extra-furniture choice replaces the left-side bookshelf in place.
   obstacle(-2.0,-5.76,1.25);
-  if(room.extra){const item=roomExtra(scene,room.extra,-2.0,-5.76);item.scale.set(1.80,1.08,.94);spot('extra',extraNames[room.extra],-2.0,-5.76,room.extra===2?2.19:room.extra===1?1.88:1.92,1.68,'살펴보기');}
+  if(room.extra){const item=roomExtra(scene,room.extra,-2.0,-5.76);item.scale.set(1.80,1.08,.94);spot('extra',extraNames[room.extra],-2.0,-5.76,room.extra===2?2.19:room.extra===1?1.88:room.extra>=4?2.48:1.92,1.68,'살펴보기');}
   else{parcelShelf(scene,-2.0,-5.76,false);spot('books','책장',-2.0,-5.76,2.45,1.68,'책 보기');}
   const side=table(scene,-5.8,1.8,1.1);obstacle(-5.8,1.8,.53);
   round(side,0x9c6f45,0,1.23,0,.08,.55,.08);lampShade=cone(side,0xefbb80,0,1.60,0,.56,.37,.56,.58);lampShade.userData.animated=true;lampGlow=glowOrb(scene,-5.8,1.66,1.8,1.62,0xffca87);lampPool=lightPool(scene,-5.8,1.8,3.3,3.1,0xffce99);strength(lampGlow,.70);strength(lampPool,.48);
   const lamp=holidayPoint(scene,-5.8,1.7,1.8,0xffbe7d,5);lamp.intensity=8;
   spot('lamp','무드등',-5.8,1.8,1.95,1.5,'조명 끄기');
-  const bed=group(scene,4.8,0,.7);
-  cushion(bed,0xa98176,0,.30,0,2.55,.45,2.65);cushion(bed,0xf2ddc6,0,.58,0,2.45,.29,2.5);
-  cushion(bed,bedColors[room.bed],0,.76,.36,2.46,.16,1.54);
-  for(const d of [-1,1])cushion(bed,0xffeee0,d*.62,.82,-.86,1.10,.20,.56);
+  const bed=bedSocial(scene,4.8,.7,room.bed);
   obstacle(4.8,.7,1.40);spot('bed','포근한 침대',4.8,.7,1.28,2.02,'눕기');
   if(room.plant){roomPlant(scene,-6.20,-3.85,room.plant);obstacle(-6.20,-3.85,.48);}
   if(room.tree){const tree=fir(scene,5.7,-4.6,.79,room.tree===1);star(tree,0,2.68,0,.23);obstacle(5.7,-4.6,1.04);}
@@ -1239,18 +1284,32 @@ export function makeSocialWorld(kind,roomInput){
     const shelf=(x,z,tone)=>{cushion(scene,tone,x,.83,z,2.4,1.56,.70);for(let i=0;i<2;i++)cushion(scene,0xf1e0ca,x,.28+i*.70,z+.38,2.23,.09,.12);obstacle(x,z,1.0);};
     shelf(-4.75,-1,0xbda095);shelf(4.75,-1,0xbda095);
     // Display actual 3D sofas & plant variants near the shopping aisles.
-    const q=sofaSocial(scene,0,-.15,7);q.scale.setScalar(.74);obstacle(0,-.15,1.0);
-    const sofaSpot=spot('shop:sofa','가구 진열대',0,-.15,1.28,1.75,'구경하기');sofaSpot.shop='sofa';
+    const q=sofaSocial(scene,0,-.15,9);q.scale.setScalar(.74);obstacle(0,-.15,1.0);
+    const sofaSpot=spot('shop:sofa','가구 진열대',0,-.15,1.28,1.75,'구경하기');sofaSpot.shop='furniture';
     for(let i=0;i<3;i++){const x=-5.45+i*.68;round(scene,[0xd6a2ad,0x83ac9d,0xc9a36f][i],x,1.75,-1,.46,.12,.46);ball(scene,[0xe6b4c0,0x9ecbb9,0xe1bf8d][i],x,1.87,-1,.42,.27,.40);}
+    // Mini sunhat, cat-ear knit and ribbon bonnet on the display stands.
+    round(scene,0xd7b77e,-5.45,1.82,-1,.72,.08,.62);ball(scene,0xe4c18c,-5.45,1.99,-1,.49,.36,.45);
+    for(const d of [-1,1])cone(scene,0x7faaa2,-4.77+d*.13,2.07,-1,.19,.27,.16);
+    for(const d of [-1,1])ball(scene,0xf0ccd5,-4.09+d*.13,1.90,-.79,.25,.14,.09);ball(scene,0xc888a0,-4.09,1.90,-.74,.14,.14,.10);
     const hatSpot=spot('shop:hat','모자 진열대',-4.75,-1,2.15,1.8,'구경하기');hatSpot.shop='hat';
-    for(let i=0;i<3;i++){const q=group(scene,4.05+i*.7,1.64,-1);q.scale.setScalar(.48);roomPlant(q,0,0,[2,3,4][i]);}
-    const plantSpot=spot('shop:plant','소품 진열대',4.75,-1,2.25,1.8,'구경하기');plantSpot.shop='plant';
+    for(let i=0;i<3;i++){const q=group(scene,4.05+i*.7,1.64,-1);q.scale.setScalar(.48);roomPlant(q,0,0,[5,6,7][i]);}
+    const plantSpot=spot('shop:plant','화분 진열대',4.75,-1,2.25,1.8,'구경하기');plantSpot.shop='plant';
     const cash=spot('shop:all','아이템 계산대',2.6,-3.55,1.8,1.55,'쇼핑하기');cash.shop='all';
     // Clothing rails, display rugs and little shopping bags make the store feel like a boutique.
     for(const side of [-1,1]){const x=side*5.0,z=-4.75;for(const dx of [-.98,.98])round(scene,0xa87f66,x+dx,.88,z,.095,1.76,.095);bend(scene,0xa87f66,[x-1.03,1.76,z],[x+1.03,1.76,z],.045);
      for(let i=0;i<4;i++){const a=x+(.48*(i-1.5)),tone=[0xd5a7b3,0xa1c3b0,0xc9b4da,0xf0d4a4][i];cushion(scene,tone,a,1.13,z,.40,.64,.1);cushion(scene,tone,a-.24,1.40,z,.15,.26,.13).rotation.z=-.30;cushion(scene,tone,a+.24,1.40,z,.15,.26,.13).rotation.z=.30;}}
-    for(let i=0;i<3;i++){const x=1.3+i*.45;box(scene,[0xe0b0bc,0xe4d0a5,0xa3c6b4][i],x,.27,2.55,.33,.49,.22);ring(scene,0xb28a76,x,.53,2.55,.17,.16,.045);}
-    runner(scene,0,-.1,3.0,2.35,0xdac7b0,0xf9e6d7);
+    // Separate real-world-style boutique departments.
+    const fashion=spot('shop:fashion','의류 진열대',-5,-4.55,1.95,1.8,'구경하기');fashion.shop='fashion';obstacle(-5,-4.65,.65);
+    const shoeRack=group(scene,4.75,-0.02,-3.92);cushion(shoeRack,0xc4a68d,0,.42,0,1.8,.77,.80);cushion(shoeRack,0xf5e5ce,0,.85,0,1.90,.10,.88);
+    for(let i=0;i<3;i++){const xx=(i-1)*.60;for(const side of [-1,1]){ball(shoeRack,[0xd9a0b3,0xb5c8ae,0xbfa48f][i],xx+side*.12,.98,.05,.20,.19,.35);cushion(shoeRack,0xf3e0cf,xx+side*.12,.91,.06,.20,.05,.37);} }
+    const shoes=spot('shop:shoe','신발 진열대',4.75,-3.92,1.40,1.8,'구경하기');shoes.shop='shoe';obstacle(4.75,-3.92,.64);
+    const acc=group(scene,3.75,0,2.05);round(acc,0xbd957b,0,.50,0,.22,1.0,.22);round(acc,0xf1deca,0,1.02,0,1.18,.13,.98);
+    for(let i=0;i<3;i++){const x=(i-1)*.32;box(acc,[0xe0b0bc,0xe4d0a5,0xa3c6b4][i],x,1.18,0,.27,.28,.19);ring(acc,0xb28a76,x,1.37,0,.17,.16,.045);}
+    const accessory=spot('shop:accessory','액세서리 진열대',3.75,2.05,1.55,1.45,'구경하기');accessory.shop='accessory';obstacle(3.75,2.05,.55);
+    roomRug(scene,0,-.1,3.0,2.35,7);
+    const rug=spot('shop:decor','인테리어 진열대',-.65,1.0,.4,1.35,'구경하기');rug.shop='decor';
+    for(let i=0;i<8;i++){const x=(i-3.5)*.71;const y=2.72+.12*Math.cos(i*.9);bend(scene,0xba9780,[x-.36,y+.03,-6.19],[x+.36,y+.03,-6.19],.015);const flag=group(scene,x,y,-6.16);for(let j=0;j<3;j++)cushion(flag,[0xe9b5c3,0xc9d9ba,0xeace9c][i%3],0,-j*.09,0,.45-j*.12,.12,.07);}
+
    }
   }else if(kind==='farm'){
    box(scene,0xb2ce91,0,-.11,0,35,.2,31);runner(scene,0,3.2,11.8,1.85,0xd9c2a0,0xf2dfba);
@@ -1584,4 +1643,9 @@ export function makeSocialWorld(kind,roomInput){
 }
 
 // Isolated actual models for shop thumbnails.
-export function lifeItemModel(key,value){const q=new T.Group();if(key==='sofa')sofaSocial(q,0,0,value);if(key==='plant')roomPlant(q,0,0,value);if(key==='rug')runner(q,0,0,2.45,1.85,rugColors[value],0xf0d9b9);return q;}
+export function lifeItemModel(key,value){
+ const q=new T.Group();if(key==='sofa')sofaSocial(q,0,0,value);if(key==='plant')roomPlant(q,0,0,value);if(key==='rug')roomRug(q,0,0,2.45,1.85,value);
+ if(key==='bed')bedSocial(q,0,0,value);if(key==='table')roomCoffeeTable(q,value);if(key==='extra')roomExtra(q,value,0,0);if(key==='tower')catTower(q,0,0,value);
+ if(key==='wall'){box(q,wallColors[value],0,.87,0,1.5,1.70,.12);wallPattern(q,value,1.5,1.7,.07,.02);box(q,0xa67d73,0,.08,.07,1.5,.15,.09);}
+ return q;
+}
