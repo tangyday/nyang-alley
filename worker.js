@@ -1,22 +1,24 @@
 import { DurableObject } from 'cloudflare:workers';
-import {safeRoom,roomRestSlots} from './src/decor.js';
-import {safeCollected,treasureById,allowedReward} from './src/treasure.js';
+import {safeRoom,restSlots} from './src/decor.js';
+import {safeCollected} from './src/treasure.js';
+import {AREAS,safeLife,owns,actLife,taskLocation} from './src/life.js';
 import {appendBookNote,setBookArchived} from './src/guestbook.js';
 
 const TERMS='2026-12-22-v1', RETENTION=30*86400000, SESSION_AGE=30*86400000;
 const SESSION_COOKIE='__Host-nyang_session', MAX_DEVICE_SESSIONS=8;
 function cookieToken(request){const raw=request.headers.get('Cookie')||'';const pair=raw.split(';').map(x=>x.trim()).find(x=>x.startsWith(SESSION_COOKIE+'='));return pair?pair.slice(SESSION_COOKIE.length+1):''}
 function withCookie(response,token,maxAge=30*86400){const headers=new Headers(response.headers);headers.append('Set-Cookie',SESSION_COOKIE+'='+token+'; Path=/; Max-Age='+maxAge+'; Secure; HttpOnly; SameSite=Strict');return new Response(response.body,{status:response.status,headers})}
-const THEMES=new Set(['snow','forest','cherry']);
+const THEMES=new Set(AREAS);
 const enc=new TextEncoder();
 const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('');
 const random=(n)=>hex(crypto.getRandomValues(new Uint8Array(n)));
 const sha=async (s)=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)));
 const safeName=x=>typeof x==='string'?x.trim().normalize('NFKC').slice(0,18):'';
-const safeLook=p=>{p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;return {gender:p.gender==='male'?'male':'female',hair:i('hair',11,1),hairColor:i('hairColor',7,3),top:i('top',7,0),topColor:i('topColor',7,0),bottom:i('bottom',6,0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',3,0),hat:i('hat',6,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0)}};
-const allowedLook=(value,ids)=>{const look=safeLook(value);if(!allowedReward('hat',look.hat,ids))look.hat=0;return look;};
-const allowedRoom=(value,ids)=>{const room=safeRoom(value);for(const key of ['plant','sofa'])if(!allowedReward(key,room[key],ids))room[key]=0;return room;};
-const profile=a=>({id:a.id,name:a.name,look:allowedLook(a.look,safeCollected(a.collected)),room:allowedRoom(a.room,safeCollected(a.collected)),code:a.code,collected:safeCollected(a.collected)});
+const safeLook=p=>{p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;return {gender:p.gender==='male'?'male':'female',hair:i('hair',14,p.gender==='male'?4:1),hairColor:i('hairColor',7,3),top:i('top',7,0),topColor:i('topColor',7,0),bottom:i('bottom',6,0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',3,0),hat:i('hat',6,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0),shoe:i('shoe',4,0),shoeColor:i('shoeColor',7,0)}};
+const accountLife=a=>safeLife(a.life,safeCollected(a.collected));
+const allowedLook=(value,life)=>{const look=safeLook(value);if(!owns(life,'hat',look.hat))look.hat=0;return look;};
+const allowedRoom=(value,life)=>{const room=safeRoom(value);for(const key of ['plant','sofa','rug'])if(!owns(life,key,room[key]))room[key]=0;return room;};
+const profile=a=>({id:a.id,name:a.name,look:allowedLook(a.look,accountLife(a)),room:allowedRoom(a.room,accountLife(a)),code:a.code,collected:safeCollected(a.collected),life:accountLife(a)});
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 const err=(status,message)=>reply(status,{error:message});
 async function hashPassword(password,salt,iterations=100000){
@@ -49,7 +51,7 @@ export class AlleyWorld extends DurableObject {
    }
   });
  }
- newPresence(id){return{id,last:0,scene:'home:'+id,x:0,z:3.8,yaw:0,queue:[],chatAt:0,sitting:false,rest:null}}
+ newPresence(id){return{id,last:0,scene:'home:'+id,x:0,z:3.8,yaw:0,queue:[],chatAt:0,sitting:false,rest:null,drinking:false}}
  async persist(){await this.ctx.storage.put('accounts',this.accounts)}
  bookKey(id){return 'guestbook:'+id}
  async readBook(id){return (await this.ctx.storage.get(this.bookKey(id)))||[];}
@@ -93,10 +95,10 @@ export class AlleyWorld extends DurableObject {
  visible(a,s,b,t){return !!t&&!b.suspended&&!this.blocked(a,b)&&t.scene===s.scene&&(a.id===b.id||a.friends.includes(b.id)&&b.friends.includes(a.id))}
  snapshot(a,s){
   const latestById=new Map();for(const t of this.sessions.values()){const b=this.accounts[t.id];if(b&&t.id!==a.id&&Date.now()-t.last<15000&&this.visible(a,s,b,t)&&(!latestById.has(t.id)||latestById.get(t.id).last<t.last))latestById.set(t.id,t)}
-  const players=[...latestById.values()].map(t=>{const b=this.accounts[t.id];return{id:b.id,name:b.name,look:allowedLook(b.look,safeCollected(b.collected)),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true,rest:t.rest||null}});
+  const players=[...latestById.values()].map(t=>{const b=this.accounts[t.id];return{id:b.id,name:b.name,look:allowedLook(b.look,accountLife(b)),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true,rest:t.rest||null,drinking:!!t.drinking}});
   const pins=(a.pinnedFriends||[]).filter(id=>a.friends.includes(id));
   const ordered=[...pins,...a.friends.filter(id=>!pins.includes(id))];
-  const friends=ordered.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,pinned:pins.includes(id),online:!!t,scene:t?.scene||null,room:allowedRoom(b.room,safeCollected(b.collected))}});
+  const friends=ordered.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,pinned:pins.includes(id),online:!!t,scene:t?.scene||null,room:allowedRoom(b.room,accountLife(b))}});
   const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id)&&this.accounts[m.id]&&!this.blocked(a,this.accounts[m.id])&&!this.accounts[m.id].suspended);return{players,friends,messages,blocks:(a.blocks||[]).filter(id=>this.accounts[id]).map(id=>({id,name:this.accounts[id].name})),profile:profile(a),scene:s.scene,rest:s.rest||null}
  }
  async fetch(request){
@@ -133,7 +135,7 @@ export class AlleyWorld extends DurableObject {
      const salt=random(16),hash=await hashPassword(pw,salt);
      if(Object.values(this.accounts).some(x=>x.key===key))return err(409,'이미 사용 중인 이름이에요.');
      const id=crypto.randomUUID();let code;do{code=random(6).toUpperCase()}while(Object.values(this.accounts).some(x=>x.code===code));
-     a={id,key,name,salt,hash,iterations:100000,code,look:allowedLook(d.look,[]),room:allowedRoom(d.room,[]),collected:[],friends:[],pinnedFriends:[],blocks:[],authSessions:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
+     a={id,key,name,salt,hash,iterations:100000,code,look:allowedLook(d.look,safeLife(null)),room:allowedRoom(d.room,safeLife(null)),collected:[],life:safeLife(null),friends:[],pinnedFriends:[],blocks:[],authSessions:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
      return reply(201,await this.issue(a));
     }
     const hash=await hashPassword(pw,a?.salt||'00000000000000000000000000000000',a?.iterations||100000);
@@ -158,16 +160,21 @@ export class AlleyWorld extends DurableObject {
    if(a.suspended)return err(403,'이용이 제한된 계정이에요.');
    if(a.terms!==TERMS&&op!=='delete')return err(428,'새 운영정책에 동의하려면 다시 로그인해 주세요.');
    if(op==='remember'){if(!this.limit('remember:'+a.id,4))return err(429,'잠시 후 다시 시도해 주세요.');return reply(200,await this.issue(a,digest))}
-   if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');const next=safeRoom(d.room);if(['sofa','plant'].some(k=>!allowedReward(k,next[k],safeCollected(a.collected))))return err(403,'보물 도감을 완성하면 사용할 수 있어요.');a.room=next;await this.persist();return reply(200,profile(a))}
-   if(op==='look'){const next=safeLook(d.look);if(!allowedReward('hat',next.hat,safeCollected(a.collected)))return err(403,'보물 도감을 완성하면 사용할 수 있어요.');a.look=next;await this.persist();return reply(200,profile(a))}
-   if(op==='collect'){
-    const item=treasureById(d.id),x=Number(d.x),z=Number(d.z),ids=safeCollected(a.collected);
-    if(!item||d.scene!==item.area||!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x-item.x,z-item.z)>item.range+.25)return err(400,'보물 가까이에서 주워 주세요.');
-    if(ids.includes(item.id))return reply(200,{collected:ids,added:false});
-    if(!this.limit('collect:'+a.id,18))return err(429,'잠시 후 다시 주워 주세요.');
-    if(s.scene!==item.area)return err(409,'마을 연결을 기다리는 중이에요. 다시 주워 주세요.');
-    if(Math.hypot(s.x-x,s.z-z)>3.2)return err(409,'위치가 업데이트되면 다시 주워 주세요.');
-    a.collected=safeCollected([...ids,item.id]);await this.persist();return reply(200,{collected:a.collected,added:true});
+   if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');const next=safeRoom(d.room);if(['sofa','plant','rug'].some(k=>!owns(accountLife(a),k,next[k])))return err(403,'아이템샵에서 먼저 구매해 주세요.');a.room=next;await this.persist();return reply(200,profile(a))}
+   if(op==='look'){const next=safeLook(d.look);if(!owns(accountLife(a),'hat',next.hat))return err(403,'아이템샵에서 먼저 구매해 주세요.');a.look=next;await this.persist();return reply(200,profile(a))}
+   if(op==='collect')return err(410,'보물찾기는 생활 활동으로 바뀌었어요. 게임을 새로고침해 주세요.');
+   if(op==='life'){
+    if(!this.limit('life:'+a.id,70))return err(429,'잠시 후 다시 시도해 주세요.');
+    try{
+     const action=d.action,loc=taskLocation(action,d);
+     if(loc&&(s.scene!==loc.area||Math.hypot(s.x-loc.x,s.z-loc.z)>loc.range+.30))return err(409,'일거리나 진열대 가까이 다가가 주세요.');
+     if(action==='sell'){
+      const stalls={farm:{x:0,z:-3.6,range:2.0},lake:{x:5.8,z:3.55,range:2.0}};
+      const st=stalls[s.scene];if(!st||Math.hypot(s.x-st.x,s.z-st.z)>st.range+.30)return err(409,'판매대 가까이 다가가 주세요.');
+     }
+     const result=actLife(a.life,safeCollected(a.collected),action,d);if(action!=='state'){a.life=result.life;await this.persist();}
+     return reply(200,result);
+    }catch(e){return err(e.status||400,e.message||'생활 활동을 다시 시도해 주세요.');}
    }
    if(['guestbook','guestbook-write','guestbook-delete','guestbook-archive'].includes(op)){
     const home=typeof d.home==='string'?this.accounts[d.home]:null;
@@ -253,18 +260,18 @@ export class AlleyWorld extends DurableObject {
     const x=Number(d.x),z=Number(d.z),yaw=Number(d.yaw);
     if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(yaw))return err(400,'위치 정보를 확인해 주세요.');
     if(s.scene!==d.scene)s.queue=[];
-    s.scene=d.scene;s.x=Math.max(-7.3,Math.min(7.3,x));s.z=Math.max(-6,Math.min(5.9,z));s.yaw=yaw%(Math.PI*2);s.sitting=d.sitting===true;s.rest=null;
+    s.scene=d.scene;s.x=Math.max(-7.3,Math.min(7.3,x));s.z=Math.max(-6,Math.min(5.9,z));s.yaw=yaw%(Math.PI*2);s.sitting=d.sitting===true;s.rest=null;s.drinking=false;
     // Reserve one of two fixed furniture anchors atomically per private room.
     // Older clients may send only the sitting flag, so retain their legacy pose.
     const requested=d.rest;
     if(requested!==null&&requested!==undefined){
-     const id=requested.id,slots=Object.prototype.hasOwnProperty.call(roomRestSlots,id)?roomRestSlots[id]:null;
+     const id=requested.id,slots=Object.prototype.hasOwnProperty.call(restSlots,id)?restSlots[id]:null;
      s.sitting=false;
-     if(d.sitting===true&&s.scene.startsWith('home:')&&slots&&Number.isInteger(requested.slot)&&requested.slot>=0&&requested.slot<slots.length){
+     if(d.sitting===true&&(s.scene.startsWith('home:')&&['sofa','bed'].includes(id)||s.scene==='cafe'&&id.startsWith('cafe-seat-'))&&slots&&Number.isInteger(requested.slot)&&requested.slot>=0&&requested.slot<slots.length){
       const taken=new Set();
       for(const other of this.sessions.values())if(other!==s&&other.id!==a.id&&other.scene===s.scene&&other.rest?.id===id&&Date.now()-other.last<15000)taken.add(other.rest.slot);
       const slot=[requested.slot,...slots.map((_,i)=>i)].find(i=>!taken.has(i));
-      if(slot!==undefined){const anchor=slots[slot];s.rest={id,slot};s.sitting=true;s.x=anchor.x;s.z=anchor.z;s.yaw=anchor.yaw;}
+      if(slot!==undefined){const anchor=slots[slot];s.rest={id,slot};s.sitting=true;s.drinking=s.scene==='cafe'&&d.drinking===true;s.x=anchor.x;s.z=anchor.z;s.yaw=anchor.yaw;}
      }
     }
     return reply(200,this.snapshot(a,s));
