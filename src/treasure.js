@@ -23,6 +23,8 @@ export const treasureById=id=>byId.get(id);
 export function safeCollected(value){const set=new Set(Array.isArray(value)?value.filter(id=>byId.has(id)):[]);return TREASURES.filter(t=>set.has(t.id)).map(t=>t.id);}
 export function huntCount(ids,area){const set=new Set(ids);return TREASURES.filter(t=>(area==='all'||t.area===area)&&set.has(t.id)).length;}
 export function requirement(key,value){return REWARDS.find(r=>r.key===key&&r.value===value);}
-export function unlocked(reward,ids){return !reward||huntCount(ids,reward.id)===(reward.id==='all'?TREASURES.length:TREASURES.filter(t=>t.area===reward.id).length);}
+const legacyRequirements={snow:['snow-ribbon','snow-flake','snow-star'],forest:['forest-rose','forest-mint','forest-gold'],cherry:['cherry-pink','cherry-cream','cherry-violet']};
+legacyRequirements.all=[...legacyRequirements.snow,...legacyRequirements.forest,...legacyRequirements.cherry];
+export function unlocked(reward,ids){return !reward||(legacyRequirements[reward.id]||[]).every(id=>(ids||[]).includes(id));}
 export function allowedReward(key,value,ids){return unlocked(requirement(key,value),ids);}
 export function rewardHint(reward){return reward.id==='all'?'9개의 보물을 모두 찾으면 해금돼요.':reward.name+' 보물 3개를 찾으면 해금돼요.';}

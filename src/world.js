@@ -1,8 +1,8 @@
-import {TREASURES} from './treasure.js';
+import {AREA_INFO,AREAS,JOBS,PLOTS,CROPS,FISH_SPOT} from './life.js';
 import * as T from './vendor/three.module.min.js';
 import {makeHero} from './classic-hero.js';
 import {petModel} from './pet-cat.js';
-import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,roomRestSlots} from './decor.js';
+import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,roomRestSlots,cafeRestSlots} from './decor.js';
 
 export {T};
 const gBox=new T.BoxGeometry(1,1,1), gBall=new T.SphereGeometry(.5,16,10), gCone=new T.ConeGeometry(.5,1,12), gRound=new T.CylinderGeometry(.5,.5,1,12), gRing=new T.TorusGeometry(.5,.082,6,20);
@@ -887,7 +887,7 @@ export function makeWorld(idx){
 }
 
 /* Nyang Alley: walkable shared villages and private cozy rooms. */
-export const placeNames={snow:'별빛 산타마을',forest:'초록 숲속마을',cherry:'벚꽃 골목',home:'내 다락방'};
+export const placeNames={...Object.fromEntries(AREAS.map(id=>[id,AREA_INFO[id].name])),home:'내 다락방'};
 function leafy(p,x,z,rose=false,s=1){
  const q=group(p,x,0,z);q.scale.setScalar(s);
  ball(q,0x7c9471,0,.025,0,1.62,.035,1.22);
@@ -1101,6 +1101,7 @@ function catTower(p,x,z,style=0){
 }
 function roomPlant(p,x,z,style){
  const q=group(p,x,0,z);round(q,style===1?0xb47e60:style===3?0xa3b98b:0xe7c5b4,0,.26,0,.58,.52,.58);round(q,0x745b48,0,.53,0,.54,.07,.54);
+ if(style===4){for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*.28,z=Math.sin(a)*.28; const stem=ball(q,0x6fa178,x,.75,z,.33,.13,.21);stem.rotation.y=-a;ball(q,0xd96d7a,x,.61,z,.15,.20,.16);ball(q,0x75a083,x,.72,z,.16,.055,.15);for(let j=0;j<3;j++)ball(q,0xffe0aa,x-.04+j*.04,.63,z+.08,.018,.022,.015);}return q;}
  if(style===3){for(const [xx,zz,h,tone] of [[-.18,.06,.33,0xd99088],[.16,-.10,.50,0x89b7a0],[.17,.17,.23,0xe6bc76]]){round(q,0xf7e4c9,xx,.53+h/2,zz,.12,h,.12);ball(q,tone,xx,.53+h,zz,.32,.19,.30);for(let i=0;i<3;i++)ball(q,0xffefda,xx+(i-1)*.06,.53+h+.073,zz+Math.cos(i*2)*.055,.045,.024,.045);}return q;}
 
  for(let i=0;i<7;i++){const a=i*Math.PI*2/7,xx=Math.cos(a)*.46,zz=Math.sin(a)*.41,h=style===1?1.05+(i%3)*.19:.89+(i%3)*.13;bend(q,0x61875e,[0,.49,0],[xx,h,zz],.026);const leaf=ball(q,style===1?(i%2?0x528264:0x739c70):0x73a37b,xx,h,zz,.47,.13,.29);leaf.rotation.y=-a;leaf.rotation.z=.25*Math.cos(a);if(style===2){for(let j=0;j<5;j++){const b=j*Math.PI*2/5;ball(q,i%2?0xe8afbd:0xffdd9c,xx+Math.cos(b)*.10,h+.10+Math.sin(b)*.09,zz,.16,.16,.14);}ball(q,0xf2c66b,xx,h+.10,zz+.04,.105,.105,.13);}}
@@ -1130,15 +1131,15 @@ export function makeSocialWorld(kind,roomInput){
  const scene=new T.Scene(),sun=new T.DirectionalLight(0xffe5b9,2.15);sun.position.set(-6,10,7);
  const hemi=new T.HemisphereLight(0xfff0d8,0x9aa9b7,1.65);
  scene.add(sun,hemi);const fill=new T.DirectionalLight(0xe0ecff,.64);fill.position.set(6,5,-7);scene.add(fill);
- const winter=kind==='snow',inside=kind==='home',rose=kind==='cherry',obstacles=[],spots=[],pets=[],effects=[],treeBulbs=[],treasureModels=new Map();
- let treeGlow=null,treePool=null,treeLight=null,treeOn=false,lampShade=null,lampGlow=null,lampPool=null,lampOn=true,rippleRings=[],ripplesAt=-100,towerPet=null,motions=new Map();
+ const winter=kind==='snow',inside=kind==='home',rose=kind==='cherry',obstacles=[],spots=[],pets=[],effects=[],treeBulbs=[],treasureModels=new Map(),cropModels=[];
+ let fishingProp=null,fishingState=null,treeGlow=null,treePool=null,treeLight=null,treeOn=false,lampShade=null,lampGlow=null,lampPool=null,lampOn=true,rippleRings=[],ripplesAt=-100,towerPet=null,motions=new Map();
  const hue=inside?0xe1c4ae:winter?0x9eb7dc:rose?0xf0bfcc:0x9fc9bf;
  scene.background=new T.Color(hue);scene.fog=new T.FogExp2(hue,inside?.017:.026);
  scene.userData.sky=inside?['#eee1cf','#e4bdab']:winter?['#718bb6','#c2d6e8']:rose?['#efb9ce','#f9e3d5']:['#afd2c7','#e6e8c7'];
  const spot=(id,label,x,z,h,range=1.35,verb='조사')=>{const o={id,label,x,z,h,range,verb};spots.push(o);return o};
  const obstacle=(x,z,r)=>obstacles.push({x,z,r});
  const animateObject=(id,obj,effect='hop')=>{obj.traverse(o=>o.userData.animated=true);motions.set(id,{obj,effect,x:obj.position.x,y:obj.position.y,rz:obj.rotation.z,at:-100});return obj;};
- const seats=inside?roomRestSlots:rose?{pergola:[{x:4.55,z:1.25,y:.56,yaw:0,exitX:4.55,exitZ:2.48,pose:'sit'}]}:{};
+ const seats=inside?roomRestSlots:kind==='cafe'?cafeRestSlots:rose?{pergola:[{x:4.55,z:1.25,y:.56,yaw:0,exitX:4.55,exitZ:2.48,pose:'sit'}]}:{};
 
  if(inside){
   // Keep the original wood plank joints and room trim, adjusted to each palette.
@@ -1200,6 +1201,93 @@ export function makeSocialWorld(kind,roomInput){
   ball(scene,gold,1.03,.97,-6.27,.1,.1,.08);
   spot('forest','마을로 나가기',.60,-5.82,2.48,1.6);
   scene.userData.lamp=lamp;
+ }else if(['cafe','farm','lake','shop'].includes(kind)){
+  const board=(x,z,tone)=>{const q=group(scene,x,0,z);round(q,0xa67f65,-.32,.67,0,.10,1.25,.10);round(q,0xa67f65,.32,.67,0,.10,1.25,.10);cushion(q,tone,0,1.08,0,1.05,.65,.12);star(q,0,1.16,.10,.26);return q;};
+  const cup=(p,x,y,z,tone=0xf5e1cb)=>{const q=group(p,x,y,z);round(q,0xfff0dc,0,.026,0,.36,.05,.36);round(q,tone,0,.14,0,.24,.23,.24);round(q,0x9e6f55,0,.263,0,.197,.016,.197);const handle=ring(q,tone,.17,.145,0,.15,.15,.075);handle.rotation.y=0;return q;};
+  const chair=(x,z,yaw)=>{const q=group(scene,x,0,z);q.rotation.y=yaw;for(const a of [-1,1])for(const b of [-1,1])round(q,0xa77e63,a*.32,.24,b*.28,.10,.48,.10);cushion(q,0xe0b79d,0,.49,0,.82,.14,.74);cushion(q,0xd5a5a4,0,1,-.31,.82,.77,.13);return q;};
+  const counter=(tone)=>{cushion(scene,tone,0,.63,-3.95,4.5,1.25,1.07);cushion(scene,0xf1ddc6,0,1.30,-3.95,4.72,.14,1.26);for(let i=0;i<3;i++)cushion(scene,0xf4e1ce,(i-1)*1.4,.67,-3.40,1.15,.72,.08);obstacle(-1.25,-3.95,.78);obstacle(0,-3.95,.85);obstacle(1.25,-3.95,.78);};
+  if(kind==='cafe'||kind==='shop'){
+   box(scene,0xe7ceb5,0,-.11,0,19,.2,16);
+   for(let i=-8;i<=8;i++)box(scene,0xcfad91,i*.96,.005,0,.028,.015,15.9);
+   box(scene,kind==='cafe'?0xe6c6b9:0xc2d7c8,0,1.75,-6.8,17,3.5,.15);box(scene,0xad856e,0,.13,-6.65,17,.24,.13);
+   for(const x of [-4.8,4.8]){stainedWindow(scene,x,2.1,-6.65,2.6,1.8,0xb98b78,true);cushion(scene,0xd9b39a,x,.97,-6.51,2.78,.14,.40);for(const side of [-1,1]){bend(scene,0xb28672,[x+side*1.50,3.14,-6.49],[x+side*1.5,1.04,-6.49],.036);for(let j=0;j<3;j++)cushion(scene,kind==='cafe'?0xe2b5b6:0xc5c1d7,x+side*(1.43-j*.10),2.08,-6.38,.15,1.93,.15);}}
+   for(const side of [-1,1]){box(scene,kind==='cafe'?0xe7c9bc:0xc6d9ca,side*8.30,.55,-1.25,.16,1.10,10.9);box(scene,0xc49b80,side*8.28,.12,-1.25,.19,.20,10.95);for(const z of [-4.8,2.4]){roomPlant(scene,side*6.6,z,2);obstacle(side*6.6,z,.45);}}
+   // Small framed wall accents behind the service counter.
+   for(const x of [-1.2,0,1.2]){cushion(scene,0xa98c76,x,2.7,-6.55,.82,.92,.12);cushion(scene,0xf8dec1,x,2.7,-6.44,.69,.80,.07);star(scene,x,2.71,-6.39,.24);}
+
+   for(const x of [-4.75,0,4.75]){bend(scene,0xb49379,[x,3.6,-2.1],[x,2.4,-2.1],.035);cone(scene,0xffe2b2,x,2.35,-2.1,.65,.34,.65);ball(scene,0xffe4b3,x,2.16,-2.1,.27,.17,.27,.7);}
+   runner(scene,0,3.7,5.8,2.1,kind==='cafe'?0x9db7a1:0xd8abb5,0xf3e6d5);
+   if(kind==='cafe'){
+    counter(0xc49579);
+    // Coffee machine, pastry counter and bowls behind the bar.
+    cushion(scene,0x879fa3,-1.2,1.72,-4.02,1.05,.72,.65);round(scene,0x665657,-1.2,1.45,-3.62,.28,.25,.31);cup(scene,-1.2,1.38,-3.45);
+    for(let i=0;i<3;i++){cup(scene,.1+i*.46,1.38,-3.85,[0xdba4ab,0xaac3aa,0xf4e2be][i]);}
+    for(const x of [-2.6,2.6]){cushion(scene,0xbf9273,x,.85,-5.58,1.5,1.6,.57);for(let i=0;i<3;i++){cushion(scene,0xe7c9a7,x,.27+i*.56,-5.27,1.47,.08,.09);for(let j=0;j<3;j++){const xx=x+(j-1)*.36;round(scene,[0xa9bc9f,0xe0abb3,0xe7c68f][j],xx,.44+i*.56,-5.55,.22,.27,.21);}}}
+
+    round(scene,0xf0d6af,1.65,1.43,-3.9,.62,.058,.62);for(let j=0;j<3;j++)ball(scene,0xc48f60,1.45+.19*j,1.53,-3.9,.21,.14,.23);
+    const work=spot('job:cafe','카페 주문대',JOBS.cafe.x,JOBS.cafe.z,1.9,JOBS.cafe.range,'일하기');work.job='cafe';
+    [-4.25,0,4.25].forEach((x,i)=>{
+     runner(scene,x,.65,2.8,2.2,[0xc9a8a9,0x9bb8a6,0xdfc79c][i],0xf0dfce);
+     round(scene,0xb48a6d,x,.47,.65,.23,.93,.23);round(scene,0xf0ddc1,x,.99,.65,1.49,.15,1.49);obstacle(x,.65,.65);
+     for(const side of [-1,1]){const seatX=x+side*1.18,id='cafe-seat-'+(i*2+(side===1?1:0));chair(seatX,.65,side===-1?Math.PI/2:-Math.PI/2);obstacle(seatX,.65,.31);spot(id,(i+1)+'번 테이블 '+(side===-1?'왼쪽':'오른쪽')+' 자리',seatX,.65,1.35,1.30,'앉기');}
+     cup(scene,x-.35,1.08,.75,0xdab0b9);cup(scene,x+.35,1.08,.45,0xa7c4ad);
+     ball(scene,0xe8a0b0,x,1.19,.65,.10,.20,.10);round(scene,0xf3eee0,x,1.12,.65,.22,.14,.22);
+    });
+   }else{
+    counter(0xa3b7a1);board(0,-4.8,0xd5a9ab);
+    const work=spot('job:shop','진열 정리 작업대',JOBS.shop.x,JOBS.shop.z,1.9,JOBS.shop.range,'일하기');work.job='shop';
+    const shelf=(x,z,tone)=>{cushion(scene,tone,x,.83,z,2.4,1.56,.70);for(let i=0;i<2;i++)cushion(scene,0xf1e0ca,x,.28+i*.70,z+.38,2.23,.09,.12);obstacle(x,z,1.0);};
+    shelf(-4.75,-1,0xbda095);shelf(4.75,-1,0xbda095);
+    // Display actual 3D sofas & plant variants near the shopping aisles.
+    const q=sofaSocial(scene,0,-.15,7);q.scale.setScalar(.74);obstacle(0,-.15,1.0);
+    const sofaSpot=spot('shop:sofa','가구 진열대',0,-.15,1.28,1.75,'구경하기');sofaSpot.shop='sofa';
+    for(let i=0;i<3;i++){const x=-5.45+i*.68;round(scene,[0xd6a2ad,0x83ac9d,0xc9a36f][i],x,1.75,-1,.46,.12,.46);ball(scene,[0xe6b4c0,0x9ecbb9,0xe1bf8d][i],x,1.87,-1,.42,.27,.40);}
+    const hatSpot=spot('shop:hat','모자 진열대',-4.75,-1,2.15,1.8,'구경하기');hatSpot.shop='hat';
+    for(let i=0;i<3;i++){const q=group(scene,4.05+i*.7,1.64,-1);q.scale.setScalar(.48);roomPlant(q,0,0,[2,3,4][i]);}
+    const plantSpot=spot('shop:plant','소품 진열대',4.75,-1,2.25,1.8,'구경하기');plantSpot.shop='plant';
+    const cash=spot('shop:all','아이템 계산대',2.6,-3.55,1.8,1.55,'쇼핑하기');cash.shop='all';
+    // Clothing rails, display rugs and little shopping bags make the store feel like a boutique.
+    for(const side of [-1,1]){const x=side*5.0,z=-4.75;for(const dx of [-.98,.98])round(scene,0xa87f66,x+dx,.88,z,.095,1.76,.095);bend(scene,0xa87f66,[x-1.03,1.76,z],[x+1.03,1.76,z],.045);
+     for(let i=0;i<4;i++){const a=x+(.48*(i-1.5)),tone=[0xd5a7b3,0xa1c3b0,0xc9b4da,0xf0d4a4][i];cushion(scene,tone,a,1.13,z,.40,.64,.1);cushion(scene,tone,a-.24,1.40,z,.15,.26,.13).rotation.z=-.30;cushion(scene,tone,a+.24,1.40,z,.15,.26,.13).rotation.z=.30;}}
+    for(let i=0;i<3;i++){const x=1.3+i*.45;box(scene,[0xe0b0bc,0xe4d0a5,0xa3c6b4][i],x,.27,2.55,.33,.49,.22);ring(scene,0xb28a76,x,.53,2.55,.17,.16,.045);}
+    runner(scene,0,-.1,3.0,2.35,0xdac7b0,0xf9e6d7);
+   }
+  }else if(kind==='farm'){
+   box(scene,0xb2ce91,0,-.11,0,35,.2,31);runner(scene,0,3.2,11.8,1.85,0xd9c2a0,0xf2dfba);
+   for(let i=0;i<3;i++){const {x,z}=PLOTS[i];cushion(scene,0xb78664,x,.13,z,2.3,.30,2.35);cushion(scene,0x87634f,x,.30,z,2.04,.16,2.07);
+    for(let k=0;k<3;k++)round(scene,0x9b7459,x+(k-1)*.63,.39,z, .08,.04,1.85);
+    obstacle(x,z,.86);const st=spot('plot:'+i,(i+1)+'번 텃밭',x,z,.90,1.75,'심기');st.plot=i;
+    const sprouts=group(scene,x,.38,z),fruit=group(sprouts),leaves=group(sprouts);for(let k=0;k<3;k++){const xx=(k-1)*.54;round(leaves,0x699958,xx,.24,0,.07,.50,.07);for(const side of [-1,1])ball(leaves,0x8ab66b,xx+side*.15,.37,0,.26,.12,.17);const berry=ball(fruit,0xd86b73,xx,.49,.10,.28,.29,.25);berry.userData.index=k;}
+    sprouts.traverse(o=>o.userData.animated=true);cropModels.push({sprouts,fruit,leaves,spot:st});}
+   woodlandCottage(scene,-4.5,-4.65,0xe3c6a0,0x8ba778);obstacle(-4.5,-4.65,1.5);board(0,-3.6,0xe4c79b);spot('sell:farm','수확물 판매대',0,-3.6,1.5,1.65,'판매하기');
+   for(const x of [-6.3,6.3]){woodFence(scene,x,-1.3,4,Math.PI/2);woodlandTree(scene,x,-4.3,.8,1);}
+   for(const x of [-2,2])petalBed(scene,x,-5.3,false,.9);
+   for(const [x,z] of [[-6.2,-.2],[6.2,-.2],[-6.2,3.6],[6.2,3.6]]){petalBed(scene,x,z,false,.78);for(let j=0;j<3;j++)ball(scene,0xc9d9a3,x+(j-1)*.23,.05,z,.21,.055,.16);}
+   for(const x of [3.3,5.2]){woodlandTree(scene,x,-4.65,.85,2);for(let i=0;i<6;i++){const a=i*2.6;ball(scene,0xe3a29a,x+Math.cos(a)*.5,1.65+i%3*.23,-4.65+Math.sin(a)*.5,.18,.18,.17);}}
+   for(let j=0;j<3;j++){const x=1.35+j*.4;box(scene,0xc39767,x,.2,-4.3,.37,.40,.42);for(let i=0;i<3;i++)ball(scene,[0xd96e72,0xd9865e,0xe8b68c][j],x+(i-1)*.085,.47,-4.3,.12,.13,.12);}
+
+  }else{
+   box(scene,0xb4cda0,0,-.11,0,35,.2,31);
+   ball(scene,0x9caa81,0,.015,-1.75,10.6,.11,7.2);ball(scene,0x86c1bf,0,.085,-1.75,9.9,.09,6.5);ball(scene,0xb4e0d0,-1,.14,-1.3,5.3,.025,2.8);
+   // Circular stone shoreline and wooden pier, fishing point at the tip.
+   for(let i=0;i<24;i++){const a=i*Math.PI/12,x=Math.sin(a)*5.03,z=-1.75+Math.cos(a)*3.3;ball(scene,0xc3b79b,x,.19,z,.55,.26,.40);}
+   for(const x of [-3.8,3.8])for(let i=0;i<3;i++)ball(scene,0x77a584,x+.27*i,.15,-.65-i*.55,.53,.06,.43);
+   for(let i=0;i<6;i++){const x=-4.4+i*1.75;woodlandTree(scene,x,-6.0,.85, i%3);}
+   // Water is blocked in segments so the pier approach stays walkable.
+   for(const [x,z,r] of [[-3.4,-1.8,2.0],[3.4,-1.8,2],[0,-2.2,2.1],[-2.15,.15,1.4],[2.15,.15,1.4]])obstacle(x,z,r);
+   for(let i=0;i<7;i++)cushion(scene,0xba946e,0,.19,2.85-i*.31,1.45,.14,.28);
+   for(const x of [-.7,.7])round(scene,0x94785e,x,.26,1.11,.11,.49,.11);
+   const rod=group(scene,.6,.38,1.58);bend(rod,0x9b754d,[0,0,0],[.3,1.27,-1.19],.028);bend(rod,0xeed8b5,[.3,1.27,-1.19],[.3,-.25,-1.48],.008);const bob=ball(rod,0xd87983,.3,-.21,-1.48,.12,.16,.12);rod.traverse(o=>o.userData.animated=true);fishingProp={rod,bob};
+   for(const [x,z] of [[-4.75,1.1],[4.75,.9],[-3.2,-4.1],[3.8,-4.4]])for(let j=0;j<6;j++){const xx=x+(j-2.5)*.11;const stem=round(scene,0x79966b,xx,.34+j%2*.08,z,.035,.63+j%2*.16,.035);stem.rotation.z=(j-2.5)*.07;ball(scene,0x947d62,xx,.65+j%2*.16,z,.075,.21,.075);}
+   for(const [x,z] of [[-2.7,-1.4],[-3.3,-.88],[2.6,-.55],[1.7,-3.2]]){ball(scene,0x76a479,x,.15,z,.49,.04,.38);ball(scene,0xf6c8d3,x,.21,z,.19,.12,.18);}
+   for(let i=0;i<3;i++){const ringMesh=new T.Mesh(new T.TorusGeometry(1,.014,5,32),new T.MeshBasicMaterial({color:0xe8f8f5,transparent:true,opacity:0,depthWrite:false}));ringMesh.rotation.x=-Math.PI/2;ringMesh.position.set(.9,.18,.1);ringMesh.visible=false;scene.add(ringMesh);rippleRings.push(ringMesh);}
+
+   spot('fish','낚시 자리',FISH_SPOT.x,FISH_SPOT.z,1.45,FISH_SPOT.range,'낚시하기');
+   board(5.8,3.55,0xe5c39b);spot('sell:lake','물고기 판매대',5.8,3.55,1.5,1.65,'판매하기');
+   for(const x of [-6.5,6.5]){woodlandTree(scene,x,3,.8,1);petalBed(scene,x,1.95,false,.8);}
+  }
+  socialGate(scene,-3.5,4.9,0x7da69c,'forest');spot('forest','숲속마을로 이동',-3.5,4.9,2.3,1.4);
+  socialGate(scene,3.5,4.9,0xd1a774,'cherry');spot('home','내 집으로 이동',3.5,4.9,2.3,1.4);
  }else{
   if(winter){
    snowyGround(scene,0);plazaDecor(scene,obstacles);
@@ -1209,7 +1297,7 @@ export function makeSocialWorld(kind,roomInput){
    gift(scene,-1.35,0,-.4,.48,0xb28da0);animateObject('gift',gift(scene,1.5,0,-.6,.57,0x77aaa5));
    animateObject('snowman',snowman(scene,4.9,1.9),'sway');obstacle(4.9,1.9,.6);
    const sled=animateObject('sleigh',sleigh(scene,-3.85,.75),'sway');sled.scale.setScalar(.80);sled.rotation.y=-.30;obstacle(-3.85,.75,.97);
-   spot('tree','별빛 트리',.15,-1.45,3.8,1.95,'불 켜기');spot('snowman','눈사람',4.9,1.9,2.35,1.55,'인사하기');spot('gift','선물 상자',1.5,-.6,1.1,1.25,'열어 보기');spot('sleigh','작은 선물 썰매',-3.85,.75,1.45,1.62,'구경하기');
+   spot('tree','별빛 트리',.15,-1.45,3.8,1.95,'불 켜기');spot('snowman','눈사람',4.9,1.9,2.35,1.55,'인사하기');{const work=spot('job:snow','선물 포장대',1.5,-.6,1.1,JOBS.snow.range,'포장하기');work.job='snow';table(scene,1.5,-.6,.95);gift(scene,1.5,.95,-.6,.48,0xb68ca1);}spot('sleigh','작은 선물 썰매',-3.85,.75,1.45,1.62,'구경하기');
    cabin(scene,-4.5,-4.8,.85,0xbe8c85);cabin(scene,4.5,-4.8,.85,0x86a998);
    obstacle(-4.5,-4.8,1.32);obstacle(4.5,-4.8,1.32);
    spot('home','내 집',-4.5,-3.2,2.4,1.45);spot('friends','친구 집',4.5,-3.2,2.4,1.45);
@@ -1290,29 +1378,17 @@ export function makeSocialWorld(kind,roomInput){
    obstacle(-4.85,-.77,1.68);obstacle(4.25,-4.65,1.68);
    spot('home','내 집',-4.85,.81,2.4,1.49);spot('friends','친구 집',4.25,-3.04,2.4,1.49);
    spot('bigtree','벚꽃 나무',-3.65,-4.38,3.15,1.58,'꽃잎 보기');
-   spot('flowers','꽃밭',-4.7,2.65,1.0,1.43,'꽃 구경');
+   {const work=spot('job:cherry','꽃 공방',-4.7,2.65,1.0,JOBS.cherry.range,'꽃다발 만들기');work.job='cherry';table(scene,-4.7,2.65,1.05);petalBed(scene,-4.7,2.65,true,.55);}
   }
+  if(kind==='forest'){const work=spot('job:forest','버섯 작업대',JOBS.forest.x,JOBS.forest.z,1.05,JOBS.forest.range,'분류하기');work.job='forest';table(scene,JOBS.forest.x,JOBS.forest.z,1.0);woodlandMushrooms(scene,JOBS.forest.x,JOBS.forest.z);}
   const destinations=['snow','forest','cherry'].filter(x=>x!==kind);
   socialGate(scene,-3.5,4.65,0x7da69c,kind);spot(destinations[0],placeNames[destinations[0]],-3.5,4.65,2.3,1.4);
   socialGate(scene,3.5,4.65,rose?0xb582ab:0xd1a774,kind);spot(destinations[1],placeNames[destinations[1]],3.5,4.65,2.3,1.4);
  }
- // Little collectible models blend with each village, but their glow helps
- // attentive players discover them. They're not obstacles or global pickups.
- for(const item of TREASURES.filter(t=>t.area===kind)){
-  const q=group(scene,item.x,.065,item.z);const art=group(q,0,0,0);
-  if(kind==='snow'){gift(art,0,0,0,.56,item.tone,item.accent);star(art,0,.61,.18,.10);}
-  else if(kind==='forest'){
-   round(art,0xffe8c4,0,.20,0,.20,.38,.20);ball(art,item.tone,0,.40,0,.64,.34,.62);
-   for(let j=0;j<6;j++){const a=j*Math.PI/3;ball(art,item.accent,Math.sin(a)*.18,.49,Math.cos(a)*.18,.09,.045,.09);}
-  }else{
-   for(let j=0;j<5;j++){const a=j*Math.PI*2/5,petal=ball(art,item.tone,Math.sin(a)*.18,.26,Math.cos(a)*.13,.32,.15,.23);petal.rotation.y=-a;petal.rotation.x=.32; }
-   ball(art,0xf4c77d,0,.33,0,.15,.10,.15);for(let j=0;j<3;j++)ball(art,item.accent,(j-1)*.052,.38,.035,.035,.026,.035);
-   art.rotation.x=.19;
-  }
-  const glimmer=star(q,.20,.84,0,.095);q.traverse(o=>o.userData.animated=true);
-  const s=spot('treasure:'+item.id,item.name,item.x,item.z,.94,item.range,'줍기');s.treasureId=item.id;s.collected=false;
-  treasureModels.set(item.id,{q,art,glimmer,s,base:q.position.y});
- }
+ function setLife(life,now=Date.now()){if(fishingProp){const previous=fishingState;fishingState=life?.fish||null;if(previous&&!fishingState){ripplesAt=t;spark(.9,.1,.45,0xf3d18b);}}for(const [i,m] of cropModels.entries()){const plot=life?.plots?.[i],type=CROPS.find(c=>c.id===plot?.crop),ready=!!plot&&plot.readyAt<=now;
+  m.sprouts.visible=!!plot;m.fruit.visible=ready;m.leaves.scale.setScalar(ready?1:.55);m.spot.verb=!plot?'심기':ready?'수확하기':'자라는 중';
+  if(type){const colorTone=type.id==='tomato'?0xd77558:type.id==='peach'?0xe6b48a:0xd86b73;for(const obj of m.fruit.children)obj.material=color(colorTone);}
+ }}
  function setTreasureCollection(ids){const found=new Set(ids||[]);for(const [id,m] of treasureModels){m.s.collected=found.has(id);m.q.visible=!m.s.collected;}}
  // Reuse Santa's static geometry batching to keep phone rendering light.
  packVillageDecor(scene);
@@ -1327,6 +1403,9 @@ export function makeSocialWorld(kind,roomInput){
    if(s.collected)continue;
    let w=1.1,h=s.h,d=1.1,dx=0,dz=0,base=0;
    if(s.treasureId){w=.77;h=.92;d=.77;}
+   else if(s.id.startsWith('cafe-seat-')){w=.82;h=1.35;d=.83;}
+   else if(s.plot!==undefined){w=2.3;h=.96;d=2.3;}
+   else if(s.job||s.shop||s.id.startsWith('sell:')||s.id==='fish'){w=1.65;h=Math.max(1.05,s.h);d=1.25;}
    else if(s.id==='sofa'){w=3.04;h=1.55;d=1.28;}
    else if(s.id==='bed'){w=2.60;h=1.06;d=2.65;}
    else if(s.id==='guestbook'){w=1.47;h=.76;d=1.20;}
@@ -1427,6 +1506,7 @@ export function makeSocialWorld(kind,roomInput){
  }
  function update(dt,night=false){
   dt=Math.max(0,Math.min(4,dt));t+=dt;
+  if(fishingProp){const ready=fishingState&&Date.now()>=fishingState.readyAt;fishingProp.rod.rotation.x=fishingState?Math.sin(t*(ready?8:1.8))*(ready?.075:.013):0;fishingProp.bob.position.y=-.21+(fishingState?Math.sin(t*(ready?8:2))*(ready?.07:.025):0);if(ready&&t-ripplesAt>1.65)ripplesAt=t;}
   for(const m of treasureModels.values()){if(m.s.collected)continue;m.q.position.y=m.base+.035*Math.sin(t*2.2+m.s.x);m.glimmer.rotation.y=t*.9;m.glimmer.scale.setScalar(.075+.035*(1+Math.sin(t*3+m.s.z)));}
   for(const [idx,p] of pets.entries()){
    let elev=0,x=p.px,z=p.pz,speed=0;
@@ -1480,7 +1560,7 @@ export function makeSocialWorld(kind,roomInput){
   for(const f of flakes)f.m.position.set(f.x+Math.sin(t*.7+f.h)*.55,(f.h+70-t*(winter?.8:.43)%7)%7,f.z+Math.cos(t*.55+f.h)*.35);
   const level=night?(inside?.86:.54):1;sun.intensity=2.15*level;hemi.intensity=1.65*(night?.74:1);
  }
- return {scene,spots,pets,obstacles,update,towerPet,seats,pickSpot,setTreasureCollection,
+ return {scene,spots,pets,obstacles,update,towerPet,seats,pickSpot,setTreasureCollection,setLife,
  celebrateTreasure(id){const m=treasureModels.get(id);if(m){spark(m.s.x,m.s.z,.65,0xf5cf79);m.s.collected=true;m.q.visible=false;}},
  focusPet(id){const p=pets.find(p=>p.id===id);if(p)p.focusUntil=t+8;},
  pet(id){const p=pets.find(p=>p.id===id);if(!p||p.care)return false;p.petAt=t;p.nextWander=Math.max(p.nextWander,t+3);spark(p.px,p.pz,.6+p.elevation,0xefb3c8);return true;},
@@ -1502,3 +1582,6 @@ export function makeSocialWorld(kind,roomInput){
   return reactions[s.id]||'작은 반짝임이 피어났어요.';
  }};
 }
+
+// Isolated actual models for shop thumbnails.
+export function lifeItemModel(key,value){const q=new T.Group();if(key==='sofa')sofaSocial(q,0,0,value);if(key==='plant')roomPlant(q,0,0,value);if(key==='rug')runner(q,0,0,2.45,1.85,rugColors[value],0xf0d9b9);return q;}

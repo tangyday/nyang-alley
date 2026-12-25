@@ -76,19 +76,24 @@ function fabricAt(rings,y,x,power=.84){
  const rx=r[1]+(n[1]-r[1])*t,rz=r[2]+(n[2]-r[2])*t;
  return rz*Math.pow(Math.max(.035,1-Math.pow(Math.min(.999,Math.abs(x)/Math.max(rx,.001)),2/power)),power/2)+(r[4]||0)+.004;
 }
-export const hairNames=['가르마 숏컷','앞머리 단발','긴 생머리','올림 머리','내추럴 댄디','부드러운 쉐도우펌','보브 단발','긴 웨이브','포니테일','반묶음','양갈래','양쪽 번'];
+export const hairNames=['가르마 숏컷','앞머리 단발','긴 생머리','올림 머리','내추럴 댄디','부드러운 쉐도우펌','보브 단발','긴 웨이브','포니테일','반묶음','양갈래','양쪽 번','투블럭','텍스처 크롭','리젠트'];
+export const maleHairNames=hairNames.map((n,i)=>i===0?'클래식 가르마':n);
+export const hairChoices={female:[0,1,2,3,6,7,8,9,10,11],male:[0,4,5,12,13,14]};
 export const hairColors=[0x3c2b25,0x28262b,0x86563b,0xc68842,0xdab879,0xaf788c,0x82728f,0x94694e];
 export const clothesColors=[0xf2ead9,0x7da996,0x8aaacb,0xda9cae,0xd5aa66,0x978ab8,0xa48a7d,0x424b61];
 export const bottomColors=[0x334b75,0x47556a,0xaebbd0,0xc6ad8f,0x636c53,0xa27f95,0x6d5145,0xe6dfd2];
 export const outfitNames=['상의·하의 조합','꽃무늬 원피스','데님 멜빵바지','멜빵 원피스'];
 export const hatNames=['착용 안 함','니트 비니','베레모','버킷햇','야구 모자','산타 모자','벚꽃 화관'];
+export const shoeNames=['스니커즈','메리제인','로퍼','앵클 부츠','하이탑'];
+export const shoeColors=[0xf7f2e8,0x4e4542,0xa78163,0xdba7b0,0x84aa9a,0x90aaca,0xb1a0c6,0x5b647d];
+export const shoeColorNames=['아이보리','차콜','모카','분홍','민트','하늘색','라벤더','네이비'];
 export const expressionNames=['기본 미소','활짝 웃음','수줍은 미소','놀란 얼굴','나른한 얼굴','뾰로통'];
-export const defaultLook={expression:0,outfitStyle:0,hat:0,hatColor:2,gender:'female',hair:1,hairColor:3,top:0,topColor:0,bottom:0,bottomColor:0};
+export const defaultLook={expression:0,outfitStyle:0,hat:0,hatColor:2,gender:'female',hair:1,hairColor:3,top:0,topColor:0,bottom:0,bottomColor:0,shoe:0,shoeColor:0};
 export function safeLook(p={}){
  p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;
  const migratedTop=Number.isInteger(p.outfit)?[1,0,2][p.outfit]??0:0;
  const migratedColor=Number.isInteger(p.color)?[1,2,3,4,5,6][p.color]??0:0;
- return {gender:p.gender==='male'?'male':'female',hair:i('hair',11,1),hairColor:i('hairColor',7,3),top:i('top',7,migratedTop),topColor:i('topColor',7,migratedColor),bottom:i('bottom',6,p.outfit===1&&p.gender!=='male'?3:0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',3,0),hat:i('hat',6,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0)};
+ return {gender:p.gender==='male'?'male':'female',hair:i('hair',14,p.gender==='male'?4:1),hairColor:i('hairColor',7,3),top:i('top',7,migratedTop),topColor:i('topColor',7,migratedColor),bottom:i('bottom',6,p.outfit===1&&p.gender!=='male'?3:0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',3,0),hat:i('hat',6,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0),shoe:i('shoe',4,0),shoeColor:i('shoeColor',7,0)};
 }
 // Continuous fabric legs: smooth knee hinge when seated, rigid shoes.
 const hingeY=-.245,hingeAxis=new T.Vector3(1,0,0),jointQ=new T.Quaternion(),jointV=new T.Vector3();
@@ -145,10 +150,10 @@ function drapeMesh(mesh){
 // the forehead contour, then descends over the sides and back. No layered
 // rounded blobs: one surface, continuous normals and fine painted strand flow.
 const hairGeometries=new Map(),hairSurfaceMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.89,side:T.DoubleSide});
-function hairShell(style,color){
- const key=style+':'+color;if(hairGeometries.has(key))return hairGeometries.get(key);
- const long=style===2||style===7||style===9,bob=style===1||style===6,wavy=style===5||style===7||style===9;
- const end=[-.23,-.355,-.71,-.14,-.225,-.24,-.33,-.69,-.15,-.57,-.20,-.19][style]??-.22;
+function hairShell(style,color,gender){
+ const key=style+':'+color+':'+gender;if(hairGeometries.has(key))return hairGeometries.get(key);
+ const long=style===2||style===7||style===9,bob=style===1||style===6,wavy=style===5||style===7||style===9,masc=gender==='male'&&[0,4,5,12,13,14].includes(style)||style>=12;
+ const end=masc?[-.09,0,0,0,-.075,-.12,0,0,0,0,0,0,-.035,-.035,-.065][style]:[-.23,-.355,-.71,-.14,-.225,-.24,-.33,-.69,-.15,-.57,-.20,-.19][style]??-.22;
  const N=80,M=34,pos=[],colors=[],idx=[],base=new T.Color(color),clamp=T.MathUtils.clamp;
  // A continuous oval scalp with a softly tapered lower curtain. Long hair
  // gently follows the shoulder line instead of ending in stacked balls.
@@ -170,8 +175,22 @@ function hairShell(style,color){
  function hairline(a){
   const q=Math.abs(a),part=style===0||style===2||style===6||style===7||style===9,up=style===3||style===8||style===10||style===11;
   let fore=part?.196+.083*Math.exp(-((a+.075)**2)/.080)+.028*Math.sin(a*2.1):up?.29+.028*Math.cos(a*3):.173+.012*Math.cos(a*9);
-  if(style===4)fore=.177+.110*Math.sin(a*1.9)+.019*Math.cos(a*4);
-  if(style===5)fore=.172+.027*Math.cos(a*7)+.013*Math.sin(a*4);
+  // Fringe has small pointed sections and a soft directional sweep.
+  if(style===1)fore=.151+.025*Math.cos(a*13+.45)+.010*Math.sin(a*6)+.024*Math.exp(-((a+.04)**2)/.05);
+  if(style===6)fore=.169+.076*Math.exp(-((a-.30)**2)/.045)+.024*Math.sin(a*3)+.010*Math.cos(a*11);
+  if(style===4)fore=.177+.065*Math.sin(a*1.9)+.016*Math.cos(a*5);
+  if(style===5)fore=.172+.027*Math.cos(a*8)+.013*Math.sin(a*4);
+  if(masc){
+   // Short sides, an exposed temple/ear line, and a more pronounced top.
+   if(style===0||style===12)fore=.202+.128*Math.exp(-((a+.28)**2)/.056)+.022*Math.sin(a*5);
+   if(style===4)fore=.190+.070*Math.sin(a*2.9)+.020*Math.cos(a*11);
+   if(style===5)fore=.172+.030*Math.cos(a*9)+.024*Math.sin(a*4);
+   if(style===13)fore=.241+.018*Math.cos(a*16)+.023*Math.sin(a*4.1);
+   if(style===14)fore=.268+.075*Math.cos(a*2)+.033*Math.sin(a*5);
+   const fall=T.MathUtils.smoothstep(q,.47,1.18);
+   const ear=.153*Math.exp(-((q-1.56)**2)/.13);
+   return fore*(1-fall)+(end+ear)*fall;
+  }
   // The face stays open: across the temples the hem falls naturally to
   // the side and then to the length at the back.
   let fall=T.MathUtils.smoothstep(q,part?.43:.50,long?1.30:bob?1.16:1.35);
@@ -186,15 +205,24 @@ function hairShell(style,color){
   let rx=Math.max(.002,rx0),rz=Math.max(.002,rz0);
   const lower=T.MathUtils.smoothstep(-y,.03,.48),crown=T.MathUtils.smoothstep(y,.18,.40);
   // Fine vertical relief suggests hair fibres without separate tube locks.
-  const grooves=(.0045*Math.cos(a*15+v*.7)+.0025*Math.cos(a*27+v*.4))*Math.sin(Math.PI*v);
-  const wave=wavy?(style===5?.012:.018)*Math.sin(a*6+v*(style===5?4:8))*Math.sin(Math.PI*v):0;
-  const fullness=style===5?.018*crown:0,thick=(grooves+wave+fullness);
+  const flow=a+(masc?.30:.19)*Math.sin(Math.PI*v*.9)*Math.cos(a*.5)+(wavy?.11*Math.sin(v*7+a*3):.045*Math.sin(v*4));
+  const grooves=(.0062*Math.cos(flow*16+v*1.15)+.0034*Math.cos(flow*29+v*.8)+.002*Math.sin(flow*43+v*.5))*Math.sin(Math.PI*v);
+  const wave=wavy?(style===5?.017:.025)*Math.sin(a*6+v*(style===5?4:7))*Math.sin(Math.PI*v):0;
+  const fullness=(style===5?.025:masc?.027:.019)*crown,thick=(grooves+wave+fullness);
   rx+=thick;rz+=thick;
   // Slight lift at the roots and temples, continuing into the existing shape.
   // Fade toward the ends so the haircut length, fringe and face stay unchanged.
   const rootVolume=T.MathUtils.smoothstep(y,-.30,.20);
-  const sideVolume=.022+.023*rootVolume;
-  rx*=1+sideVolume;rz*=1+.018+.024*rootVolume;
+  const sideVolume=(masc?-.007:.042)+(masc?.035:.045)*rootVolume;
+  rx*=1+sideVolume;rz*=1+.026+.045*rootVolume;
+  if(masc){
+   const taper=T.MathUtils.smoothstep(Math.abs(a),.55,1.38)*T.MathUtils.smoothstep(v,.27,1);
+   // Compact side walls angle inward around the temple and ear, distinct
+   // from the rounded pixie/bob curtain.
+   rx-=.067*taper;rz-=.033*taper;
+   const flatSide=.020*Math.exp(-((Math.abs(a)-1.25)**2)/.27)*crown;
+   rx-=flatSide;rz+=.018*crown*Math.max(0,Math.cos(a));
+  }
   if(long){rx+=.012*lower;rz-=.014*lower;}
   if(bob&&y<-.16){const bend=T.MathUtils.smoothstep(-y,.16,.38);rx-=.048*bend;rz-=.024*bend;}
   const edge=T.MathUtils.smoothstep(v,.74,1),q=Math.abs(a);
@@ -203,8 +231,11 @@ function hairShell(style,color){
   const faceClearance=.023*Math.exp(-((q-.65)**2)/.15)*T.MathUtils.smoothstep(y,-.14,.14);
   const x=Math.sin(a)*Math.max(.001,rx-(inner?.028:0)),z=Math.cos(a)*Math.max(.001,rz-(inner?.027:0))+cz+faceClearance;
   // A tiny coherent warm sheen along the front sweep and flowing lengths.
-  const sheen=.99+.034*Math.cos(a*3+v*.5)+.017*Math.cos(a*15+v*.7)+.035*Math.exp(-((y-.31)**2)/.024);
-  return [x,y+.024*T.MathUtils.smoothstep(y,.03,.509)+(inner?.008:0),z,base.clone().multiplyScalar(inner?.80:sheen)];
+  const sheen=.98+.035*Math.cos(a*3+v*.5)+.042*Math.cos(flow*16+v*1.15)+.018*Math.cos(flow*29+v*.8)+.065*Math.exp(-((y-.31)**2)/.024);
+  const lift=(masc?(style===14?.087:style===12?.069:.058):.061)*T.MathUtils.smoothstep(y,.05,.509);
+  const crest=masc?T.MathUtils.smoothstep(v,.03,.19)*(1-T.MathUtils.smoothstep(v,.45,.83))*(style===14?.092:style===12?.070:style===0?.045:.027)*Math.max(0,Math.cos(a+.35)):0;
+  const sweep=masc&&[0,12,14].includes(style)?(.056*Math.sin(a)*crown):.008*Math.sin(a)*crown;
+  return [x,y+lift+sweep+crest+(inner?.008:0),z,base.clone().multiplyScalar(inner?.80:sheen)];
  }
  for(let j=0;j<=M;j++)for(let i=0;i<=N;i++){
   const a=i/N*Math.PI*2-Math.PI,v=Math.pow(j/M,1.57),[x,y,z,c]=vertex(a,v);pos.push(x,y,z);colors.push(c.r,c.g,c.b);
@@ -275,10 +306,31 @@ export function avatar(input){
    if(wide)line(leg,shade(pants,1.09),[[0,-.09,.105],[0,-.30,.102],[0,-.43,.099]],.004);
    if(jog)cyl(leg,shade(pants,.91),0,-.442,0,.079,.029,.091);
   }
-  // Shoe and thin outsole retain a deliberate seam but no stacked ankle bead.
-  cyl(leg,0xf3efe5,0,-.465,.006,.078,.049,.076);
-  ball(leg,0xf7f2e8,0,-.518,.052,.116,.085,.154);box(leg,0xd9d8d3,0,-.555,.064,.221,.047,.279);
-  for(let i=0;i<3;i++)box(leg,0xc5c3ba,0,-.47-i*.008,.10+i*.025,.083,.008,.012);
+  // Five distinct footwear silhouettes; every part is a direct child so
+  // the seated knee hinge rotates the entire shoe rigidly.
+  const shoe=shoeColors[L.shoeColor],sole=L.shoe===2||L.shoe===3?shade(shoe,.68):0xe5dfd4,detail=L.shoeColor===0?0xc7bdb0:shade(shoe,1.20);
+  if(L.shoe===0){ // rounded sneakers with laces and cream outsole
+   cyl(leg,0xf3efe5,0,-.465,.006,.078,.049,.076);
+   ball(leg,shoe,0,-.518,.052,.116,.085,.154);box(leg,sole,0,-.555,.064,.221,.047,.279);
+   for(let i=0;i<3;i++)box(leg,detail,0,-.47-i*.008,.10+i*.025,.083,.008,.012);
+  }else if(L.shoe===1){ // Mary Jane with an exposed instep, strap and buckle
+   cyl(leg,0xf1e4d3,0,-.474,.0,.075,.081,.073);
+   ball(leg,shoe,0,-.530,.077,.105,.055,.131);box(leg,sole,0,-.558,.065,.202,.036,.254);
+   ball(leg,skin,0,-.482,.075,.070,.027,.071);box(leg,shoe,0,-.47,.066,.164,.025,.046);
+   box(leg,0xe4bd80,side*.066,-.454,.079,.038,.017,.035);
+  }else if(L.shoe===2){ // loafers with raised vamp seam
+   ball(leg,shoe,0,-.524,.057,.112,.070,.145);box(leg,sole,0,-.558,.049,.211,.041,.268);
+   box(leg,detail,0,-.467,.077,.166,.019,.056);box(leg,shade(shoe,.72),0,-.455,.079,.061,.009,.015);
+  }else if(L.shoe===3){ // ankle boots, heel and cuff
+   garment(leg,shoe,[[-.54,.044,.045],[-.525,.102,.103],[-.479,.096,.093],[-.431,.089,.086],[-.375,.095,.094],[-.367,.076,.074],[-.365,.024,.022]],{power:.9,N:28});
+   ball(leg,shoe,0,-.522,.068,.109,.066,.141);box(leg,sole,0,-.555,.057,.208,.042,.262);
+   cyl(leg,detail,0,-.380,0,.097,.018,.096);box(leg,shade(shoe,.74),0,-.570,-.04,.16,.032,.09);
+  }else{ // colorful high-top sneaker with toe cap, lace and side stripe
+   cyl(leg,shoe,0,-.411,-.001,.094,.148,.093);ball(leg,shoe,0,-.518,.050,.116,.083,.151);
+   box(leg,sole,0,-.555,.061,.22,.048,.278);ball(leg,0xf1ece2,0,-.525,.146,.109,.056,.063);
+   for(let i=0;i<4;i++)box(leg,0xf0e6d7,0,-.413-i*.021,.082+i*.012,.083,.009,.012);
+   box(leg,0xf3dfc7,side*.110,-.50,.035,.008,.031,.085);
+  }
   legs.push(leg);
   // Shoulder pivot is tucked into the garment's shoulder. Sleeve wraps around
   // it, tapering into the wrist; the shoulder no longer appears as a separate ball.
@@ -342,12 +394,12 @@ export function avatar(input){
   seam(dark,[[-.075,1.13],[0,1.111],[.075,1.13]],.004);
  }
  // Round storybook doll: more circular face, smaller cheeks and gentle jaw.
- head.add(new T.Mesh(hairShell(L.hair,hair),hairSurfaceMaterial));
- const fx=.381,fy=.385,fcY=-.025,fz=.325,fcZ=.083;
+ head.add(new T.Mesh(hairShell(L.hair,hair,L.gender),hairSurfaceMaterial));
+ const fx=L.gender==='male'?.367:.381,fy=L.gender==='male'?.390:.385,fcY=-.025,fz=.325,fcZ=.083;
  const face=new T.Mesh(faceG,faceMat);face.position.set(0,fcY,fcZ);face.scale.set(fx,fy,fz);head.add(face);
  const surface=(x,y)=>{const yy=(y-fcY)/fy,xx=x/(fx*faceWidth(yy));return fcZ+fz*Math.sqrt(Math.max(.014,1-xx*xx-yy*yy))*faceDepth(yy);};
  const traced=(c,pts,r)=>line(head,c,pts.map(([x,y])=>[x,y,surface(x,y)+.008]),r);
- const ex=L.expression,iris=0x764b37,irisLight=0xc09270,eyeInk=0x482b25,mouthInk=0xa24d40;
+ const ex=L.expression,iris=0x704632,irisLight=0xc9a27d,eyeInk=0x472d28,mouthInk=0x9e5249;
  const faceColor=c=>()=>new T.Color(c);
  const coloredMouth=(y,w,h,tone=0x99504b)=>{
   facePatch(head,surface,0,y,w,h,faceColor(tone),{offset:.009});
@@ -357,31 +409,31 @@ export function avatar(input){
   ball(head,skin,side*.346,-.088,.045,.054,.065,.043);
   ball(head,0xf1a88d,side*.377,-.088,.076,.019,.031,.010);
   if(ex===1){
-   traced(eyeInk,[[side*.061,-.022],[side*.101,.011],[side*.138,.023],[side*.175,.010],[side*.209,-.019]],.007);
+   traced(eyeInk,[[side*.061,-.026],[side*.101,.014],[side*.138,.032],[side*.175,.016],[side*.209,-.025]],.009);
    eyes.push(null);
   }else if(ex===4){
    const e=storyEye(head,surface,side*.136,-.034,.082,.050,{side,tone:iris,light:irisLight,ink:eyeInk});eyes.push(e);
    traced(eyeInk,[[side*.062,-.008],[side*.132,.003],[side*.208,-.009]],.0055);
   }else{
-   const specs=ex===3?[.081,.091,.000]:ex===5?[.083,.059,-.022]:ex===2?[.080,.073,-.031]:[.084,.080,-.024];
-   const e=storyEye(head,surface,side*.136,specs[2],specs[0],specs[1],{side,tone:iris,light:irisLight,ink:eyeInk});eyes.push(e);
+   const specs=ex===3?[.085,.096,.000]:ex===5?[.085,.063,-.022]:ex===2?[.085,.080,-.031]:[.088,.086,-.024];
+   const e=storyEye(head,surface,side*.136,specs[2],specs[0]*(L.gender==='male'?.95:1),specs[1]*(L.gender==='male'?.91:1),{side,tone:iris,light:irisLight,ink:eyeInk});eyes.push(e);
    if(L.gender==='female'&&ex!==5)traced(shade(hair,.78),[[side*.193,.018],[side*.211,.035]],.0045);
   }
   const yy=ex===3?.131:ex===1?.110:ex===4?.075:.096;
-  const mid=yy+(ex===5?.004:.018),near=yy+(ex===5?-.025:0);
-  traced(shade(hair,.93),[[side*.087,near],[side*.135,mid],[side*.174,yy+.002]],.007);
-  if(ex===2||ex===1){
+  const mid=yy+(ex===5?.004:L.gender==='male'?.009:.018),near=yy+(ex===5?-.025:0);
+  traced(shade(hair,.93),[[side*.087,near],[side*.135,mid],[side*.181,yy+.002]],L.gender==='male'?.009:.007);
+  {
    const base=new T.Color(0xf8c5a7),pink=new T.Color(0xe9918f);
-   facePatch(head,surface,side*.228,-.116,.044,.022,(_,v,r)=>base.clone().lerp(pink,(ex===2?.78:.47)*Math.max(0,1-r*r)),{offset:.006});
+   facePatch(head,surface,side*.215,-.117,.052,.026,(_,v,r)=>base.clone().lerp(pink,(ex===2?.83:ex===1?.60:.30)*Math.max(0,1-r*r)),{offset:.006});
   }
  }
  ball(head,0xf4b994,0,-.115,surface(0,-.115),.018,.015,.012);
- if(ex===1){coloredMouth(-.181,.051,.030);}
+ if(ex===1){coloredMouth(-.181,.056,.035);facePatch(head,surface,0,-.166,.038,.010,faceColor(0xffefe0),{offset:.013});}
  else if(ex===2)traced(mouthInk,[[-.032,-.174],[-.015,-.184],[0,-.187],[.015,-.184],[.032,-.174]],.006);
  else if(ex===3){facePatch(head,surface,0,-.179,.025,.026,faceColor(0x97544e),{offset:.009});facePatch(head,surface,0,-.184,.013,.010,faceColor(0xe3a09b),{offset:.012});}
  else if(ex===4){traced(mouthInk,[[-.024,-.180],[0,-.187],[.024,-.180]],.0055);}
  else if(ex===5){traced(mouthInk,[[-.036,-.184],[-.014,-.178],[0,-.181],[.014,-.178],[.036,-.184]],.006);}
- else traced(mouthInk,[[-.043,-.174],[-.021,-.188],[0,-.192],[.021,-.188],[.043,-.174]],.007);
+ else traced(mouthInk,[[-.048,-.170],[-.023,-.188],[0,-.193],[.023,-.188],[.048,-.170]],.007);
  // Tied-up hairstyles add only the part that truly separates from the
  // scalp: a single bun or a smooth tapered ponytail, with a small elastic.
  const lock=(x,y,z,w,h,d,rot=0,c=hair)=>{const a=ball(head,c,x,y,z,w,h,d);a.rotation.z=rot;return a};
@@ -416,7 +468,8 @@ export function avatar(input){
  }
 
  // Accessories sit above the hair and stay attached while walking.
- const hatFit=g(head,0,.020,0);hatFit.scale.set(1.04,1,1.04);
+ const hatFit=g(head,0,.092,0);hatFit.scale.set(1.13,1.05,1.23);
+ if(L.hair>=12||L.hair===5)hatFit.position.y+=.032;
  const hc=clothesColors[L.hatColor],hd=shade(hc,.82);
  if(L.hat===1){ball(hatFit,hc,0,.41,-.055,.43,.215,.367);cyl(hatFit,hd,0,.33,-.047,.445,.096,.365);for(let i=0;i<16;i++){const a=i*Math.PI/8;ball(hatFit,shade(hc,1.14),Math.sin(a)*.418,.334,Math.cos(a)*.342-.047,.019,.042,.022);}ball(hatFit,0xf5e6cf,0,.635,-.045,.10,.096,.098);}
  if(L.hat===2){const cap=ball(hatFit,hc,-.055,.428,-.05,.459,.148,.39);cap.rotation.z=.13;cyl(hatFit,hd,0,.343,-.06,.396,.051,.34);ball(hatFit,hd,-.075,.576,-.06,.024,.043,.024);}
@@ -435,6 +488,12 @@ export function avatar(input){
   }
  }
 
+ // A small ceramic cup follows the right hand while seated. Its group is
+ // kept vertical independently from the arm; the sip tilts it briefly.
+ const mug=g(arms[1],.058,-.372,.082),mugTone=0xf4e6d6;
+ cyl(mug,mugTone,0,.055,0,.076,.105,.070);cyl(mug,0x95694d,0,.111,0,.064,.009,.059);
+ const mugHandle=mesh(mug,mugTone,.078,.057,0,.035,.040,.016,new T.TorusGeometry(1,.28,8,16));
+ mug.visible=false;const cupInverse=new T.Quaternion();
  let spread=false,spreadCache=null;
  function skirtRest(on){
   if(!skirtFabrics.length||spread===on)return;spread=on;
@@ -449,7 +508,7 @@ export function avatar(input){
  let t=0,walking=0,sit=0,priorFurniture=false;
  // Furniture pose uses the actual cushion height as root.y.
  // Legacy sitting remains supported for earlier callers.
- function update(dt,{moving=false,pet=0,sitting=false,wave=false,pose}={}){
+ function update(dt,{moving=false,pet=0,sitting=false,wave=false,pose,drinking=false}={}){
   t+=dt;
   const explicit=pose==='stand'||pose==='sit'||pose==='lie',seated=pose==='sit',lying=pose==='lie';
   const sitTarget=explicit?Number(seated):Number(sitting);
@@ -473,6 +532,13 @@ export function avatar(input){
    else if(seated){legs[j].rotation.x=-1.46;legs[j].rotation.z=d*.032;flexKnee(legs[j],1.40);arms[j].rotation.x=-.57;arms[j].rotation.z=d*.035;}
    else{legs[j].rotation.x=c*d*(skirt?.42:.59)*walking-1.17*sit-.68*pet;legs[j].rotation.z=0;flexKnee(legs[j],0);arms[j].rotation.x=-c*d*.55*walking-(j?1.25:.42)*pet;arms[j].rotation.z=d*(.17+(wave&&j?.85+.16*Math.sin(t*8):0));}
    const blink=t%4.8;if(eyes[j])eyes[j].scale.y=blink<.115?Math.max(.08,Math.abs(blink-.057)/.057):1;
+  }
+  mug.visible=drinking&&(seated||sitting)&&!lying;
+  if(mug.visible){
+   const phase=(1-Math.cos(t*Math.PI*.78))*.5,sip=T.MathUtils.smoothstep(phase,.18,.92);
+   arms[1].rotation.x=-.84-1.55*sip;arms[1].rotation.z=-.10-.39*sip;
+   cupInverse.copy(arms[1].quaternion).invert();mug.quaternion.copy(cupInverse);
+   mug.rotateX(-.40*sip);head.rotation.x=.035+.09*sip;
   }
  }
  return {root,update,look:L};
