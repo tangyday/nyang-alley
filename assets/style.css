@@ -609,3 +609,40 @@ html.nyang-standalone #controls{left:14px;right:14px;bottom:15px}
  .flower-workbench .flower-target{max-width:118px}.flower-workbench .flower-grid{max-width:160px}
  .flower-workbench .puzzle-palette{max-width:180px;margin:5px auto}
 }
+
+/* v0.55 compact placement plan and reversible furniture storage. */
+#overlay.layout-expanded .layout-map{max-width:270px;width:100%;height:auto;aspect-ratio:14.2/11.6;padding-top:0;margin:5px auto}
+#overlay.layout-expanded .layout-furniture{width:25px;height:25px;font-size:.92rem;border-radius:7px}
+#overlay.layout-expanded .layout-fixed{width:21px;height:21px;font-size:.8rem}
+#overlay.layout-expanded .layout-rug{font-size:.61rem}
+#overlay.layout-expanded .layout-options{gap:3px}
+#overlay.layout-expanded .stored-furniture{border-style:dashed;color:#8d8278;background:#f1e9df;opacity:.88}
+#overlay.layout-expanded .stored-furniture[aria-pressed=true]{color:#536d54;opacity:1;background:#e4efdc}
+.layout-storage-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:3px 0}
+#overlay.layout-expanded .layout-storage-actions button{white-space:normal;font-size:.73rem;line-height:1.25;padding:5px 3px;min-height:31px;margin:0}
+.layout-storage-actions button:last-child{grid-column:1/-1;color:#6d795e}
+@media(orientation:landscape) and (max-height:520px){
+ #overlay.layout-expanded .layout-map{max-width:235px;grid-row:2/span 5}
+ #overlay.layout-expanded .layout-storage-actions{grid-column:2}
+ #overlay.layout-expanded .layout-options button{min-height:24px;font-size:.68rem}
+ #overlay.layout-expanded .layout-storage-actions button{min-height:28px;font-size:.67rem}
+}
+@supports not (aspect-ratio:1){#overlay.layout-expanded .layout-map{height:218px;padding-top:0}}
+
+/* v0.55 gift-link puzzle */
+.gift-link-grid{max-width:300px;gap:6px;margin:8px auto;}
+#panel-body .gift-link-grid .gift-wrap{position:relative;isolation:isolate;display:grid;grid-template-rows:1fr auto;gap:1px;padding:6px 2px 4px;border-radius:11px;box-shadow:inset 0 1px 0 #fff8,0 2px 0 #b9a793;overflow:hidden;}
+.gift-wrap::before{content:"";position:absolute;z-index:-1;inset:0 42%;background:#fff4;}
+.gift-wrap::after{content:"";position:absolute;z-index:-1;inset:43% 0;background:#fff5;}
+.gift-symbol{font-size:1.7rem;line-height:1;filter:drop-shadow(0 2px 1px #765f5533);}
+.gift-caption{font-size:.69rem;color:#534843;line-height:1.1;white-space:nowrap;}
+.gift-wrap-0{background:#f1c6d3!important}.gift-wrap-1{background:#c4d9b6!important}.gift-wrap-2{background:#f1d9a4!important}.gift-wrap-3{background:#dcd1f0!important}.gift-wrap-4{background:#c4dce8!important}.gift-wrap-5{background:#e1c8ae!important}.gift-wrap-6{background:#f0baaf!important}.gift-wrap-7{background:#dfd8bc!important}
+#panel-body .gift-link-grid .gift-empty{background:#f0ece2;border:1px dashed #d8d0c0;box-shadow:none;}
+#panel-body .gift-link-grid .gift-hint{border:2px solid #d69a35;animation:gift-glow .75s ease-in-out infinite alternate;}
+@keyframes gift-glow{from{box-shadow:0 0 0 1px #f3d08288}to{box-shadow:0 0 0 4px #f3d0a4cc}}
+#panel-body .gift-link-grid .gift-wrap.selected{outline:2px solid #44876d;outline-offset:-3px;filter:brightness(1.07)}
+.gift-spark{animation:gift-fade 1s ease-out both;}
+@keyframes gift-fade{from{transform:scale(.8);opacity:1}to{transform:scale(1.3);opacity:0}}
+.gift-link-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:300px;margin:auto;}
+#panel-body .gift-link-tools .full{margin:0;width:auto;flex:0 0 auto;}
+@media(orientation:landscape) and (max-height:520px){.gift-link-grid{max-width:218px;gap:4px}.gift-symbol{font-size:1.3rem}.gift-caption{font-size:.61rem}#panel-body .gift-link-grid .gift-wrap{padding:3px 1px}.gift-link-tools{max-width:218px}}
