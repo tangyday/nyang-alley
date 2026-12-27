@@ -24,6 +24,9 @@ export const FARM_EXPANSION_PRICE=150;
 export const JOB_DURATION=30*60000;
 export const CROPS=[{id:'strawberry',name:'딸기',icon:'🍓',grow:35000,price:14},{id:'tomato',name:'토마토',icon:'🍅',grow:50000,price:19},{id:'peach',name:'복숭아',icon:'🍑',grow:70000,price:28},{id:'blueberry',name:'블루베리',icon:'🫐',grow:80000,price:33,level:2},{id:'honey-melon',name:'꿀 멜론',icon:'🍈',grow:95000,price:42,level:3}];
 export const FISH=[{id:'minnow',name:'작은 피라미',icon:'🐟',price:18},{id:'crucian',name:'붕어',icon:'🐠',price:26},{id:'goldfish',name:'금빛 물고기',icon:'🐡',price:42},{id:'pink-koi',name:'꽃빛 비단잉어',icon:'🐠',price:65,level:2},{id:'moon-fish',name:'달빛 물고기',icon:'🐟',price:105,level:3}];
+// Three calm timing catches. The wide green zone repeats indefinitely during the attempt.
+export const FISH_REEL={cycle:3400,min:700,max:2350,goal:3,grace:350};
+export const reelPhase=(phaseAt,now=Date.now())=>Math.max(0,now-phaseAt)%FISH_REEL.cycle;
 export const FISH_SPOT={x:0,z:1.7,range:1.65};
 export const MARKET_SPOT={x:0,z:-4.65,range:2};
 export const SHOP=[
@@ -115,7 +118,7 @@ export function safeLife(input,ids=[],now=Date.now()){
  const puzzle=j?safePuzzle(job.puzzle,job.area):null;
  const legacyActive=j&&Number.isFinite(job.started)&&Number.isFinite(job.nextAt)&&Array.isArray(job.order)&&job.order.length===3&&job.order.every((n,i)=>Number.isInteger(n)&&n>=0&&n<j.steps[i][1].length)&&Number.isInteger(step)&&step>=0&&step<3?{area:job.area,order:[...job.order],step,started:job.started,nextAt:job.nextAt}:null;
  const active=puzzle&&Number.isFinite(job.started)&&Number.isFinite(job.nextAt)?{area:job.area,puzzle,started:job.started,nextAt:job.nextAt}:legacyActive;
- const fish=p.fish&&Number.isFinite(p.fish.readyAt)&&Number.isFinite(p.fish.started)&&valid(FISH,p.fish.type)?{started:p.fish.started,readyAt:p.fish.readyAt,type:p.fish.type}:null;
+ const fish=p.fish&&Number.isFinite(p.fish.readyAt)&&Number.isFinite(p.fish.started)&&valid(FISH,p.fish.type)?{started:p.fish.started,readyAt:p.fish.readyAt,type:p.fish.type,...(p.fish.reel===true?{reel:true,pulls:cap(p.fish.pulls,FISH_REEL.goal-1),phaseAt:Number.isFinite(p.fish.phaseAt)?Math.max(p.fish.readyAt,p.fish.phaseAt):p.fish.readyAt}: {})}:null;
  const day=lifeDay(now),daily={day,progress:{},claimed:[]},skills={},collection={};
  for(const k of Object.keys(skillNames))skills[k]=cap(p.skills?.[k],99999);
  for(const i of saleItems)collection[i.id]=Math.max(inventory[i.id],cap(p.collection?.[i.id],99999));
@@ -130,7 +133,7 @@ function error(msg,status=400){const e=Error(msg);e.status=status;throw e;}
 export function taskLocation(action,d){
  if(['job-start','job-step','job-puzzle'].includes(action)){const j=JOBS[d.area];if(!j)error('일거리를 확인해 주세요.');return {area:d.area,...j};}
  if(['plant','harvest','farm-expand'].includes(action)){const v=PLOTS[d.plot];if(!Number.isInteger(d.plot)||!v)error('밭을 선택해 주세요.');return {area:'farm',...v,range:1.75};}
- if(['fish-start','fish-catch'].includes(action))return {area:'lake',...FISH_SPOT};
+ if(['fish-start','fish-catch','fish-reel','fish-reset'].includes(action))return {area:'lake',...FISH_SPOT};
  if(action==='buy')return {area:'shop',x:0,z:0,range:10}; // any of the store displays
  if(action==='sell')return null; // sell from inventory using the market menu in the shop or at the farm/lake stalls.
  return null;
@@ -144,7 +147,7 @@ export function actLife(input,ids,action,d={},now=Date.now(),rand=Math.random){
  const collect=(id,n)=>{s.collection[id]=Math.min(99999,s.collection[id]+n);};
  if(action==='job-start'){
   const j=JOBS[d.area];if(!j)error('일거리를 확인해 주세요.');if(now-s.jobAt<1800)error('잠깐 쉬었다 다시 해 주세요.',429);
-  if(d.puzzle===true){if(!s.job||s.job.area!==d.area||!s.job.puzzle||now-s.job.started>JOB_DURATION||d.restart===true)s.job={area:d.area,puzzle:puzzleStart(d.area,rand),started:now,nextAt:now+130};message='미니게임을 시작해요!';}
+  if(d.puzzle===true){if(!s.job||s.job.area!==d.area||!s.job.puzzle||now-s.job.started>JOB_DURATION||d.restart===true||(d.area==='snow'&&((d.puzzleVersion===54)!==(s.job.puzzle.mode==='wrap'))))s.job={area:d.area,puzzle:puzzleStart(d.area,rand,d.area==='snow'&&d.puzzleVersion!==54),started:now,nextAt:now+130};message='미니게임을 시작해요!';}
   else if(!s.job||s.job.area!==d.area||s.job.puzzle||now-s.job.started>300000)s.job={area:d.area,order:j.steps.map(a=>Math.floor(rand()*a[1].length)),step:0,started:now,nextAt:now+250};
   if(!message)message='주문서를 확인해 주세요.';
  }else if(action==='job-puzzle'){
@@ -166,13 +169,25 @@ export function actLife(input,ids,action,d={},now=Date.now(),rand=Math.random){
   if(q.readyAt>now)error('열매가 아직 자라는 중이에요.');if(s.inventory[crop.id]>996)error('가방이 가득 찼어요. 먼저 판매해 주세요.');
   s.inventory[crop.id]+=3;collect(crop.id,3);xp('farm');add('farm','farm');s.plots[i]=null;message=crop.name+' 3개를 수확했어요!';
  }else if(action==='fish-start'){
-  if(s.fish&&now-s.fish.started<300000){message='입질을 기다려 주세요.';}
-  else {if(now-s.fishAt<1800)error('잠깐 쉬었다 낚싯대를 던져 주세요.',429);const f=rand(),lv=skillLevel(s.skills.fish),type=f<.035&&lv>=3?4:f<.13&&lv>=2?3:f<.46?0:f<.85?1:2;s.fish={type:FISH[type].id,started:now,readyAt:now+4000+Math.floor(rand()*3500)};message='낚싯대를 던졌어요!';}
- }else if(action==='fish-catch'){
+  if(s.fish&&now-s.fish.started<300000&&!(d.reel===true&&!s.fish.reel)){message='입질을 기다려 주세요.';}
+  else {if(now-s.fishAt<1800)error('잠깐 쉬었다 낚싯대를 던져 주세요.',429);const f=rand(),lv=skillLevel(s.skills.fish),type=f<.035&&lv>=3?4:f<.13&&lv>=2?3:f<.46?0:f<.85?1:2;
+   const readyAt=now+ (d.reel===true?1800+Math.floor(rand()*1600):4000+Math.floor(rand()*3500));
+   s.fish={type:FISH[type].id,started:now,readyAt,...(d.reel===true?{reel:true,pulls:0,phaseAt:readyAt}:{})};message='낚싯대를 던졌어요!';}
+ }else if(action==='fish-reset'){
+  s.fish=null;message='다시 낚싯대를 던져 봐요.';
+ }else if(action==='fish-catch'||action==='fish-reel'){
   const q=s.fish,f=FISH.find(f=>f.id===q?.type);if(!f||now-q.started>300000)error('낚싯대를 다시 던져 주세요.');
   if(now<q.readyAt)error('아직 입질이 오지 않았어요.');
-  if(now>q.readyAt+8500){s.fish=null;s.fishAt=0;message='물고기가 살짝 도망갔어요. 다시 도전해 봐요!';}
-  else{if(s.inventory[f.id]>=999)error('가방에 자리가 없어요.');s.fish=null;s.fishAt=now;s.inventory[f.id]++;const first=!s.collection[f.id];collect(f.id,1);xp('fish');add('fish','lake');message=f.name+'을(를) 낚았어요!'+(first?' · 새 도감 기록!':'');}
+  if(q.reel&&action!=='fish-reel')error('낚시 미니게임을 이어서 해 주세요.');
+  if(!q.reel&&action==='fish-reel')error('낚싯대를 다시 던져 주세요.');
+  let landed=false;
+  if(q.reel){
+   const phase=reelPhase(q.phaseAt,now),{min,max,grace,goal}=FISH_REEL;
+   if(now<q.phaseAt||phase<min-grace||phase>max+grace){message='괜찮아요! 초록색 구간에서 다시 눌러 봐요.';}
+   else{q.pulls++;landed=q.pulls>=goal;if(!landed){q.phaseAt=now+350;message='좋아요! '+q.pulls+' / '+goal+'번 감았어요.';}}
+  }else if(now>q.readyAt+8500){s.fish=null;s.fishAt=0;message='물고기가 살짝 도망갔어요. 다시 도전해 봐요!';}
+  else landed=true;
+  if(landed){if(s.inventory[f.id]>=999)error('가방에 자리가 없어요.');s.fish=null;s.fishAt=now;s.inventory[f.id]++;const first=!s.collection[f.id];collect(f.id,1);xp('fish');add('fish','lake');message=f.name+'을(를) 낚았어요!'+(first?' · 새 도감 기록!':'');}
  }else if(action==='sell'){
   const f=saleItems.find(f=>f.id===d.id),n=d.qty;if(!f||!Number.isInteger(n)||n<1||n>s.inventory[f.id])error('판매할 물건을 확인해 주세요.');
   s.inventory[f.id]-=n;credit(n*f.price);message=f.name+' '+n+'개 판매! +'+earned+' 코인';

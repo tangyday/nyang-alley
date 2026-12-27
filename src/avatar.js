@@ -83,7 +83,7 @@ function fabricAt(rings,y,x,power=.84){
  const rx=r[1]+(n[1]-r[1])*t,rz=r[2]+(n[2]-r[2])*t;
  return rz*Math.pow(Math.max(.035,1-Math.pow(Math.min(.999,Math.abs(x)/Math.max(rx,.001)),2/power)),power/2)+(r[4]||0)+.004;
 }
-export const hairNames=['가르마 숏컷','앞머리 단발','긴 생머리','올림 머리','내추럴 댄디','부드러운 쉐도우펌','보브 단발','긴 웨이브','포니테일','반묶음','양갈래','양쪽 번','투블럭','텍스처 크롭','리젠트','둥근 앞머리 긴 생머리','둥근 앞머리 긴 웨이브'];
+export const hairNames=['가르마 숏컷','앞머리 단발','긴 생머리','올림 머리','내추럴 댄디','부드러운 쉐도우펌','보브 중단발','긴 웨이브','포니테일','반묶음','양갈래','양쪽 번','투블럭','텍스처 크롭','리젠트','둥근 앞머리 긴 생머리','둥근 앞머리 긴 웨이브'];
 export const maleHairNames=hairNames.map((n,i)=>i===0?'클래식 가르마':n);
 export const hairChoices={female:[0,1,15,16,2,3,6,7,8,9,10,11],male:[0,4,5,12,13,14]};
 export const hairColors=[0x3c2b25,0x28262b,0x86563b,0xb88452,0xcdb389,0xb08895,0x8b8096,0x94694e];
@@ -160,8 +160,8 @@ function drapeMesh(mesh){
 const hairGeometries=new Map(),hairSurfaceMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,side:T.DoubleSide});
 function hairShell(style,color,gender,hat=0){
  const underHat=hat>0&&hat<10&&hat!==6,key=style+':'+color+':'+gender+':'+Number(underHat);if(hairGeometries.has(key))return hairGeometries.get(key);
- const long=style===2||style===7||style===9||style===15||style===16,bob=style===1||style===6,wavy=style===5||style===7||style===9||style===16,masc=gender==='male'&&[0,4,5,12,13,14].includes(style)||style>=12&&style<=14;
- const end=masc?[-.09,0,0,0,-.075,-.12,0,0,0,0,0,0,-.035,-.035,-.065][style]:[-.23,-.355,-.71,-.14,-.225,-.24,-.33,-.69,-.15,-.57,-.20,-.19,0,0,0,-.75,-.73][style]??-.22;
+ const long=style===2||style===7||style===9||style===15||style===16,bob=style===1||style===6,medium=style===6,wavy=style===5||style===7||style===9||style===16,masc=gender==='male'&&[0,4,5,12,13,14].includes(style)||style>=12&&style<=14;
+ const end=masc?[-.09,0,0,0,-.075,-.12,0,0,0,0,0,0,-.035,-.035,-.065][style]:[-.23,-.355,-.71,-.14,-.225,-.24,-.59,-.69,-.15,-.57,-.20,-.19,0,0,0,-.75,-.73][style]??-.22;
  const sculptedFringe=gender==='female'&&[0,1,6,15,16].includes(style);
  const N=sculptedFringe?144:80,M=34,pos=[],colors=[],idx=[],base=new T.Color(color),clamp=T.MathUtils.clamp;
  // A continuous oval scalp with a softly tapered lower curtain. Long hair
@@ -261,7 +261,12 @@ function hairShell(style,color,gender,hat=0){
    rx-=flatSide;rz+=.018*crown*Math.max(0,Math.cos(a));
   }
   if(long){rx+=.008*lower;rz-=.013*lower;const tip=T.MathUtils.smoothstep(v,.82,1)*T.MathUtils.smoothstep(-y,.30,.63);rx-=.049*tip;rz-=.024*tip;}
-  if(bob&&y<-.16){const bend=T.MathUtils.smoothstep(-y,.16,.38);rx-=.048*bend;rz-=.024*bend;}
+  if(bob&&y<-.16){
+   // Shoulder-length bob keeps more width at its hem than the jaw-length cut.
+   const bend=T.MathUtils.smoothstep(-y,medium?.30:.16,medium?.61:.38);
+   rx-=(medium?.025:.048)*bend;rz-=(medium?.010:.024)*bend;
+   if(medium){const swing=T.MathUtils.smoothstep(-y,.28,.57);rx+=.018*swing;rz+=.013*swing;}
+  }
   const edge=T.MathUtils.smoothstep(v,.74,1),q=Math.abs(a);
   if(!long&&!bob){const tuck=edge*T.MathUtils.smoothstep(q,.55,1.35);rx-=.040*tuck;rz-=.034*tuck;}
   else{rx-=.012*edge;rz-=.009*edge;}
