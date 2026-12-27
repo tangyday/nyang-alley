@@ -53,7 +53,13 @@ function garmentGeo(rings,{power=1,fold=0,stripes=false,N=28}={}){
 }
 function garment(p,c,rings,opts={}){
  let geo,material=mat(c);
- if(opts.stripes){
+ if(opts.gingham){
+  const N=64,key=JSON.stringify([rings,'gingham53',c]);geo=stripeCache.get(key);
+  if(!geo){const dense=[];for(let i=0;i<rings.length-1;i++){const a=rings[i],b=rings[i+1],num=Math.max(1,Math.ceil((b[0]-a[0])/.024));for(let k=0;k<num;k++){const t=k/num;dense.push([a[0]+(b[0]-a[0])*t,...[1,2,3,4].map(j=>(a[j]||0)+((b[j]||0)-(a[j]||0))*t)]);}}dense.push(rings[rings.length-1]);geo=garmentGeo(dense,{power:.84,N}).clone();
+   const colors=[],base=new T.Color(c),cream=new T.Color(0xfff3dc);for(const r of dense)for(let j=0;j<=N;j++){const a=Math.floor((j%N)/8)%2,b=Math.floor((r[0]+.018)/.09)%2,k=a+b,tone=base.clone().lerp(cream,k===2?.55:k===1?.30:.03);colors.push(tone.r,tone.g,tone.b);}
+   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));stripeCache.set(key,geo);}
+  material=stripeMat;
+ }else if(opts.stripes){
   // Single vertex-colored mesh, compatible with native GL and CPU renderer.
   // Extra rings straddle stripe boundaries for crisp knit stripes without boxes.
   const N=opts.N||28,key=JSON.stringify([rings,opts,c]);geo=stripeCache.get(key);
@@ -83,8 +89,8 @@ export const hairChoices={female:[0,1,15,16,2,3,6,7,8,9,10,11],male:[0,4,5,12,13
 export const hairColors=[0x3c2b25,0x28262b,0x86563b,0xb88452,0xcdb389,0xb08895,0x8b8096,0x94694e];
 export const clothesColors=[0xf2e8dc,0x8fa89a,0x99afc0,0xd1a4ac,0xc8ad7d,0xa69ab9,0xa88c7c,0x4c5565];
 export const bottomColors=[0x405576,0x57606b,0xa9b8ca,0xc4ad94,0x737b63,0xa58695,0x796053,0xe6ddd0];
-export const outfitNames=['상의·하의 조합','꽃무늬 원피스','데님 멜빵바지','멜빵 원피스','니트 원피스','린넨 원피스'];
-export const hatNames=['착용 안 함','니트 비니','베레모','버킷햇','야구 모자','산타 모자','벚꽃 화관','밀짚 햇','고양이 귀 니트 모자','리본 보닛','진주 머리핀','리본 머리띠','고양이 귀 머리띠'];
+export const outfitNames=['상의·하의 조합','꽃무늬 원피스','데님 멜빵바지','멜빵 원피스','니트 원피스','린넨 원피스','피크닉 체크 원피스','레이스 리본 원피스'];
+export const hatNames=['착용 안 함','니트 비니','베레모','버킷햇','야구 모자','산타 모자','벚꽃핀','밀짚 햇','고양이 귀 니트 모자','리본 보닛','진주 머리핀','리본 머리띠','고양이 귀 머리띠'];
 export const shoeNames=['스니커즈','메리제인','로퍼','앵클 부츠','하이탑','리본 플랫','샌들'];
 export const shoeColors=[0xf2e9dc,0x574e49,0xab8b73,0xcfa3aa,0x93ac9e,0x9caec2,0xb2a4bd,0x626b7d];
 export const shoeColorNames=['아이보리','차콜','모카','분홍','민트','하늘색','라벤더','네이비'];
@@ -95,7 +101,7 @@ export function safeLook(p={}){
  p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;
  const migratedTop=Number.isInteger(p.outfit)?[1,0,2][p.outfit]??0:0;
  const migratedColor=Number.isInteger(p.color)?[1,2,3,4,5,6][p.color]??0:0;
- return {gender:p.gender==='male'?'male':'female',hair:i('hair',16,p.gender==='male'?4:1),hairColor:i('hairColor',7,3),top:i('top',10,migratedTop),topColor:i('topColor',7,migratedColor),bottom:i('bottom',6,p.outfit===1&&p.gender!=='male'?3:0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',5,0),hat:i('hat',12,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0),shoe:i('shoe',6,0),shoeColor:i('shoeColor',7,0),accessory:i('accessory',3,0)};
+ return {gender:p.gender==='male'?'male':'female',hair:i('hair',16,p.gender==='male'?4:1),hairColor:i('hairColor',7,3),top:i('top',13,migratedTop),topColor:i('topColor',7,migratedColor),bottom:i('bottom',6,p.outfit===1&&p.gender!=='male'?3:0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',7,0),hat:i('hat',12,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0),shoe:i('shoe',6,0),shoeColor:i('shoeColor',7,0),accessory:i('accessory',3,0)};
 }
 // Continuous fabric legs: smooth knee hinge when seated, rigid shoes.
 const hingeY=-.245,hingeAxis=new T.Vector3(1,0,0),jointQ=new T.Quaternion(),jointV=new T.Vector3();
@@ -284,20 +290,20 @@ function hairShell(style,color,gender,hat=0){
  n.needsUpdate=true;geo.computeBoundingSphere();hairGeometries.set(key,geo);return geo;
 }
 export function avatar(input){
- const L=safeLook(input),dress=[1,3,4,5].includes(L.outfitStyle),overalls=L.outfitStyle===2,hair=hairColors[L.hairColor],coat=clothesColors[L.topColor],pants=bottomColors[L.bottomColor];
+ const L=safeLook(input),dress=[1,3,4,5,6,7].includes(L.outfitStyle),overalls=L.outfitStyle===2,hair=hairColors[L.hairColor],coat=clothesColors[L.topColor],pants=bottomColors[L.bottomColor];
  const skin=0xffcda9,blush=0xefb3a8,ink=0x51342f,light=shade(coat,1.12),dark=shade(coat,.83);
  const root=g(null),body=g(root),head=g(body,0,1.595,.022),arms=[],legs=[],eyes=[],skirtFabrics=[],skirtDecor=[];head.scale.set(1.10,1.09,1.12);
  const groundShadow=shadow(root,0,.02,.37,.24);
  // Smooth fabric torso. Different silhouettes are cut for knitwear, blouses,
  // jackets and dresses; the existing head/hair, joints and animation are unchanged.
  const skirt=dress||(!overalls&&[3,4,6].includes(L.bottom)),short=!L.outfitStyle&&L.bottom===2,wide=!L.outfitStyle&&L.bottom===1,long=L.bottom===6&&!dress,skirtColor=L.outfitStyle===1?coat:pants;
- const tshirt=L.top===3||L.top===6||L.outfitStyle===1||L.outfitStyle===5,hood=L.top===2&&!dress&&!overalls;
- const broad=L.top===2||L.top===4||L.top===7?.255:.242,hem=L.top===6?.212:.237;
+ const tshirt=L.top===3||L.top===6||L.top===11||[1,5,6,7].includes(L.outfitStyle),hood=L.top===2&&!dress&&!overalls;
+ const broad=L.top===2||L.top===4||L.top===7||L.top===13?.255:.242,hem=L.top===6||L.top===11?.212:.237;
  const torsoR=[[.676,.04,.04],[.687,hem*.83,.126],[.701,hem,.151],[.74,hem,.161],[.79,.225,.165],[.86,.222,.166],[.93,.238,.18],[1.00,broad,.181],[1.052,broad,.166],[1.091,.231,.143],[1.119,.182,.128],[1.151,.128,.111],[1.167,.102,.094],[1.171,.045,.045]];
  // One-piece floral dress has a single waist-to-hem fabric mesh.
- if([1,4,5].includes(L.outfitStyle)){
+ if([1,4,5,6,7].includes(L.outfitStyle)){
   const onepiece=[[.405,.04,.035],[.416,.30,.206],[.431,.324,.224],[.48,.316,.222],[.54,.282,.205],[.60,.245,.184],[.66,.213,.164],[.716,.204,.154],[.755,.208,.155],...torsoR.filter(r=>r[0]>.76)];
-  skirtFabrics.push(garment(body,coat,onepiece,{power:.84}));
+  skirtFabrics.push(garment(body,coat,onepiece,{power:.84,fold:L.outfitStyle===7?.045:0,gingham:L.outfitStyle===6}));
  }else{
   garment(body,coat,torsoR,{power:.84,stripes:L.top===5&&!dress&&!overalls});
  }
@@ -317,7 +323,7 @@ export function avatar(input){
   if(!patchMaterials.has(c))patchMaterials.set(c,new T.MeshStandardMaterial({color:c,roughness:.94,side:T.DoubleSide}));const m=new T.Mesh(geom,patchMaterials.get(c));body.add(m);
  }
  const roundedPatch=(c,x,y,w,h,extra=.004)=>patch(c,[[x-w*.5,y-h*.28],[x-w*.30,y-h*.5],[x+w*.30,y-h*.5],[x+w*.5,y-h*.28],[x+w*.5,y+h*.5],[x-w*.5,y+h*.5]],extra);
- if(skirt&&![1,4,5].includes(L.outfitStyle)){
+ if(skirt&&![1,4,5,6,7].includes(L.outfitStyle)){
   const hemY=long?.33:.423,r=long?.315:.309;
   skirtFabrics.push(garment(body,skirtColor,[[hemY-.01,.045,.04],[hemY,r*.92,.221],[hemY+.012,r,.231],[hemY+.05,r*.98,.224],[.52,r*.88,.20],[.58,.258,.192],[.66,.226,.169],[.729,.213,.153],[.75,.204,.15],[.755,.04,.035]],{power:1,fold:L.bottom===3&&!dress?.055:.025}));
   // Fine check design follows fabric instead of intersecting a group of rectangular plates.
@@ -380,7 +386,7 @@ export function avatar(input){
   // it, tapering into the wrist; the shoulder no longer appears as a separate ball.
   const arm=g(body,side*.204,1.045,0);arm.rotation.z=side*.17;arms.push(arm);
   if(tshirt){
-   const blouse=L.top===6&&!dress;
+   const blouse=(L.top===6||L.top===11||L.outfitStyle===7);
    garment(arm,coat,[[-.158,.025,.025,side*.035],[-.149,.080,.08,side*.035],[-.131,.088,.085,side*.033],[-.085,blouse?.103:.097,.092,side*.024],[-.030,.105,.096,side*.015],[.022,.091,.084],[.062,.067,.067],[.075,.021,.022]],{power:.9,N:24});
    garment(arm,skin,[[-.333,.038,.037,side*.052],[-.315,.063,.062,side*.052],[-.26,.068,.066,side*.049],[-.19,.072,.069,side*.044],[-.114,.076,.072,side*.03],[-.092,.034,.035,side*.023]],{power:.95,N:24});
   }else{
@@ -405,6 +411,21 @@ export function avatar(input){
    // Linen: A-line silhouette, botanical stitching at the neckline, simple buttons.
    for(const d of [-1,1]){patch(0xffefdc,[[d*.016,1.15],[d*.106,1.13],[d*.085,1.066],[d*.014,1.108]],.008);seam(light,[[d*.12,.90],[d*.16,.83]],.004);}
    for(let j=0;j<4;j++){const y=.99-j*.07;ball(body,0xd7b88f,0,y,surf(y,0)+.008,.011,.011,.006);}
+  }else if(L.outfitStyle===6||L.outfitStyle===7){
+   const lace=0xffeddd,tone=shade(coat,.79);
+   for(const d of [-1,1]){patch(lace,[[d*.012,1.15],[d*.106,1.137],[d*.139,1.082],[d*.075,1.057],[d*.015,1.10]],.008);}
+   if(L.outfitStyle===6){
+    // Woven gingham bands follow the skirt's flare and waist.
+    for(const y of [.46,.525,.59,.655]){const w=.32-(y-.43)*.54,z=.224-(y-.43)*.22,points=[];for(let n=0;n<=36;n++){const a=n*Math.PI/18;points.push([Math.sin(a)*w,y,Math.cos(a)*z]);}skirtFabrics.push(line(body,shade(coat,1.22),points,.0045));}
+    for(let i=0;i<12;i++){const a=i*Math.PI/6;skirtFabrics.push(line(body,tone,[[Math.sin(a)*.323,.432,Math.cos(a)*.227],[Math.sin(a)*.283,.54,Math.cos(a)*.208],[Math.sin(a)*.214,.66,Math.cos(a)*.17]],.004));}
+    for(let i=0;i<3;i++){const y=.98-i*.083;ball(body,0xf5dfba,0,y,surf(y,0)+.008,.011,.011,.007);}
+   }else{
+    // Delicate lace scallops and tiny ribbon at the neckline.
+    for(let i=0;i<22;i++){const a=i*Math.PI*2/22;const bead=ball(body,lace,Math.sin(a)*.318,.426,Math.cos(a)*.222,.025,.018,.025);skirtDecor.push(bead);}
+    for(const d of [-1,1]){const l=ball(body,shade(coat,.8),d*.035,1.065,surf(1.065,d*.035)+.012,.04,.024,.009);l.rotation.z=d*-.45;}
+    ball(body,0xf0ceaa,0,1.064,surf(1.064,0)+.020,.016,.016,.008);
+    for(let i=0;i<3;i++){const y=.94-i*.066;ball(body,0xf4dfc5,0,y,surf(y,0)+.009,.010,.011,.007);}
+   }
   }else if(L.outfitStyle===1){
    // Thin surface collar and a stitched waist, with delicate daisy embroidery.
    for(const d of [-1,1]){patch(0xfff0de,[[d*.024,1.15],[d*.111,1.119],[d*.159,1.075],[d*.087,1.066],[d*.018,1.099]],.008);
@@ -423,6 +444,29 @@ export function avatar(input){
    }
 
   }
+ }else if(L.top===11){
+  const lace=0xffeee1;for(const d of [-1,1]){
+   patch(lace,[[d*.013,1.152],[d*.133,1.129],[d*.167,1.082],[d*.089,1.047],[d*.014,1.101]],.007);
+   for(let k=0;k<5;k++){const x=d*(.032+k*.026),y=1.083-Math.sin(k*.7)*.025;ball(body,lace,x,y,surf(y,x)+.009,.015,.012,.005);}
+   const ribbon=ball(body,shade(coat,.72),d*.036,1.027,surf(1.027,d*.036)+.013,.038,.022,.010);ribbon.rotation.z=-d*.42;
+   seam(shade(coat,.78),[[d*.015,1.02],[d*.036,.963]],.004);
+  }ball(body,0xe8c8a1,0,1.027,surf(1.027,0)+.019,.014,.013,.009);
+  for(let k=0;k<3;k++){const y=.94-k*.069;ball(body,0xe8cfaa,0,y,surf(y,0)+.007,.010,.010,.006);}
+ }else if(L.top===12){
+  // Soft knit with an embroidered miniature bear motif and fine cuff/hem stitching.
+  for(let i=0;i<6;i++){const x=(i-2.5)*.073;seam(shade(coat,1.11),[[x,.735],[x,.79]],.005);}
+  const z=surf(.91,0)+.01;for(const d of [-1,1]){ball(body,0xb98e75,d*.063,.967,z,.037,.033,.008);ball(body,0xe7c3a0,d*.063,.967,z+.006,.022,.021,.005);}
+  ball(body,0xc7a486,0,.912,z,.083,.071,.012);ball(body,0xe9d0b2,0,.889,z+.012,.042,.027,.007);
+  for(const d of [-1,1])ball(body,0x765741,d*.026,.926,z+.014,.007,.009,.004);
+  ball(body,0x916b59,0,.898,z+.017,.009,.007,.006);
+ }else if(L.top===13){
+  // Tailored cardigan jacket: contrasting facings, woven seams and pearl buttons.
+  for(const d of [-1,1]){
+   patch(0xf4e4d5,[[d*.015,1.153],[d*.115,1.134],[d*.159,1.078],[d*.061,.989],[d*.020,1.068]],.008);
+   roundedPatch(shade(coat,1.10),d*.133,.844,.112,.072,.008);
+   seam(shade(coat,.79),[[d*.078,.884],[d*.184,.884]],.004);
+   for(let k=0;k<4;k++){const x=d*(.067+k*.042);seam(shade(coat,1.17),[[x,.725],[x,.792]],.003);}
+  }seam(shade(coat,.79),[[0,.708],[0,.93],[0,1.04]],.004);for(let i=0;i<4;i++){const y=.99-i*.071;ball(body,0xffefd7,0,y,surf(y,0)+.008,.013,.013,.008);}
  }else if(L.top===8){
   // Tiny embroidered flowers on a soft cardigan front.
   for(const d of [-1,1]){patch(0xffefdc,[[d*.014,1.15],[d*.110,1.13],[d*.133,1.075],[d*.06,1.032],[d*.014,1.10]],.006);
@@ -556,12 +600,6 @@ export function avatar(input){
   const rim=ball(hat,trim,0,.052,0,.445,.060,.384);rim.rotation.z=-.045;
   ball(hat,0xfff9eb,.335,.35,-.02,.086,.083,.081);
  }
- if(L.hat===6){
-  const crown=g(hatFit,0,.36,-.025);const vine=[];for(let i=0;i<=24;i++){const a=i*Math.PI*2/24;vine.push([Math.sin(a)*.388,.022,Math.cos(a)*.326]);}line(crown,0x82a47a,vine,.017);
-  for(let i=0;i<9;i++){const a=i*Math.PI*2/9,x=Math.sin(a)*.386,z=Math.cos(a)*.325,y=.021+.023*Math.sin(i*2);const leaf=ball(crown,0x83a57e,x,y,z,.13,.042,.072);leaf.rotation.y=a+.55;
-   if(i%2===0||i===7){for(let j=0;j<5;j++){const b=j*Math.PI*2/5;ball(crown,i%3===0?0xf1a9bf:0xf6d1d9,x+Math.cos(b)*.057,y+.045,z+Math.sin(b)*.044,.052,.035,.045);}ball(crown,0xf2c77e,x,y+.07,z,.027,.023,.027);}
-  }
- }
 
  if(L.hat===7){
   // Straw sunhat, soft woven crown and continuous broad brim.
@@ -574,8 +612,8 @@ export function avatar(input){
   // Generic rounded feline-ear knit cap (no character branding).
   ball(hatFit,hc,0,.415,-.05,.445,.19,.376);cyl(hatFit,hd,0,.333,-.045,.449,.045,.370);
   for(const d of [-1,1]){
-   garment(hatFit,hc,[[.475,.14,.13,d*.292,-.06],[.56,.125,.112,d*.305,-.065],[.662,.064,.066,d*.332,-.066],[.705,.008,.009,d*.34,-.065]],{power:.85,N:24});
-   const inEar=ball(hatFit,0xf4c2bd,d*.312,.58,.021,.067,.080,.018);inEar.rotation.z=-d*.22;
+   garment(hatFit,hc,[[.475,.13,.12,d*.292,-.06],[.54,.107,.095,d*.300,-.065],[.612,.060,.055,d*.319,-.066],[.652,.008,.009,d*.327,-.065]],{power:.85,N:24});
+   const inEar=ball(hatFit,0xf4c2bd,d*.305,.552,.021,.060,.059,.014);inEar.rotation.z=-d*.22;
   }
   for(let i=0;i<20;i++){const a=i*Math.PI/10;ball(hatFit,shade(hc,1.12),Math.sin(a)*.435,.332,Math.cos(a)*.35-.05,.009,.023,.009);}
  }else if(L.hat===9){
@@ -591,24 +629,38 @@ export function avatar(input){
   ball(head,hd,0,-.335,.307,.024,.024,.020);
  }
 
- if(L.hat>=10){
-  // Open head accessories follow the real uncompressed hair surface. No cap,
-  // no hidden hair or floating strip. Place the arch on a coronal section.
-  const hp=hairShell(L.hair,hair,L.gender,0).attributes.position;
-  const fit=(x,y,z)=>{let best=Infinity,point;for(let i=0;i<hp.count;i++){const a=hp.getX(i),b=hp.getY(i),c=hp.getZ(i),d=(a-x)**2+(b-y)**2+(c-z)**2;if(d<best){best=d;point=[a,b,c];}}return point;};
-  if(L.hat===10){
-   const p=fit(.31,.22,.30),pin=g(head,p[0]+.007,p[1]+.008,p[2]+.016);pin.rotation.z=-.39;pin.rotation.y=.48;
-   box(pin,hc,0,0,0,.16,.028,.023);for(let i=0;i<4;i++)ball(pin,0xfff1df,(i-1.5)*.038,0,.017,.020,.020,.015);
+ if(L.hat===6||L.hat>=10){
+  const geo=hairShell(L.hair,hair,L.gender,0),hp=geo.attributes.position,rayMesh=new T.Mesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide}));
+  const ray=new T.Raycaster();
+  const nearest=(x,y,z)=>{let best=Infinity,point=[x,y,z];for(let i=0;i<hp.count;i++){const a=hp.getX(i),b=hp.getY(i),c=hp.getZ(i),d=(a-x)**2+(b-y)**2+(c-z)**2;if(d<best){best=d;point=[a,b,c];}}return new T.Vector3(...point);};
+  const front=(x,y)=>{for(const dy of [0,.055,.09,.125]){ray.set(new T.Vector3(x,y+dy,1.3),new T.Vector3(0,0,-1));const p=ray.intersectObject(rayMesh,false)[0]?.point;if(p&&p.z>.16)return p;}return nearest(x,.34,.31);};
+  const pinAt=(x,y)=>{const p=front(x,y),q=g(head,p.x,p.y,p.z+.013);q.rotation.y=.29;q.rotation.z=-.36;return q;};
+  const flower=(p,x,y,scale,tone)=>{for(let j=0;j<5;j++){const a=j*Math.PI*2/5;const petal=ball(p,tone,x+Math.sin(a)*.031*scale,y+Math.cos(a)*.031*scale,.017,.022*scale,.029*scale,.012);petal.rotation.z=-a;}ball(p,0xecc68f,x,y,.032,.013*scale,.013*scale,.008);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;ball(p,0xffe9cf,x+Math.sin(a)*.012*scale,y+Math.cos(a)*.012*scale,.034,.004,.004,.003);}};
+  if(L.hat===6){
+   const pin=pinAt(.272,.233);box(pin,0xd3a48b,0,0,0,.155,.023,.018);flower(pin,-.045,.008,1.05,0xe6a5b8);flower(pin,.043,-.012,.77,0xf6d3dc);
+  }else if(L.hat===10){
+   const pin=pinAt(.298,.23);box(pin,hc,0,0,0,.15,.019,.012);for(let i=0;i<4;i++)ball(pin,0xfff1df,(i-1.5)*.033,0,.012,.018,.018,.011);
   }else{
-   const points=[];for(let i=0;i<=24;i++){const a=i*Math.PI/24,x=.46*Math.cos(a),y=.09+.47*Math.sin(a),[px,py,pz]=fit(x,y,.085);points.push([px+Math.cos(a)*.012,py+Math.sin(a)*.015,pz+.009]);}
-   const band=L.hat===12?shade(hc,.77):hc;line(head,band,points,.022);
-   if(L.hat===11){const [x,y,z]=points[6];bow(x,y+.034,z+.031,hc);}
-   else for(const d of [-1,1]){
-    const [x,y,z]=points[d===1?6:18],ear=g(head,x,y+.005,z);ear.rotation.z=-d*.28;
-    garment(ear,band,[[0,.11,.052],[.09,.085,.042],[.18,.04,.027],[.212,.005,.006]],{N:28,power:.83});
-    garment(ear,0xe6b8b5,[[.025,.068,.009,0,.045],[.088,.055,.007,0,.039],[.163,.010,.004,0,.023]],{N:24,power:.93});
+   const arch=[],origin=new T.Vector3(0,.055,.075);for(let i=0;i<=24;i++){const a=.13+ (Math.PI-.26)*i/24,dir=new T.Vector3(Math.cos(a),Math.sin(a),0);ray.set(origin.clone().addScaledVector(dir,1.15),dir.clone().negate());const p=ray.intersectObject(rayMesh,false)[0]?.point||nearest(.43*dir.x,.07+.43*dir.y,.075);p.addScaledVector(dir,.009);arch.push([p.x,p.y,p.z]);}
+   const tone=new T.Color(hc).lerp(new T.Color(0xc0a19c),.23).getHex();
+   line(head,tone,arch,.012);
+   if(L.hat===11){
+    // Petite ribbon sitting flush against the front of the upper side hair.
+    const q=pinAt(.22,.316);q.rotation.z=-.20;q.rotation.y=.22;
+    const loopShape=new T.Shape();loopShape.moveTo(0,0);loopShape.bezierCurveTo(.020,.021,.060,.050,.082,.037);loopShape.quadraticCurveTo(.103,.016,.088,-.020);loopShape.quadraticCurveTo(.076,-.045,.014,-.012);loopShape.lineTo(0,0);
+    const loopGeo=new T.ExtrudeGeometry(loopShape,{depth:.008,bevelEnabled:true,bevelSize:.004,bevelThickness:.004,bevelSegments:2,curveSegments:10});
+    for(const d of [-1,1]){mesh(q,tone,0,.009,.008,d,1,1,loopGeo);const end=box(q,shade(tone,.91),d*.025,-.027,.006,.037,.053,.012);end.rotation.z=d*.28;line(q,shade(tone,1.1),[[d*.015,.009,.020],[d*.044,.018,.019],[d*.068,.025,.019]],.0025);}
+    box(q,shade(tone,.86),0,.006,.024,.031,.030,.021);
+   }else{
+    const earShape=()=>{const sh=new T.Shape();sh.moveTo(-.080,0);sh.quadraticCurveTo(-.071,.065,-.020,.132);sh.quadraticCurveTo(0,.166,.02,.132);sh.quadraticCurveTo(.072,.064,.080,0);sh.quadraticCurveTo(0,-.022,-.080,0);return new T.ExtrudeGeometry(sh,{depth:.018,bevelEnabled:true,bevelSegments:3,bevelSize:.012,bevelThickness:.011,curveSegments:12}).translate(0,0,-.009);};
+    const ears=earShape();
+    for(const d of [-1,1]){const pt=arch[d===1?7:17],q=g(head,pt[0],pt[1]-.002,pt[2]);q.rotation.z=-d*.24;q.rotation.y=d*.06;
+     mesh(q,tone,0,0,0,1,1,1,ears);mesh(q,0xe7b4b2,0,.018,.022,.65,.64,.35,ears);
+     ball(q,tone,0,-.008,0,.081,.019,.036);
+    }
    }
   }
+  rayMesh.material.dispose();
  }
  // Three optional wearable accessories; bags are integrated to the torso or
  // wrist, never detached in walk/sit/lie poses.

@@ -1,0 +1,75 @@
+// Shared puzzle engine: every move is validated on the Worker, and rewards are
+// based only on completed game state. Guest play uses the same pure functions.
+export const PUZZLE_INFO={
+ cafe:{title:'달콤한 카페 매치',desc:'서로 붙은 두 칸을 바꿔 같은 그림 3개 이상을 모아요. 15개를 모으면 주문 완료!',icon:'☕',target:15},
+ snow:{title:'선물 상자 블록',desc:'선물 조각을 골라 회전하고 빈 칸에 놓아요. 4 × 4 상자를 빈틈없이 채워 주세요.',icon:'🎁'},
+ forest:{title:'버섯 카드 짝맞추기',desc:'버섯 카드를 두 장씩 뒤집어 같은 그림 6쌍을 찾아요.',icon:'🍄'},
+ cherry:{title:'꽃다발 디자인 퍼즐',desc:'주문받은 꽃 모양을 보고 아래 칸에 같은 꽃을 심어 주세요.',icon:'🌸'},
+ shop:{title:'알록달록 진열 정리',desc:'맨 위 상품을 같은 종류 위나 빈 선반에 옮겨, 종류별로 세 개씩 정리해요.',icon:'🛍️'}
+};
+export const CAFE_ICONS=['☕','🍓','🍪','🍰','🥐'],MUSHROOM_ICONS=['🍄','🌰','🌿','🍁','🫐','🌻'],FLOWER_ICONS=['🌷','🌼','🌸','🪻'],SHOP_ICONS=['🎀','👒','👟'];
+const SIZE=5;
+const pick=(n,r)=>Math.min(n-1,Math.max(0,Math.floor(r()*n)));
+function shuffle(a,r){a=[...a];for(let i=a.length-1;i>0;i--){const j=pick(i+1,r);[a[i],a[j]]=[a[j],a[i]];}return a;}
+const clone=p=>JSON.parse(JSON.stringify(p));
+const int=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+const fail=message=>{throw Object.assign(new Error(message),{status:400});};
+function matches(b){const found=new Set();for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){
+ const i=r*SIZE+c,id=b[i];if(id<0)continue;
+ if(c<=SIZE-3&&b[i+1]===id&&b[i+2]===id){found.add(i);found.add(i+1);found.add(i+2);}
+ if(r<=SIZE-3&&b[i+SIZE]===id&&b[i+SIZE*2]===id){found.add(i);found.add(i+SIZE);found.add(i+SIZE*2);}
+ }return [...found];}
+function adjacent(a,b){return int(a,0,24)&&int(b,0,24)&&Math.abs(Math.floor(a/5)-Math.floor(b/5))+Math.abs(a%5-b%5)===1;}
+export function cafeMoves(b){const legal=[];for(let i=0;i<25;i++)for(const j of [i+1,i+5])if(adjacent(i,j)&&b[i]!==b[j]){const q=[...b];[q[i],q[j]]=[q[j],q[i]];if(matches(q).length)legal.push([i,j]);}return legal;}
+function freshCafe(r){for(let t=0;t<50;t++){
+ const b=[];for(let i=0;i<25;i++){const opts=[0,1,2,3,4].filter(x=>!((i%5>=2&&b[i-1]===x&&b[i-2]===x)||(i>=10&&b[i-5]===x&&b[i-10]===x)));b.push(opts[pick(opts.length,r)]);}
+ if(cafeMoves(b).length)return b;
+ }return [0,1,0,3,4,2,0,3,4,1,1,2,4,0,3,3,4,1,2,0,4,3,2,1,2];}
+function refill(b,r){for(let c=0;c<5;c++){const v=[];for(let row=4;row>=0;row--)if(b[row*5+c]>=0)v.push(b[row*5+c]);for(let row=4;row>=0;row--)b[row*5+c]=v.shift()??pick(5,r);}}
+const layouts=[
+ ['AABB','ACCB','DDCE','DEEE'],['AABB','ACBD','CCBD','EEED'],['AAAB','CCAB','CDBB','DDEE'],
+ ['ABBB','AAAC','DDCC','DEEE']
+];
+function normalize(cells){const x=Math.min(...cells.map(c=>c[0])),y=Math.min(...cells.map(c=>c[1]));return cells.map(([a,b])=>[a-x,b-y]).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);}
+export function rotatePiece(piece,k){let cells=piece.map(c=>[...c]);for(let i=0;i<(k%4+4)%4;i++)cells=cells.map(([x,y])=>[-y,x]);return normalize(cells);}
+function piecesFor(rows){return [...new Set(rows.join(''))].map(a=>normalize(rows.flatMap((r,y)=>[...r].flatMap((c,x)=>c===a?[[x,y]]:[]))));}
+export function puzzleStart(area,rand=Math.random){
+ if(area==='cafe')return {kind:area,board:freshCafe(rand),moves:0,cleared:0,last:[],lastCount:0};
+ if(area==='snow'){const rows=layouts[pick(layouts.length,rand)];return {kind:area,board:Array(16).fill(-1),pieces:piecesFor(rows).map(x=>rotatePiece(x,pick(4,rand))),placed:[],moves:0};}
+ if(area==='forest')return {kind:area,board:shuffle([0,0,1,1,2,2,3,3,4,4,5,5],rand),matched:[],open:[],moves:0};
+ if(area==='cherry'){const seed=Array.from({length:9},()=>pick(4,rand));return {kind:area,target:seed,board:Array(9).fill(-1),moves:0};}
+ if(area==='shop'){const sets=[[[0,1,2],[1,2,0],[2,0,1],[],[]],[[1,0,1],[2,0,2],[0,1,2],[],[]],[[0,2,0],[1,2,1],[2,0,1],[],[]]];const map=shuffle([0,1,2],rand);return {kind:area,stacks:sets[pick(sets.length,rand)].map(s=>s.map(x=>map[x])),moves:0};}
+ fail('알 수 없는 미니게임이에요.');
+}
+// Only persisted server/guest state is passed here, never client-supplied puzzle data.
+export function safePuzzle(v,area){if(!v||v.kind!==area||!int(v.moves,0,5000))return null;
+ const arr=(a,n,min,max)=>Array.isArray(a)&&a.length===n&&a.every(x=>int(x,min,max));
+ if(area==='cafe'&&arr(v.board,25,0,4)&&int(v.cleared,0,10000))return clone(v);
+ if(area==='snow'&&arr(v.board,16,-1,4)&&Array.isArray(v.pieces)&&v.pieces.length===5&&v.pieces.every(p=>Array.isArray(p)&&p.length>=2&&p.length<=5&&p.every(c=>arr(c,2,0,3)))&&Array.isArray(v.placed)&&v.placed.every(x=>int(x,0,4)))return clone(v);
+ if(area==='forest'&&arr(v.board,12,0,5)&&Array.isArray(v.matched)&&v.matched.every(x=>int(x,0,11))&&Array.isArray(v.open)&&v.open.length<=2&&v.open.every(x=>int(x,0,11)))return clone(v);
+ if(area==='cherry'&&arr(v.target,9,0,3)&&arr(v.board,9,-1,3))return clone(v);
+ if(area==='shop'&&Array.isArray(v.stacks)&&v.stacks.length===5&&v.stacks.every(x=>Array.isArray(x)&&x.length<=3&&x.every(y=>int(y,0,2)))&&v.stacks.flat().length===9)return clone(v);
+ return null;
+}
+export function puzzleProgress(p){if(p.kind==='cafe')return [Math.min(15,p.cleared),15];if(p.kind==='snow')return [p.board.filter(x=>x>=0).length,16];if(p.kind==='forest')return [p.matched.length/2,6];if(p.kind==='cherry')return [p.board.filter((x,i)=>x===p.target[i]).length,9];return [p.stacks.filter(s=>s.length===3&&s.every(x=>x===s[0])).length,3];}
+export function puzzleStars(p){const limits={cafe:[6,10],snow:[5,8],forest:[8,13],cherry:[9,13],shop:[10,17]},[a,b]=limits[p.kind];return p.moves<=a?3:p.moves<=b?2:1;}
+export function puzzleMove(input,cmd,rand=Math.random){
+ const p=clone(input),{kind}=p;let message='',changed=true;
+ if(kind==='cafe'){
+  const {a,b}=cmd;if(!adjacent(a,b))fail('서로 붙어 있는 두 칸을 선택해 주세요.');if(p.board[a]===p.board[b])fail('다른 그림끼리 바꿔 주세요.');
+  [p.board[a],p.board[b]]=[p.board[b],p.board[a]];p.moves++;
+  let hit=matches(p.board);if(!hit.length){[p.board[a],p.board[b]]=[p.board[b],p.board[a]];p.last=[];p.lastCount=0;message='아쉽지만 3개가 이어지지 않았어요. 다시 골라 봐요!';}
+  else {let total=0,first=[...hit];for(let n=0;hit.length&&n<12;n++){total+=hit.length;hit.forEach(i=>p.board[i]=-1);refill(p.board,rand);hit=matches(p.board);}if(hit.length||!cafeMoves(p.board).length)p.board=freshCafe(rand);p.last=first;p.lastCount=total;p.cleared+=total;message='팡! '+total+'개를 모았어요. ✨';}
+ }else if(kind==='snow'){
+  if(cmd.op==='undo'){const i=cmd.piece;if(!int(i,0,4)||!p.placed.includes(i))fail('놓인 선물 조각을 골라 주세요.');p.board=p.board.map(v=>v===i?-1:v);p.placed=p.placed.filter(v=>v!==i);p.moves++;message='조각을 다시 꺼냈어요.';}
+  else {const {piece,rot,x,y}=cmd;if(!int(piece,0,4)||!int(rot,0,3)||!int(x,0,3)||!int(y,0,3)||p.placed.includes(piece))fail('아직 놓지 않은 조각을 선택해 주세요.');const cells=rotatePiece(p.pieces[piece],rot).map(([a,b])=>[x+a,y+b]);if(cells.some(([a,b])=>a>3||b>3||p.board[b*4+a]>=0))fail('빈 공간에 맞춰서 조각을 놓아 주세요.');cells.forEach(([a,b])=>p.board[b*4+a]=piece);p.placed.push(piece);p.moves++;message='선물을 포장했어요!';}
+ }else if(kind==='forest'){
+  const i=cmd.index;if(!int(i,0,11)||p.matched.includes(i))fail('뒤집히지 않은 카드를 골라 주세요.');if(p.open.length===2)p.open=[];if(p.open.includes(i))fail('다른 카드를 골라 주세요.');p.open.push(i);
+  if(p.open.length===2){p.moves++;if(p.board[p.open[0]]===p.board[p.open[1]]){p.matched.push(...p.open);message='짝을 찾았어요! ✨';p.open=[];}else message='다른 그림이에요. 다음 카드에서 다시 도전해요.';}
+ }else if(kind==='cherry'){
+  const {index,value}=cmd;if(!int(index,0,8)||!int(value,0,3))fail('꽃과 위치를 골라 주세요.');if(p.board[index]===value)fail('다른 꽃을 선택해 주세요.');p.board[index]=value;p.moves++;message=p.target[index]===value?'예쁜 꽃을 심었어요!':'꽃 주문을 한 번 더 확인해 봐요.';
+ }else if(kind==='shop'){
+  const {a,b}=cmd;if(!int(a,0,4)||!int(b,0,4)||a===b||!p.stacks[a].length||p.stacks[b].length>=3)fail('상품을 옮길 수 있는 칸을 골라 주세요.');const v=p.stacks[a][p.stacks[a].length-1];if(p.stacks[b].length&&p.stacks[b][p.stacks[b].length-1]!==v)fail('같은 상품 위나 빈 선반에 놓아 주세요.');p.stacks[a].pop();p.stacks[b].push(v);p.moves++;message='상품을 진열했어요!';
+ }else fail('일거리를 다시 시작해 주세요.');
+ const [n,max]=puzzleProgress(p);return {puzzle:p,done:n>=max,stars:n>=max?puzzleStars(p):0,message};
+}

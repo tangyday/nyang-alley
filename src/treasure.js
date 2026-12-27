@@ -3,7 +3,7 @@
 export const HUNTS=[
  {id:'snow',name:'별빛 산타마을',icon:'🎁',reward:'산타 모자',key:'hat',value:5},
  {id:'forest',name:'초록 숲속마을',icon:'🍄',reward:'버섯 정원 화분',key:'plant',value:3},
- {id:'cherry',name:'벚꽃 골목',icon:'🌸',reward:'벚꽃 화관',key:'hat',value:6}
+ {id:'cherry',name:'벚꽃 골목',icon:'🌸',reward:'벚꽃핀',key:'hat',value:6}
 ];
 export const TREASURES=[
  {id:'snow-ribbon',area:'snow',name:'딸기 리본 선물',hint:'눈사람이 인사하는 곳 근처를 찾아보세요.',x:3.48,z:1.35,tone:0xd993a9,accent:0xffefd9,icon:'🎁'},

@@ -29,10 +29,54 @@ export const roomRestSlots={
   {x:5.42,z:1.47,y:.84,yaw:0,exitX:5.42,exitZ:2.48,pose:'lie'}
  ]
 };
+// Position editor stores world coordinates, preserving legacy layout by default.
+// These circles match the collision tests in the room and leave the arrival
+// point, portal and the two rest exits unobstructed.
+export const ROOM_LAYOUT={
+ sofa:{x:-3.20,z:-2.71,r:1.37,icon:'🛋️',name:'소파',maxZ:3.6},
+ table:{x:-3.45,z:-.11,r:.63,icon:'☕',name:'탁자'},
+ tower:{x:3.10,z:-2.93,r:.70,icon:'🐾',name:'캣타워',maxZ:3.9},
+ extra:{x:-2.0,z:-5.76,r:1.25,icon:'📚',name:'책장·가구'},
+ lamp:{x:-5.8,z:1.8,r:.53,icon:'💡',name:'무드등'},
+ bed:{x:4.8,z:.7,r:1.40,icon:'🛏️',name:'침대',maxZ:3.45},
+ plant:{x:-6.20,z:-3.85,r:.48,icon:'🪴',name:'화분',optional:true},
+ tree:{x:5.7,z:-4.6,r:1.04,icon:'🎄',name:'트리',optional:true},
+ garden:{x:5.15,z:4.1,r:1.0,icon:'🌷',name:'미니 정원',optional:true},
+ rug:{x:0,z:.5,r:0,icon:'🌼',name:'카펫',decor:true}
+};
+export const defaultLayout=()=>Object.fromEntries(Object.entries(ROOM_LAYOUT).map(([k,{x,z}])=>[k,{x,z}]));
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+export function layoutBounds(key){const o=ROOM_LAYOUT[key];if(!o)return null;
+ return key==='rug'?{minX:-4.7,maxX:4.7,minZ:-3.2,maxZ:2.6}:{minX:Math.min(o.x,-7.0+o.r),maxX:Math.max(o.x,7-o.r),minZ:key==='bed'?-5.2:-5.8,maxZ:o.maxZ??Math.min(4.8,5.65-o.r)};
+}
+export function roomLayoutKeys(room){return Object.keys(ROOM_LAYOUT).filter(k=>!ROOM_LAYOUT[k].optional||room[k]>0);}
+export function validateRoomLayout(layout,room){
+ const keys=roomLayoutKeys(room).filter(k=>!ROOM_LAYOUT[k].decor);
+ for(const [k,o] of Object.entries(ROOM_LAYOUT)){const p=layout[k],b=layoutBounds(k);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z)||p.x<b.minX-.01||p.x>b.maxX+.01||p.z<b.minZ-.01||p.z>b.maxZ+.01)return false;}
+ for(let i=0;i<keys.length;i++){const a=keys[i],p=layout[a],r=ROOM_LAYOUT[a].r;
+  if(Math.hypot(p.x,p.z-3.55)<r+.54||Math.hypot(p.x-1.15,p.z-3.85)<r+.52||Math.hypot(p.x+1.55,p.z-4.62)<r+.64)return false;
+  for(let j=i+1;j<keys.length;j++){const k=keys[j],q=layout[k];if(Math.hypot(p.x-q.x,p.z-q.z)<r+ROOM_LAYOUT[k].r+.08)return false;}
+ }
+ // Check each seat exit and the tower approach against every other obstacle.
+ for(const [k,offsets] of [['sofa',[[-.70,1.59],[.70,1.59]]],['bed',[[-.62,1.78],[.62,1.78]]],['tower',[[.35,1.16]]]]){
+  const p=layout[k];for(const [dx,dz] of offsets){const x=p.x+dx,z=p.z+dz;if(x<-7.05||x>7.05||z>5.65||z< -5.85)return false;
+   if(keys.some(j=>j!==k&&Math.hypot(x-layout[j].x,z-layout[j].z)<ROOM_LAYOUT[j].r+.24))return false;
+  }
+ }
+ return true;
+}
+export function safeLayout(input,room){
+ const layout=defaultLayout();for(const k of Object.keys(layout)){const p=input?.[k];if(p&&Number.isFinite(p.x)&&Number.isFinite(p.z)){const b=layoutBounds(k);layout[k]={x:Math.round(clamp(p.x,b.minX,b.maxX)*100)/100,z:Math.round(clamp(p.z,b.minZ,b.maxZ)*100)/100};}}
+ return validateRoomLayout(layout,room)?layout:defaultLayout();
+}
+export function moveRoomItem(room,key,x,z){if(!ROOM_LAYOUT[key]||!roomLayoutKeys(room).includes(key))return null;const layout=JSON.parse(JSON.stringify(room.layout||defaultLayout())),b=layoutBounds(key);
+ layout[key]={x:Math.round(clamp(x,b.minX,b.maxX)*100)/100,z:Math.round(clamp(z,b.minZ,b.maxZ)*100)/100};return validateRoomLayout(layout,room)?layout:null;
+}
+export function roomSeats(room){const layout=room.layout||defaultLayout();return Object.fromEntries(Object.entries(roomRestSlots).map(([k,slots])=>{const d=ROOM_LAYOUT[k],at=layout[k],dx=at.x-d.x,dz=at.z-d.z;return [k,slots.map(s=>({...s,x:s.x+dx,z:s.z+dz,exitX:s.exitX+dx,exitZ:s.exitZ+dz}))];}));}
 export function safeRoom(value){
  const p=value&&typeof value==='object'?value:{};
  const pick=(k,max,fallback=0)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:fallback;
- return {sofa:pick('sofa',sofaColors.length-1),table:pick('table',tableNames.length-1),extra:pick('extra',extraNames.length-1),wall:pick('wall',wallColors.length-1),floor:pick('floor',floorColors.length-1),rug:pick('rug',rugColors.length-1),bed:pick('bed',bedColors.length-1),tower:pick('tower',towerNames.length-1),plant:pick('plant',plantNames.length-1),tree:pick('tree',treeNames.length-1),garden:pick('garden',gardenNames.length-1),pet1:pick('pet1',petTypes.length-1),pet2:pick('pet2',petTypes.length-1,1)};
+ const room={sofa:pick('sofa',sofaColors.length-1),table:pick('table',tableNames.length-1),extra:pick('extra',extraNames.length-1),wall:pick('wall',wallColors.length-1),floor:pick('floor',floorColors.length-1),rug:pick('rug',rugColors.length-1),bed:pick('bed',bedColors.length-1),tower:pick('tower',towerNames.length-1),plant:pick('plant',plantNames.length-1),tree:pick('tree',treeNames.length-1),garden:pick('garden',gardenNames.length-1),pet1:pick('pet1',petTypes.length-1),pet2:pick('pet2',petTypes.length-1,1)};room.layout=safeLayout(p.layout,room);return room;
 }
 export const roomKey=v=>JSON.stringify(safeRoom(v));
 

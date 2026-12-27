@@ -2,7 +2,7 @@ import {AREA_INFO,AREAS,JOBS,PLOTS,CROPS,FISH_SPOT} from './life.js';
 import * as T from './vendor/three.module.min.js';
 import {makeHero} from './classic-hero.js';
 import {petModel} from './pet-cat.js';
-import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomRestSlots,cafeRestSlots} from './decor.js';
+import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomSeats,cafeRestSlots} from './decor.js';
 
 export {T};
 const gBox=new T.BoxGeometry(1,1,1), gBall=new T.SphereGeometry(.5,16,10), gCone=new T.ConeGeometry(.5,1,12), gRound=new T.CylinderGeometry(.5,.5,1,12), gRing=new T.TorusGeometry(.5,.082,6,20);
@@ -1203,9 +1203,10 @@ export function makeSocialWorld(kind,roomInput){
  const spot=(id,label,x,z,h,range=1.35,verb='조사')=>{const o={id,label,x,z,h,range,verb};spots.push(o);return o};
  const obstacle=(x,z,r)=>obstacles.push({x,z,r});
  const animateObject=(id,obj,effect='hop')=>{obj.traverse(o=>o.userData.animated=true);motions.set(id,{obj,effect,x:obj.position.x,y:obj.position.y,rz:obj.rotation.z,at:-100});return obj;};
- const seats=inside?roomRestSlots:kind==='cafe'?cafeRestSlots:rose?{pergola:[{x:4.55,z:1.25,y:.56,yaw:0,exitX:4.55,exitZ:2.48,pose:'sit'}]}:{};
+ const seats=inside?roomSeats(room):kind==='cafe'?cafeRestSlots:rose?{pergola:[{x:4.55,z:1.25,y:.56,yaw:0,exitX:4.55,exitZ:2.48,pose:'sit'}]}:{};
 
  if(inside){
+  const at=room.layout;
   // Keep the original wood plank joints and room trim, adjusted to each palette.
   const plankSeams=[0xb98872,0xc6a37d,0xa89483,0x927254,0x6c5144,0xb7a692];
   box(scene,floorColors[room.floor],0,-.11,0,19,.20,16);
@@ -1215,12 +1216,12 @@ export function makeSocialWorld(kind,roomInput){
   for(const x of [-4.4,3.7])stainedWindow(scene,x,2.07,-6.66,2.42,1.72,0xb68c7d,true);
   // Curtain rail, folded fabric and cozy warm lighting.
   for(const x of [-4.4,3.7]){bend(scene,0xb18070,[x-1.49,3.02,-6.47],[x+1.49,3.02,-6.47],.052);for(const d of [-1,1])for(let j=0;j<4;j++)cushion(scene,0xc49baf,x+d*(.91+j*.12),2.20,-6.40,.19,1.60,.17);}
-  roomRug(scene,0,.5,4.8,6.1,room.rug);
-  sofaSocial(scene,-3.20,-2.71,room.sofa);obstacle(-3.20,-2.71,1.37);spot('sofa','소파',-3.20,-2.71,1.56,2.02,'앉기');
-  const table1=roomCoffeeTable(scene,room.table);table1.scale.y=.62;
+  roomRug(scene,at.rug.x,at.rug.z,4.8,6.1,room.rug);
+  sofaSocial(scene,at.sofa.x,at.sofa.z,room.sofa);obstacle(at.sofa.x,at.sofa.z,1.37);spot('sofa','소파',at.sofa.x,at.sofa.z,1.56,2.02,'앉기');
+  const table1=roomCoffeeTable(scene,room.table);table1.position.x=at.table.x;table1.position.z=at.table.z;table1.scale.y=.62;
   // A single coffee table with the guestbook and a decorative cup.
   ball(table1,0xf4ebd9,-.48,1.01,.07,.30,.075,.25);ball(table1,0x9e7865,-.48,1.12,.07,.17,.19,.17);
-  obstacle(-3.45,-.11,.63);
+  obstacle(at.table.x,at.table.z,.63);
   const book=group(table1,.12,1.035,.02);book.rotation.y=-.13;
   cushion(book,0xb9787e,0,0,0,.72,.065,.53);
   for(const d of [-1,1]){
@@ -1232,22 +1233,25 @@ export function makeSocialWorld(kind,roomInput){
   box(book,0xd2929a,0,.085,.10,.028,.012,.44);
   bend(table1,0x83946d,[.57,1.02,-.13],[.54,1.02,.27],.022);
   ball(table1,0xeacb90,.57,1.021,-.15,.055,.050,.08);
-  spot('guestbook','방명록',-3.45,-.11,1.12,1.45,'펼치기');
-  catTower(scene,3.10,-2.93,room.tower);obstacle(3.10,-2.93,.70);spot('tower','캣타워',3.10,-2.93,2.75,1.55,'살펴보기');
+  spot('guestbook','방명록',at.table.x,at.table.z,1.12,1.45,'펼치기');
+  catTower(scene,at.tower.x,at.tower.z,room.tower);obstacle(at.tower.x,at.tower.z,.70);spot('tower','캣타워',at.tower.x,at.tower.z,2.75,1.55,'살펴보기');
   // The extra-furniture choice replaces the left-side bookshelf in place.
-  obstacle(-2.0,-5.76,1.25);
-  if(room.extra){const item=roomExtra(scene,room.extra,-2.0,-5.76);item.scale.set(1.80,1.08,.94);spot('extra',extraNames[room.extra],-2.0,-5.76,room.extra===2?2.19:room.extra===1?1.88:room.extra>=4?2.48:1.92,1.68,'살펴보기');}
-  else{parcelShelf(scene,-2.0,-5.76,false);spot('books','책장',-2.0,-5.76,2.45,1.68,'책 보기');}
-  const side=table(scene,-5.8,1.8,1.1);obstacle(-5.8,1.8,.53);
-  round(side,0x9c6f45,0,1.23,0,.08,.55,.08);lampShade=cone(side,0xefbb80,0,1.60,0,.56,.37,.56,.58);lampShade.userData.animated=true;lampGlow=glowOrb(scene,-5.8,1.66,1.8,1.62,0xffca87);lampPool=lightPool(scene,-5.8,1.8,3.3,3.1,0xffce99);strength(lampGlow,.70);strength(lampPool,.48);
-  const lamp=holidayPoint(scene,-5.8,1.7,1.8,0xffbe7d,5);lamp.intensity=8;
-  spot('lamp','무드등',-5.8,1.8,1.95,1.5,'조명 끄기');
-  const bed=bedSocial(scene,4.8,.7,room.bed);
-  obstacle(4.8,.7,1.40);spot('bed','포근한 침대',4.8,.7,1.28,2.02,'눕기');
-  if(room.plant){roomPlant(scene,-6.20,-3.85,room.plant);obstacle(-6.20,-3.85,.48);}
-  if(room.tree){const tree=fir(scene,5.7,-4.6,.79,room.tree===1);star(tree,0,2.68,0,.23);obstacle(5.7,-4.6,1.04);}
+  obstacle(at.extra.x,at.extra.z,1.25);
+  if(room.extra){const item=roomExtra(scene,room.extra,at.extra.x,at.extra.z);item.scale.set(1.80,1.08,.94);spot('extra',extraNames[room.extra],at.extra.x,at.extra.z,room.extra===2?2.19:room.extra===1?1.88:room.extra>=4?2.48:1.92,1.68,'살펴보기');}
+  else{parcelShelf(scene,at.extra.x,at.extra.z,false);spot('books','책장',at.extra.x,at.extra.z,2.45,1.68,'책 보기');}
+  const side=table(scene,at.lamp.x,at.lamp.z,1.1);obstacle(at.lamp.x,at.lamp.z,.53);
+  round(side,0x9c6f45,0,1.23,0,.08,.55,.08);lampShade=cone(side,0xefbb80,0,1.60,0,.56,.37,.56,.58);lampShade.userData.animated=true;lampGlow=glowOrb(scene,at.lamp.x,1.66,at.lamp.z,1.62,0xffca87);lampPool=lightPool(scene,at.lamp.x,at.lamp.z,3.3,3.1,0xffce99);strength(lampGlow,.70);strength(lampPool,.48);
+  const lamp=holidayPoint(scene,at.lamp.x,1.7,at.lamp.z,0xffbe7d,5);lamp.intensity=8;
+  spot('lamp','무드등',at.lamp.x,at.lamp.z,1.95,1.5,'조명 끄기');
+  const bed=bedSocial(scene,at.bed.x,at.bed.z,room.bed);
+  obstacle(at.bed.x,at.bed.z,1.40);spot('bed','포근한 침대',at.bed.x,at.bed.z,1.28,2.02,'눕기');
+  if(room.plant){roomPlant(scene,at.plant.x,at.plant.z,room.plant);obstacle(at.plant.x,at.plant.z,.48);}
+  if(room.tree){const tree=fir(scene,at.tree.x,at.tree.z,.79,room.tree===1);star(tree,0,2.68,0,.23);obstacle(at.tree.x,at.tree.z,1.04);}
+  if(room.garden){gardenNook(scene,at.garden.x,at.garden.z,room.garden);obstacle(at.garden.x,at.garden.z,1.0);spot('garden',gardenNames[room.garden],at.garden.x,at.garden.z,1.08,1.65,'구경하기');}
   // Slot IDs remain stable for older interaction handlers even when the models change.
-  for(const [id,index,x,z] of [['coco',room.pet1,-1.6,-.85],['nana',room.pet2,2.0,1.2]]){
+  for(const [id,index,sx,sz] of [['coco',room.pet1,-1.6,-.85],['nana',room.pet2,2.0,1.2]]){
+   const free=(x,z)=>!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.24)&&!pets.some(p=>Math.hypot(x-p.x,z-p.z)<.6);
+   let x=sx,z=sz;if(!free(x,z)){const candidates=[];for(let u=-6;u<=6;u+=.5)for(let v=-5;v<=5;v+=.5)if(free(u,v))candidates.push([u,v]);candidates.sort((a,b)=>Math.hypot(a[0]-sx,a[1]-sz)-Math.hypot(b[0]-sx,b[1]-sz));if(candidates.length)[x,z]=candidates[0];}
    const type=petTypes[index],isDog=index>=4,name=petNames[index]+(room.pet1===room.pet2?(id==='coco'?' 1':' 2'):'');
    const actor=petModel(type);actor.root.scale.setScalar(1.05);actor.root.traverse(o=>o.userData.animated=true);scene.add(actor.root);
    const markerBaseHeight=isDog?1.08:.96,marker=spot(id,name,x,z,markerBaseHeight,1.32,'쓰다듬기');
@@ -1257,7 +1261,6 @@ export function makeSocialWorld(kind,roomInput){
   // Dogs never climb the tower; when both slots are dogs it is inspect-only.
   towerPet=pets.find(p=>p.id==='nana'&&!p.isDog)||pets.find(p=>!p.isDog)||null;
   if(towerPet)spots.find(s=>s.id==='tower').verb=towerPet.name+' 부르기';
-  if(room.garden){gardenNook(scene,5.15,4.1,room.garden);obstacle(5.15,4.1,1.0);spot('garden',gardenNames[room.garden],5.15,4.1,1.08,1.65,'구경하기');}
   scene.userData.lamp=lamp;
  }else if(['cafe','farm','lake','shop'].includes(kind)){
   const board=(x,z,tone)=>{const q=group(scene,x,0,z);round(q,0xa67f65,-.32,.67,0,.10,1.25,.10);round(q,0xa67f65,.32,.67,0,.10,1.25,.10);cushion(q,tone,0,1.08,0,1.05,.65,.12);star(q,0,1.16,.10,.26);return q;};
@@ -1325,13 +1328,15 @@ export function makeSocialWorld(kind,roomInput){
 
    }
   }else if(kind==='farm'){
-   box(scene,0xb2ce91,0,-.11,0,35,.2,31);runner(scene,0,3.2,11.8,1.85,0xd9c2a0,0xf2dfba);
-   for(let i=0;i<3;i++){const {x,z}=PLOTS[i];cushion(scene,0xb78664,x,.13,z,2.3,.30,2.35);cushion(scene,0x87634f,x,.30,z,2.04,.16,2.07);
-    for(let k=0;k<3;k++)round(scene,0x9b7459,x+(k-1)*.63,.39,z, .08,.04,1.85);
-    obstacle(x,z,.86);const st=spot('plot:'+i,(i+1)+'번 텃밭',x,z,.90,1.75,'심기');st.plot=i;
+   box(scene,0xb2ce91,0,-.11,0,35,.2,31);runner(scene,0,4.48,11.8,1.25,0xd9c2a0,0xf2dfba);
+   for(let i=0;i<PLOTS.length;i++){const {x,z}=PLOTS[i];cushion(scene,0xb78664,x,.13,z,2.16,.30,1.88);const soil=cushion(scene,0x87634f,x,.30,z,1.92,.16,1.62);soil.userData.animated=true;
+    for(let k=0;k<3;k++)round(scene,0x9b7459,x+(k-1)*.60,.39,z,.08,.04,1.42);
+    obstacle(x,z,.75);const st=spot('plot:'+i,(i+1)+'번 텃밭',x,z,.90,1.62,'심기');st.plot=i;
     const sprouts=group(scene,x,.38,z),fruit=group(sprouts),leaves=group(sprouts);for(let k=0;k<3;k++){const xx=(k-1)*.54;round(leaves,0x699958,xx,.24,0,.07,.50,.07);for(const side of [-1,1])ball(leaves,0x8ab66b,xx+side*.15,.37,0,.26,.12,.17);const berry=ball(fruit,0xd86b73,xx,.49,.10,.28,.29,.25);berry.userData.index=k;}
-    sprouts.traverse(o=>o.userData.animated=true);cropModels.push({sprouts,fruit,leaves,spot:st});}
-   woodlandCottage(scene,-4.5,-4.65,0xe3c6a0,0x8ba778);obstacle(-4.5,-4.65,1.5);board(0,-3.6,0xe4c79b);spot('sell:farm','수확물 판매대',0,-3.6,1.5,1.65,'판매하기');
+    sprouts.traverse(o=>o.userData.animated=true);
+    const lock=group(scene,x,.41,z);cushion(lock,0xbcab8b,0,.12,0,.78,.24,.54);round(lock,0x9a795a,0,.30,0,.09,.34,.09);cushion(lock,0xead7bc,0,.45,0,.61,.32,.07);star(lock,0,.45,.055,.17);lock.traverse(o=>o.userData.animated=true);
+    cropModels.push({sprouts,fruit,leaves,spot:st,lock,soil});}
+   woodlandCottage(scene,-4.5,-4.65,0xe3c6a0,0x8ba778);obstacle(-4.5,-4.65,1.5);board(0,-4.65,0xe4c79b);spot('sell:farm','수확물 판매대',0,-4.65,1.5,1.65,'판매하기');
    for(const x of [-6.3,6.3]){woodFence(scene,x,-1.3,4,Math.PI/2);woodlandTree(scene,x,-4.3,.8,1);}
    for(const x of [-2,2])petalBed(scene,x,-5.3,false,.9);
    for(const [x,z] of [[-6.2,-.2],[6.2,-.2],[-6.2,3.6],[6.2,3.6]]){petalBed(scene,x,z,false,.78);for(let j=0;j<3;j++)ball(scene,0xc9d9a3,x+(j-1)*.23,.05,z,.21,.055,.16);}
@@ -1465,7 +1470,7 @@ export function makeSocialWorld(kind,roomInput){
  portal.traverse(o=>o.userData.animated=true);
  spot('portal','마을 이동 포털',-1.55,4.62,.50,1.40,'지도 열기');
  function setLife(life,now=Date.now()){if(fishingProp){const previous=fishingState;fishingState=life?.fish||null;if(previous&&!fishingState){ripplesAt=t;spark(.9,.1,.45,0xf3d18b);}}for(const [i,m] of cropModels.entries()){const plot=life?.plots?.[i],type=CROPS.find(c=>c.id===plot?.crop),ready=!!plot&&plot.readyAt<=now;
-  m.sprouts.visible=!!plot;m.fruit.visible=ready;m.leaves.scale.setScalar(ready?1:.55);m.spot.verb=!plot?'심기':ready?'수확하기':'자라는 중';
+  const unlocked=i<(life?.farmCapacity||6);m.lock.visible=!unlocked;m.soil.material=color(unlocked?0x87634f:0xb6a78a);m.sprouts.visible=unlocked&&!!plot;m.fruit.visible=ready;m.leaves.scale.setScalar(ready?1:.55);m.spot.verb=!unlocked?'텃밭 확장':!plot?'심기':ready?'수확하기':'자라는 중';
   if(type){const colorTone=type.id==='tomato'?0xd77558:type.id==='peach'?0xe6b48a:type.id==='blueberry'?0x7788b5:type.id==='honey-melon'?0xc3d69b:0xd86b73;for(const obj of m.fruit.children)obj.material=color(colorTone);}
  }}
  function setTreasureCollection(ids){const found=new Set(ids||[]);for(const [id,m] of treasureModels){m.s.collected=found.has(id);m.q.visible=!m.s.collected;}}
@@ -1510,7 +1515,7 @@ export function makeSocialWorld(kind,roomInput){
   return best;
  }
  const wanderPoints=[[[-1.45,1.12],[-.60,1.74],[-.45,-1.54],[-1.6,-.85]],[[1.36,-.65],[.72,1.88],[2.40,.04],[2.0,1.2]]];
- const towerLanding={x:3.48,z:-2.61,y:.68},towerApproach={x:3.45,z:-1.77};
+ const towerLanding={x:room.layout.tower.x+.38,z:room.layout.tower.z+.32,y:.68},towerApproach={x:room.layout.tower.x+.35,z:room.layout.tower.z+1.16};
  const petBlocked=(x,z)=>Math.abs(x)>6.8||z<-5.7||z>5.5||obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+.12)**2);
  function alongClear(a,b){
   const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(d/.16));for(let i=1;i<=n;i++){const t=i/n;if(petBlocked(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false;}return true;
