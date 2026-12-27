@@ -706,8 +706,12 @@ export function avatar(input){
  let t=0,walking=0,sit=0,priorFurniture=false;
  // Furniture pose uses the actual cushion height as root.y.
  // Legacy sitting remains supported for earlier callers.
- function update(dt,{moving=false,pet=0,sitting=false,wave=false,pose,drinking=false}={}){
+ function update(dt,{moving=false,pet=0,sitting=false,wave=false,pose,drinking=false,socialPose='',socialSide=1}={}){
   t+=dt;
+  const social=socialPose==='hold'||socialPose==='hug';
+  if(social){moving=false;pet=0;sitting=false;wave=false;pose='stand';drinking=false;walking=0;}
+  head.position.x=0;head.rotation.y=0;
+  for(const arm of arms)arm.scale.set(1,1,1);
   const explicit=pose==='stand'||pose==='sit'||pose==='lie',seated=pose==='sit',lying=pose==='lie';
   const sitTarget=explicit?Number(seated):Number(sitting);
   sit=explicit||priorFurniture?sitTarget:sit+(sitTarget-sit)*Math.min(1,dt*10);priorFurniture=seated||lying;
@@ -730,6 +734,27 @@ export function avatar(input){
    else if(seated){legs[j].rotation.x=-1.46;legs[j].rotation.z=d*.032;flexKnee(legs[j],1.40);arms[j].rotation.x=-.57;arms[j].rotation.z=d*.035;}
    else{legs[j].rotation.x=c*d*(skirt?.42:.59)*walking-1.17*sit-.68*pet;legs[j].rotation.z=0;flexKnee(legs[j],0);arms[j].rotation.x=-c*d*.55*walking-(j?1.25:.42)*pet;arms[j].rotation.z=d*(.17+(wave&&j?.85+.16*Math.sin(t*8):0));}
    const blink=t%4.8;if(eyes[j])eyes[j].scale.y=blink<.115?Math.max(.08,Math.abs(blink-.057)/.057):1;
+  }
+  if(social){
+   // Social actions use matched server poses. The hold reaches exactly
+   // halfway across the 1.05-unit spacing; the embrace extends both
+   // sleeves gently around the partner with heads turned cheek-to-cheek.
+   body.position.y=0;body.rotation.x=body.rotation.z=0;
+   head.rotation.x=0;head.rotation.z=0;
+   if(socialPose==='hold'){
+    const side=socialSide<0?-1:1,j=side<0?0:1;
+    arms[j].rotation.x=-.10;arms[j].rotation.z=side*.99;
+    head.rotation.z=-side*.045;
+   }else{
+    head.position.x=.075;head.position.z=-.075;
+    head.rotation.y=.58;head.rotation.z=-.055;
+    for(let j=0;j<2;j++){
+     const d=j?1:-1;
+     arms[j].position.z=.045;
+     arms[j].rotation.x=-1.43;arms[j].rotation.z=d*.14;
+     arms[j].scale.set(1,1.30,1);
+    }
+   }
   }
   mug.visible=drinking&&(seated||sitting)&&!lying;
   if(mug.visible){

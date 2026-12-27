@@ -13,6 +13,9 @@ export const decorNames=['세이지','장밋빛','하늘색','허니','라벤더
 export const rugNames=[...decorNames,'구름 카펫','꽃잎 카펫','발바닥 카펫'];
 export const bedNames=[...decorNames,'딸기 퀼트 침구','하늘 구름 침구'];
 export const towerNames=['포근한 원목','크림 스텝','분홍 고양이집','구름 캣타워','나무 요정 캣타워'];
+export const tower2Names=['놓지 않기',...towerNames];
+export const bowlNames=['놓지 않기','딸기 우유','민트 크림','바닐라'];
+export const bowlColors=[0,0xe4a5b2,0xa6c6b7,0xe5cba1];
 export const plantNames=['놓지 않기','몬스테라','꽃 화분','버섯 정원 화분','딸기 화분','라벤더 한 다발','해바라기 화분','작은 분재'];
 export const gardenNames=['놓지 않기','장미빛 미니 정원','초록 허브 정원'];
 export const treeNames=['놓지 않기','크리스마스 트리','눈꽃 미니 트리'];
@@ -35,7 +38,10 @@ export const roomRestSlots={
 export const ROOM_LAYOUT={
  sofa:{x:-3.20,z:-2.71,r:1.37,icon:'🛋️',name:'소파',maxZ:3.6},
  table:{x:-3.45,z:-.11,r:.63,icon:'☕',name:'탁자'},
- tower:{x:3.10,z:-2.93,r:.70,icon:'🐾',name:'캣타워',maxZ:3.9},
+ tower:{x:3.10,z:-2.93,r:.70,icon:'🐾',name:'캣타워 1',maxZ:3.9},
+ tower2:{x:.25,z:-3.8,r:.70,icon:'🐈',name:'캣타워 2',maxZ:3.9,optional:true},
+ foodBowl:{x:-4.4,z:2.4,r:.29,icon:'🥣',name:'밥그릇',optional:true},
+ waterBowl:{x:-3.2,z:2.4,r:.29,icon:'💧',name:'물그릇',optional:true},
  extra:{x:-2.0,z:-5.76,r:1.25,icon:'📚',name:'책장·가구'},
  lamp:{x:-5.8,z:1.8,r:.53,icon:'💡',name:'무드등'},
  bed:{x:4.8,z:.7,r:1.40,icon:'🛏️',name:'침대',maxZ:3.45},
@@ -61,11 +67,12 @@ export function validateRoomLayout(layout,room){
   for(let j=i+1;j<keys.length;j++){const k=keys[j],q=layout[k];if(Math.hypot(p.x-q.x,p.z-q.z)<r+ROOM_LAYOUT[k].r+.08)return false;}
  }
  // Check each seat exit and the tower approach against every other obstacle.
- for(const [k,offsets] of [['sofa',[[-.70,1.59],[.70,1.59]]],['bed',[[-.62,1.78],[.62,1.78]]],['tower',[[.35,1.16]]]]){
+ for(const [k,offsets] of [['sofa',[[-.70,1.59],[.70,1.59]]],['bed',[[-.62,1.78],[.62,1.78]]],['tower',[[.35,1.16]]],['tower2',[[.35,1.16]]]]){
   if(!keys.includes(k))continue;const p=layout[k];for(const [dx,dz] of offsets){const x=p.x+dx,z=p.z+dz;if(x<-7.05||x>7.05||z>5.65||z< -5.85)return false;
    if(keys.some(j=>j!==k&&Math.hypot(x-layout[j].x,z-layout[j].z)<ROOM_LAYOUT[j].r+.24))return false;
   }
  }
+ for(const k of ['foodBowl','waterBowl'])if(keys.includes(k)){const p=layout[k];if(!Array.from({length:8},(_,i)=>i*Math.PI/4).some(a=>{const x=p.x+.67*Math.cos(a),z=p.z+.67*Math.sin(a);return Math.abs(x)<6.81&&z>-5.7&&z<5.5&&!keys.some(j=>j!==k&&Math.hypot(x-layout[j].x,z-layout[j].z)<ROOM_LAYOUT[j].r+.20);}))return false;}
  return true;
 }
 export function safeLayout(input,room){
@@ -89,7 +96,7 @@ export function roomSeats(room){const layout=room.layout||defaultLayout();return
 export function safeRoom(value){
  const p=value&&typeof value==='object'?value:{};
  const pick=(k,max,fallback=0)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:fallback;
- const room={sofa:pick('sofa',sofaColors.length-1),table:pick('table',tableNames.length-1),extra:pick('extra',extraNames.length-1),wall:pick('wall',wallColors.length-1),floor:pick('floor',floorColors.length-1),rug:pick('rug',rugColors.length-1),bed:pick('bed',bedColors.length-1),tower:pick('tower',towerNames.length-1),plant:pick('plant',plantNames.length-1),tree:pick('tree',treeNames.length-1),garden:pick('garden',gardenNames.length-1),pet1:pick('pet1',petTypes.length-1),pet2:pick('pet2',petTypes.length-1,1)};room.hiddenFurniture=safeHiddenFurniture(p.hiddenFurniture);room.layout=safeLayout(p.layout,room);return room;
+ const room={sofa:pick('sofa',sofaColors.length-1),table:pick('table',tableNames.length-1),extra:pick('extra',extraNames.length-1),wall:pick('wall',wallColors.length-1),floor:pick('floor',floorColors.length-1),rug:pick('rug',rugColors.length-1),bed:pick('bed',bedColors.length-1),tower:pick('tower',towerNames.length-1),tower2:pick('tower2',tower2Names.length-1),foodBowl:pick('foodBowl',bowlNames.length-1),waterBowl:pick('waterBowl',bowlNames.length-1),plant:pick('plant',plantNames.length-1),tree:pick('tree',treeNames.length-1),garden:pick('garden',gardenNames.length-1),pet1:pick('pet1',petTypes.length-1),pet2:pick('pet2',petTypes.length-1,1)};room.hiddenFurniture=safeHiddenFurniture(p.hiddenFurniture);room.layout=safeLayout(p.layout,room);return room;
 }
 export const roomKey=v=>JSON.stringify(safeRoom(v));
 

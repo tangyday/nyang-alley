@@ -2,7 +2,7 @@ import {AREA_INFO,AREAS,JOBS,PLOTS,CROPS,FISH_SPOT} from './life.js';
 import * as T from './vendor/three.module.min.js';
 import {makeHero} from './classic-hero.js';
 import {petModel} from './pet-cat.js';
-import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomSeats,cafeRestSlots,roomItemVisible} from './decor.js';
+import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomSeats,cafeRestSlots,roomItemVisible,bowlColors} from './decor.js';
 
 export {T};
 const gBox=new T.BoxGeometry(1,1,1), gBall=new T.SphereGeometry(.5,16,10), gCone=new T.ConeGeometry(.5,1,12), gRound=new T.CylinderGeometry(.5,.5,1,12), gRing=new T.TorusGeometry(.5,.082,6,20);
@@ -1182,6 +1182,19 @@ function petBowl(scene,isDog){
  for(const x of [-.038,0,.038])ball(q,0xffe6d9,x,.077,.194,.023,.024,.008);
  q.visible=false;return {root:q,kibble};
 }
+function roomPetDish(parent,x,z,style,isWater=false){
+ const q=group(parent,x,0,z),tone=bowlColors[style]||bowlColors[1];
+ round(q,0xb99b87,0,.034,0,.50,.063,.50);
+ round(q,tone,0,.105,0,.59,.16,.59);
+ round(q,0xffeee0,0,.185,0,.49,.025,.49);
+ const lip=ring(q,tone,0,.194,0,.49,.49,.49);lip.rotation.x=-Math.PI/2;
+ const kibble=[];
+ if(isWater){round(q,0x99cbd5,0,.207,0,.455,.020,.455,.88);ball(q,0xe4f8f5,-.10,.22,.045,.14,.013,.05);ball(q,0xe4f8f5,.06,.22,-.06,.07,.01,.035);}
+ else for(let i=0;i<13;i++){const a=i*2.399,r=i<2?.048:.10+(i%3)*.035;const k=ball(q,[0xc28c60,0x996b50,0xd5a16e][i%3],Math.cos(a)*r,.213+(i%2)*.009,Math.sin(a)*r,.075,.046,.066);k.rotation.y=i*.8;kibble.push(k);}
+ ball(q,0xfff1df,0,.095,.296,.088,.056,.013);
+ for(const dx of [-.062,0,.062])ball(q,0xfff1df,dx,.14,.29,.035,.035,.013);
+ return {root:q,kibble};
+}
 function petToy(scene,isDog){
  const q=group(scene,0,0,0),tone=isDog?0xe4b979:0xca8bb1,accent=isDog?0xfce8b9:0xf2c6dc;
  ball(q,tone,0,0,0,.24,.24,.24);
@@ -1196,7 +1209,7 @@ export function makeSocialWorld(kind,roomInput){
  const hemi=new T.HemisphereLight(0xfff0d8,0x9aa9b7,1.65);
  scene.add(sun,hemi);const fill=new T.DirectionalLight(0xe0ecff,.64);fill.position.set(6,5,-7);scene.add(fill);
  const winter=kind==='snow',inside=kind==='home',rose=kind==='cherry',obstacles=[],spots=[],pets=[],effects=[],treeBulbs=[],treasureModels=new Map(),cropModels=[];
- let fishingProp=null,fishingState=null,treeGlow=null,treePool=null,treeLight=null,treeOn=false,lampShade=null,lampGlow=null,lampPool=null,lampOn=true,rippleRings=[],ripplesAt=-100,towerPet=null,motions=new Map(),portalEffects=[];
+ let fishingProp=null,fishingState=null,treeGlow=null,treePool=null,treeLight=null,treeOn=false,lampShade=null,lampGlow=null,lampPool=null,lampOn=true,rippleRings=[],ripplesAt=-100,towerPet=null,towerPets={},towerPositions={},dishProps={},motions=new Map(),portalEffects=[];
  const hue=inside?0xe1c4ae:winter?0x9eb7dc:rose?0xf0bfcc:0x9fc9bf;
  scene.background=new T.Color(hue);scene.fog=new T.FogExp2(hue,inside?.017:.026);
  scene.userData.sky=inside?['#eee1cf','#e4bdab']:winter?['#718bb6','#c2d6e8']:rose?['#efb9ce','#f9e3d5']:['#afd2c7','#e6e8c7'];
@@ -1238,7 +1251,9 @@ export function makeSocialWorld(kind,roomInput){
    const book=group(scene,-.25,.045,4.35);book.rotation.y=-.15;cushion(book,0xb9787e,0,0,0,.67,.075,.48);
    for(const d of [-1,1]){cushion(book,0xffebd5,d*.15,.052,0,.30,.04,.43);for(let j=0;j<3;j++)box(book,0xd5b3a2,d*.15,.075,-.09+j*.075,.20,.006,.012);}
    spot('guestbook','방명록',-.25,4.35,.55,1.35,'펼치기');}
-  if(shown('tower')){catTower(scene,at.tower.x,at.tower.z,room.tower);obstacle(at.tower.x,at.tower.z,.70);spot('tower','캣타워',at.tower.x,at.tower.z,2.75,1.55,'살펴보기');}
+  for(const id of ['tower','tower2'])if(shown(id)){const loc=at[id],style=id==='tower'?room.tower:room.tower2-1;
+   catTower(scene,loc.x,loc.z,style);obstacle(loc.x,loc.z,.70);spot(id,shown('tower2')?(id==='tower'?'캣타워 1':'캣타워 2'):'캣타워',loc.x,loc.z,2.75,1.55,'살펴보기');towerPositions[id]={landing:{x:loc.x+.38,z:loc.z+.32,y:.68},approach:{x:loc.x+.35,z:loc.z+1.16}};}
+  for(const id of ['foodBowl','waterBowl'])if(shown(id)){const loc=at[id],water=id==='waterBowl';dishProps[id]=roomPetDish(scene,loc.x,loc.z,room[id],water);obstacle(loc.x,loc.z,.29);spot(id,water?'물그릇':'밥그릇',loc.x,loc.z,.52,1.25,water?'물 주기':'밥 주기');}
   // The extra-furniture choice replaces the left-side bookshelf in place.
   if(shown('extra')){obstacle(at.extra.x,at.extra.z,1.25);
   if(room.extra){const item=roomExtra(scene,room.extra,at.extra.x,at.extra.z);item.scale.set(1.80,1.08,.94);spot('extra',extraNames[room.extra],at.extra.x,at.extra.z,room.extra===2?2.19:room.extra===1?1.88:room.extra>=4?2.48:1.92,1.68,'살펴보기');}
@@ -1264,8 +1279,9 @@ export function makeSocialWorld(kind,roomInput){
   }
   // Prefer pet 2 as before, or pet 1 when the second slot is a dog.
   // Dogs never climb the tower; when both slots are dogs it is inspect-only.
-  towerPet=shown('tower')?(pets.find(p=>p.id==='nana'&&!p.isDog)||pets.find(p=>!p.isDog)||null):null;
-  if(towerPet)spots.find(s=>s.id==='tower').verb=towerPet.name+' 부르기';
+  const cats=[...pets].reverse().filter(p=>!p.isDog),towerIds=Object.keys(towerPositions);
+  towerIds.forEach((id,i)=>{const pet=cats[i]||cats[0]||null;towerPets[id]=pet;if(pet)spots.find(s=>s.id===id).verb=pet.name+' 부르기';});
+  towerPet=towerPets.tower||towerPets.tower2||null;
   scene.userData.lamp=lamp;
  }else if(['cafe','farm','lake','shop'].includes(kind)){
   const board=(x,z,tone)=>{const q=group(scene,x,0,z);round(q,0xa67f65,-.32,.67,0,.10,1.25,.10);round(q,0xa67f65,.32,.67,0,.10,1.25,.10);cushion(q,tone,0,1.08,0,1.05,.65,.12);star(q,0,1.16,.10,.26);return q;};
@@ -1503,7 +1519,8 @@ export function makeSocialWorld(kind,roomInput){
    else if(s.id==='guestbook'){w=1.47;h=.76;d=1.20;}
    else if(s.id==='books'){w=3.05;h=2.49;d=.78;}
    else if(s.id==='lamp'){w=1.17;h=1.86;d=1.12;}
-   else if(s.id==='tower'){w=1.50;h=2.57;d=1.35;}
+   else if(s.id==='tower'||s.id==='tower2'){w=1.50;h=2.57;d=1.35;}
+   else if(s.id==='foodBowl'||s.id==='waterBowl'){w=.65;h=.35;d=.65;}
    else if(s.id==='extra'){w=2.60;h=s.h;d=.87;}
    else if(s.id==='coco'||s.id==='nana'){const pet=pets.find(x=>x.id===s.id);base=pet?.elevation||0;w=.76;h=s.h-base;d=1.10;}
    else if(s.id==='pond'){w=4.25;h=.22;d=3.30;}
@@ -1523,7 +1540,6 @@ export function makeSocialWorld(kind,roomInput){
   return best;
  }
  const wanderPoints=[[[-1.45,1.12],[-.60,1.74],[-.45,-1.54],[-1.6,-.85]],[[1.36,-.65],[.72,1.88],[2.40,.04],[2.0,1.2]]];
- const towerLanding={x:room.layout.tower.x+.38,z:room.layout.tower.z+.32,y:.68},towerApproach={x:room.layout.tower.x+.35,z:room.layout.tower.z+1.16};
  const petBlocked=(x,z)=>Math.abs(x)>6.8||z<-5.7||z>5.5||obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+.12)**2);
  function alongClear(a,b){
   const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(d/.16));for(let i=1;i<=n;i++){const t=i/n;if(petBlocked(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false;}return true;
@@ -1561,14 +1577,14 @@ export function makeSocialWorld(kind,roomInput){
  function careReason(p,kind){
   if(!p)return '돌봐 줄 펫이 없어요.';
   if(p.towerPhase)return '캣타워에서 내려오면 함께할 수 있어요.';
-  if(p.care)return '지금은 이미 함께하고 있어요.';
+  if(p.care||p.bowlVisit)return '지금은 이미 함께하고 있어요.';
   if(t-p.petAt<1.65)return '잠시 쓰다듬고 나서 다시 해볼까요?';
   if(t<(p.careNext?.[kind]||0))return kind==='feed'?'조금 쉬었다가 밥을 주세요.':'잠시 후 다시 놀아 주세요.';
   return '';
  }
  function careStatus(id){
   const p=pets.find(x=>x.id===id),feedReason=careReason(p,'feed'),playReason=careReason(p,'play');
-  return {busy:!!p?.care||!!p?.towerPhase,canStroke:!!p&&!p.care,canFeed:!feedReason,canPlay:!playReason,reason:feedReason||playReason,feedReason,playReason};
+  return {busy:!!p?.care||!!p?.bowlVisit||!!p?.towerPhase,canStroke:!!p&&!p.care&&!p.bowlVisit,canFeed:!feedReason,canPlay:!playReason,reason:feedReason||playReason,feedReason,playReason};
  }
  function carePosition(p,kind){
   // Try the pet's current heading first. Leave space around the prop so no
@@ -1596,6 +1612,18 @@ export function makeSocialWorld(kind,roomInput){
   p.nextWander=Math.max(p.nextWander,t+careDurations[kind]+2.5);
   spark(pos.x,pos.z,kind==='feed'?.23:.31,kind==='feed'?0xf4cc9b:0xeab3d9);return true;
  }
+ function bowlReason(id,dish){
+  const p=pets.find(p=>p.id===id);if(!dishProps[dish])return '먼저 식기를 놓아 주세요.';if(!p||p.towerPhase||p.care||p.bowlVisit)return '지금은 쉬고 있어요.';
+  if(pets.some(q=>q.bowlVisit?.dish===dish))return '다른 친구가 먼저 먹고 있어요.';
+  if(t<(p.careNext?.[dish]||0))return '조금 쉬었다가 다시 주세요.';return '';
+ }
+ function useBowl(id,dish){
+  if(bowlReason(id,dish))return false;const p=pets.find(p=>p.id===id),loc=room.layout[dish],prop=dishProps[dish];
+  const targets=Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return {x:loc.x+.67*Math.cos(a),z:loc.z+.67*Math.sin(a)};}).sort((a,b)=>Math.hypot(a.x-p.px,a.z-p.pz)-Math.hypot(b.x-p.px,b.z-p.pz));
+  for(const pos of targets){if(petBlocked(pos.x,pos.z)||pets.some(q=>q!==p&&Math.hypot(q.px-pos.x,q.pz-pos.z)<.50))continue;const path=petPath(p,pos);if(!path.length&&Math.hypot(p.px-pos.x,p.pz-pos.z)>.18)continue;
+   p.walk=path;p.bowlVisit={dish,phase:'approach',pos,started:t,at:t,yaw:Math.atan2(loc.x-pos.x,-(loc.z-pos.z)),prop};p.focusUntil=0;p.careNext={...(p.careNext||{}),[dish]:t+12};prop.kibble.forEach(k=>k.visible=true);return true;
+  }return false;
+ }
  function update(dt,night=false,viewer=null){
   dt=Math.max(0,Math.min(4,dt));t+=dt;
   for(let i=0;i<portalEffects.length;i++){const o=portalEffects[i];if(i<2){o.scale.setScalar(1+.06*Math.sin(t*2.2+i));o.material.opacity=.70+.22*Math.sin(t*2.3+i);}else{o.position.y=(i===10?.33:.15)+.10*Math.sin(t*2.1+i*.7);if(i===10)o.rotation.y=t*.48;}}
@@ -1604,7 +1632,18 @@ export function makeSocialWorld(kind,roomInput){
   for(const [idx,p] of pets.entries()){
    let elev=0,x=p.px,z=p.pz,speed=0;
    const petting=t-p.petAt<1.8;let eat=0,play=0,careTime=0;
-   if(p.care){
+   if(p.bowlVisit){
+    const c=p.bowlVisit;
+    if(c.phase==='approach'){
+     ({x,z}=advance(p,dt*1.75));speed=p.walk.length?1:0;
+     if(!p.walk.length){c.phase='drink';c.at=t;}
+     else if(t-c.started>15){p.bowlVisit=null;p.walk=[];p.nextWander=t+3;}
+    }else{careTime=t-c.at;p.yaw+=Math.atan2(Math.sin(c.yaw-p.yaw),Math.cos(c.yaw-p.yaw))*Math.min(1,dt*10);
+     eat=Math.max(0,Math.min(1,(careTime-.15)/.45,(3.4-careTime)/.40));
+     if(c.dish==='foodBowl'){const remaining=Math.ceil(c.prop.kibble.length*(1-Math.max(0,Math.min(1,(careTime-.65)/2.3))));c.prop.kibble.forEach((k,i)=>k.visible=i<remaining);}
+     if(careTime>=3.4){p.bowlVisit=null;p.nextWander=t+3.0;spark(c.pos.x,c.pos.z,.5,0xeab3d9);}
+    }
+   }else if(p.care){
     const c=p.care;careTime=t-c.at;
     if(careTime>=c.duration){spark(p.px,p.pz,.61,0xf1bacf);stopCare(p);}
     else{
@@ -1619,7 +1658,7 @@ export function makeSocialWorld(kind,roomInput){
       c.prop.root.rotation.x=careTime*3.5;c.prop.root.rotation.z=careTime*2.2;
      }
     }
-   }else if(p===towerPet&&p.towerPhase){
+   }else if(p.towerPhase&&towerPositions[p.towerId]){const {landing:towerLanding,approach:towerApproach}=towerPositions[p.towerId];
     if(p.towerPhase==='approach'){
      ({x,z}=advance(p,dt*2.35));speed=1;
      if(!p.walk.length){p.towerPhase='jumpUp';p.jumpAt=t;p.jumpX=x;p.jumpZ=z;}
@@ -1632,7 +1671,7 @@ export function makeSocialWorld(kind,roomInput){
      if(u>=1){p.px=x;p.pz=z;p.towerPhase='return';p.walk=petPath(p,p.returnTo||{x:p.x,z:p.z});}
     }else if(p.towerPhase==='return'){
      ({x,z}=advance(p,dt*1.6));speed=p.walk.length?1:0;
-     if(!p.walk.length){p.towerPhase=null;p.nextWander=t+4.5;}
+     if(!p.walk.length){p.towerPhase=null;p.towerId=null;p.nextWander=t+4.5;}
     }
    }else if(!petting&&t>=(p.focusUntil||0)){
     if(!p.walk.length&&t>=p.nextWander){
@@ -1654,18 +1693,18 @@ export function makeSocialWorld(kind,roomInput){
   for(const f of flakes)f.m.position.set(f.x+Math.sin(t*.7+f.h)*.55,(f.h+70-t*(winter?.8:.43)%7)%7,f.z+Math.cos(t*.55+f.h)*.35);
   const level=night?(inside?.86:.54):1;sun.intensity=2.15*level;hemi.intensity=1.65*(night?.74:1);
  }
- return {scene,spots,pets,obstacles,update,towerPet,seats,pickSpot,setTreasureCollection,setLife,
+ return {scene,spots,pets,obstacles,update,towerPet,towerPetFor:id=>towerPets[id]||null,useBowl,bowlReason,seats,pickSpot,setTreasureCollection,setLife,
  celebrateTreasure(id){const m=treasureModels.get(id);if(m){spark(m.s.x,m.s.z,.65,0xf5cf79);m.s.collected=true;m.q.visible=false;}},
  focusPet(id){const p=pets.find(p=>p.id===id);if(p)p.focusUntil=t+8;},
- pet(id){const p=pets.find(p=>p.id===id);if(!p||p.care)return false;p.petAt=t;p.nextWander=Math.max(p.nextWander,t+3);spark(p.px,p.pz,.6+p.elevation,0xefb3c8);return true;},
+ pet(id){const p=pets.find(p=>p.id===id);if(!p||p.care||p.bowlVisit)return false;p.petAt=t;p.nextWander=Math.max(p.nextWander,t+3);spark(p.px,p.pz,.6+p.elevation,0xefb3c8);return true;},
  petCareStatus:careStatus,
  feedPet(id){return beginCare(id,'feed');},
  playPet(id){return beginCare(id,'play');},
- tower(){const p=towerPet;if(!p)return null;if(p.care)stopCare(p);if(p.towerPhase&&p.towerPhase!=='perched')return p.atTower;
+ tower(id='tower'){if(!towerPositions[id]&&id==='tower'&&towerPositions.tower2)id='tower2';const p=towerPets[id],pos=towerPositions[id];if(!p||!pos||p.bowlVisit)return null;if(p.towerPhase&&p.towerId!==id)return null;if(p.care)stopCare(p);if(p.towerPhase&&p.towerPhase!=='perched')return p.atTower;
   p.atTower=!p.atTower;p.towerAt=t;p.walk=[];
-  if(p.atTower){p.returnTo={x:p.px,z:p.pz};p.walk=petPath(p,towerApproach);if(!p.walk.length&&Math.hypot(p.px-towerApproach.x,p.pz-towerApproach.z)>.18){p.atTower=false;return false;}p.towerPhase='approach';}
-  else{p.towerPhase='jumpDown';p.jumpAt=t;}
-  const marker=spots.find(s=>s.id==='tower');marker.verb=p.atTower?p.name+' 내려오기':p.name+' 부르기';spark(towerLanding.x,towerLanding.z,1);return p.atTower;},
+  if(p.atTower){p.towerId=id;p.returnTo={x:p.px,z:p.pz};p.walk=petPath(p,pos.approach);if(!p.walk.length&&Math.hypot(p.px-pos.approach.x,p.pz-pos.approach.z)>.18){p.atTower=false;p.towerId=null;return null;}p.towerPhase='approach';}
+  else p.towerPhase='jumpDown';
+  const marker=spots.find(s=>s.id===id);marker.verb=p.atTower?p.name+' 내려오기':p.name+' 부르기';spark(pos.landing.x,pos.landing.z,1);return p.atTower;},
  toggleLamp(){const l=scene.userData.lamp;if(l){lampOn=!lampOn;l.intensity=lampOn?8:0;lampShade.material=color(lampOn?0xefbb80:0xc0a28a,lampOn?.82:0);strength(lampGlow,lampOn?.76:0);strength(lampPool,lampOn?.56:0);spots.find(s=>s.id==='lamp').verb=lampOn?'조명 끄기':'조명 켜기';return lampOn;}},
  react(s){const pink=['flowers','bigtree','extra'].includes(s.id),snowy=s.id==='snowman';
   spark(s.x,s.z,s.id==='tree'?2.8:s.id==='pond'?.16:s.id==='bigtree'?2.25:Math.max(.55,Math.min(s.h,.9)),pink?0xf4b7cc:snowy?0xd5edff:0xf8c77a);
@@ -1682,6 +1721,7 @@ export function lifeItemModel(key,value){
  const q=new T.Group();if(key==='sofa')sofaSocial(q,0,0,value);if(key==='plant')roomPlant(q,0,0,value);if(key==='rug')roomRug(q,0,0,2.45,1.85,value);
  if(key==='bed')bedSocial(q,0,0,value);if(key==='table')roomCoffeeTable(q,value);if(key==='extra')roomExtra(q,value,0,0);if(key==='tower')catTower(q,0,0,value);
  if(key==='garden')gardenNook(q,0,0,value);
+ if(key==='foodBowl'||key==='waterBowl')roomPetDish(q,0,0,value,key==='waterBowl');
  if(key==='wall'){box(q,wallColors[value],0,.87,0,1.5,1.70,.12);wallPattern(q,value,1.5,1.7,.07,.02);box(q,0xa67d73,0,.08,.07,1.5,.15,.09);}
  return q;
 }

@@ -81,7 +81,7 @@ export const SHOP=[
  {id:'lace-ribbon-dress',key:'outfitStyle',value:7,name:'레이스 리본 원피스',icon:'👗',price:210,new:true,series:'v53'}
 ];
 export const LOOK_SHOP_KEYS=['hat','top','outfitStyle','shoe','accessory'];
-export const ROOM_SHOP_KEYS=['sofa','plant','rug','bed','table','extra','tower','wall','garden'];
+export const ROOM_SHOP_KEYS=['sofa','plant','rug','bed','table','extra','tower','tower2','wall','garden'];
 export const SHOP_CATEGORIES=[['all','전체'],['fashion','의류'],['hat','모자·머리 장식'],['shoe','신발'],['accessory','액세서리'],['furniture','가구'],['decor','인테리어'],['plant','화분']];
 export function shopCategory(key){return ['top','outfitStyle'].includes(key)?'fashion':['sofa','bed','table','extra','tower'].includes(key)?'furniture':['rug','wall','garden'].includes(key)?'decor':key;}
 export const saleItems=[...CROPS,...FISH];
@@ -127,7 +127,7 @@ export function safeLife(input,ids=[],now=Date.now()){
  const farmCapacity=p.farmCapacity===9||plots.slice(6).some(Boolean)?9:6,jobStars={};for(const k of Object.keys(JOBS))jobStars[k]=cap(p.jobStars?.[k],3);
  return {farmCapacity,jobStars,coins:Number.isInteger(p.coins)?cap(p.coins):100,owned:[...owned],inventory,plots,job:active,fish,jobAt:Number.isFinite(p.jobAt)?p.jobAt:0,fishAt:Number.isFinite(p.fishAt)?p.fishAt:0,skills,collection,daily};
 }
-export const shopItem=(key,value)=>SHOP.find(i=>i.key===key&&i.value===value);
+export const shopItem=(key,value)=>key==='tower2'?(value>0?SHOP.find(i=>i.key==='tower'&&i.value===value-1):undefined):SHOP.find(i=>i.key===key&&i.value===value);
 export const owns=(life,key,value)=>{const item=shopItem(key,value);return !item||life.owned.includes(item.id);};
 function error(msg,status=400){const e=Error(msg);e.status=status;throw e;}
 export function taskLocation(action,d){
