@@ -655,3 +655,11 @@ html.nyang-standalone #controls{left:14px;right:14px;bottom:15px}
 .social-banner strong{font-size:.82rem;color:#52755d;white-space:normal}
 .social-banner button{font-size:.75rem;min-height:32px;padding:4px 9px}
 @media(orientation:landscape) and (max-height:520px){.social-banner{top:50px;padding:4px 7px}.social-banner button{min-height:27px}}
+
+/* In-world chat stays above the speaking avatar, without intercepting movement. */
+.speech-bubble{position:absolute;left:0;top:0;width:max-content;max-width:min(190px,55vw);padding:8px 12px;background:#fffdf7;color:#4b5d50;border:1px solid #b5c7ad;border-radius:15px;box-shadow:0 4px 10px #324e3d30;font-size:.84rem;line-height:1.35;text-align:center;pointer-events:none;will-change:transform,opacity}
+.speech-bubble span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;white-space:normal}
+.speech-bubble::after{content:"";position:absolute;left:var(--speech-tail,50%);bottom:-5px;width:9px;height:9px;background:inherit;border-right:1px solid #b5c7ad;border-bottom:1px solid #b5c7ad;transform:translateX(-50%) rotate(45deg);border-radius:0 0 2px 0}
+.speech-bubble.speech-mine{background:#eff8e9;border-color:#a7c69e}
+.speech-bubble.speech-mine::after{border-color:#a7c69e}
+@media(max-width:450px){.speech-bubble{max-width:min(160px,48vw);padding:7px 10px;font-size:.79rem}}
