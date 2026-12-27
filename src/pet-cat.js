@@ -41,7 +41,7 @@ export function petCat(id){
  const sh=b(root,0x56504a,0,.008,0,.28,.006,.44);sh.material=new T.MeshStandardMaterial({color:0x5b504b,opacity:.13,transparent:true,depthWrite:false});
  const creamC=new T.Color(cream),patchC=new T.Color(patch);
  // Single rounded chest/body with the coat pattern painted onto its surface.
- shape(rig,fur,(x,y,z,c)=>{
+ const body=shape(rig,fur,(x,y,z,c)=>{
   const bib=smooth(.15,.65,z)*smooth(.12,.62,-y);c.lerp(creamC,bib*.88);
   if(tuxedo)c.lerp(creamC,smooth(.28,.73,z)*smooth(.80,.34,Math.abs(x))*.97);
   if(!coco&&!custom){let strip=(1-smooth(.12,.28,Math.abs(Math.sin(z*6.3))))*smooth(.25,.65,y);c.lerp(patchC,strip*.72);}
@@ -88,16 +88,17 @@ export function petCat(id){
  line(head,0x906866,[[0,-.105,.223],[.036,-.105,.216]],.0038);
  const tail=g(rig,0,.265,-.414);tailMesh(tail,coco,id);
  let t=0;
- function update(dt,{x=0,z=0,yaw=Math.PI,speed=0,interact=0,win=false,elevation=0,eat=0,play=0,careTime=0}={}){
+ function update(dt,{x=0,z=0,yaw=Math.PI,speed=0,interact=0,win=false,elevation=0,eat=0,play=0,careTime=0,sit=false}={}){
   t+=dt;root.position.set(x,elevation,z);root.rotation.y=Math.PI-yaw;
-  const c=Math.sin(t*10),walk=Math.min(1,speed);
+  const c=Math.sin(t*10),walk=Math.min(1,speed),s=sit?1:0;
+  body.rotation.x=-.57*s;body.position.y=.235+.07*s;body.position.z=-.119-.055*s;
   rig.position.y=Math.abs(c)*.013*walk+Math.sin(t*2.3)*.004+play*.075*Math.max(0,Math.sin(careTime*8.5));
   head.rotation.z=.022*Math.sin(t*1.5)+interact*.13+play*Math.sin(careTime*5)*.12;
   head.rotation.x=-interact*.12+.015*Math.sin(t*2.2)+eat*(.71+.05*Math.sin(careTime*14))+play*.09;
   head.rotation.y=play*Math.sin(careTime*5.2)*.13;
-  head.position.y=.414+interact*.024-eat*(.18+.016*Math.sin(careTime*14));
+  head.position.z=.245-.095*s;head.position.y=.414+.09*s+interact*.024-eat*(.18+.016*Math.sin(careTime*14));
   tail.rotation.y=Math.sin(t*(play>0?8:2.2))*(.12+.22*play);tail.rotation.z=Math.sin(t*2.4)*.08+(win?.14:0)+play*.13;
-  for(let i=0;i<4;i++)legs[i].rotation.x=Math.sin(t*9+(i%2?Math.PI:0)+(i>1?Math.PI:0))*walk*.37+(i<2?-.10*eat-.53*play*Math.max(0,Math.sin(careTime*8.5+i*Math.PI)):0);
+  for(let i=0;i<4;i++){legs[i].position.y=.166-(i>1?.065:.015)*s;legs[i].position.z=(i<2?.13:-.275)+(i<2?.025:.075)*s;legs[i].rotation.x=(i>1?-.70:0)*s+Math.sin(t*9+(i%2?Math.PI:0)+(i>1?Math.PI:0))*walk*.37+(i<2?-.10*eat-.53*play*Math.max(0,Math.sin(careTime*8.5+i*Math.PI)):0);}
   const blink=t%4.4;for(const e of eyes)e.scale.y=eat>.5?.16:win?.09:blink<.12?Math.max(.07,Math.abs(blink-.06)/.06):1;
  }
  return {root,update};

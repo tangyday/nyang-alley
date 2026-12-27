@@ -19,8 +19,8 @@ export const JOBS={
  shop:{title:'진열 정리',icon:'🛍️',x:0,z:-3.6,range:2.0,pay:24,steps:[['모자 진열',['비니','베레모','화관']],['가구 진열',['소파','탁자','책장']],['화분 진열',['꽃 화분','버섯 화분','딸기 화분']]]}
 };
 export const PLOTS=[{x:-3.4,z:-.25},{x:0,z:-.25},{x:3.4,z:-.25}];
-export const CROPS=[{id:'strawberry',name:'딸기',icon:'🍓',grow:35000,price:14},{id:'tomato',name:'토마토',icon:'🍅',grow:50000,price:19},{id:'peach',name:'복숭아',icon:'🍑',grow:70000,price:28}];
-export const FISH=[{id:'minnow',name:'작은 피라미',icon:'🐟',price:18},{id:'crucian',name:'붕어',icon:'🐠',price:26},{id:'goldfish',name:'금빛 물고기',icon:'🐡',price:42}];
+export const CROPS=[{id:'strawberry',name:'딸기',icon:'🍓',grow:35000,price:14},{id:'tomato',name:'토마토',icon:'🍅',grow:50000,price:19},{id:'peach',name:'복숭아',icon:'🍑',grow:70000,price:28},{id:'blueberry',name:'블루베리',icon:'🫐',grow:80000,price:33,level:2},{id:'honey-melon',name:'꿀 멜론',icon:'🍈',grow:95000,price:42,level:3}];
+export const FISH=[{id:'minnow',name:'작은 피라미',icon:'🐟',price:18},{id:'crucian',name:'붕어',icon:'🐠',price:26},{id:'goldfish',name:'금빛 물고기',icon:'🐡',price:42},{id:'pink-koi',name:'꽃빛 비단잉어',icon:'🐠',price:65,level:2},{id:'moon-fish',name:'달빛 물고기',icon:'🐟',price:105,level:3}];
 export const FISH_SPOT={x:0,z:1.7,range:1.65};
 export const MARKET_SPOT={x:0,z:-3.6,range:2};
 export const SHOP=[
@@ -65,24 +65,53 @@ export const SHOP=[
  {id:'mint-wall',key:'wall',value:7,name:'민트 스트라이프 벽지',icon:'🌿',price:90,new:true},
  {id:'pearl-hairpin',key:'hat',value:10,name:'진주 머리핀',icon:'📎',price:45,new:true},
  {id:'ribbon-headband',key:'hat',value:11,name:'리본 머리띠',icon:'🎀',price:65,new:true},
- {id:'cat-ear-headband',key:'hat',value:12,name:'고양이 귀 머리띠',icon:'🐱',price:80,new:true}
+ {id:'cat-ear-headband',key:'hat',value:12,name:'고양이 귀 머리띠',icon:'🐱',price:80,new:true},
+ {id:'garden-rose',key:'garden',value:1,name:'장미빛 미니 정원',icon:'🌷',price:320},
+ {id:'garden-herb',key:'garden',value:2,name:'초록 허브 정원',icon:'🌿',price:320}
 ];
 export const LOOK_SHOP_KEYS=['hat','top','outfitStyle','shoe','accessory'];
-export const ROOM_SHOP_KEYS=['sofa','plant','rug','bed','table','extra','tower','wall'];
+export const ROOM_SHOP_KEYS=['sofa','plant','rug','bed','table','extra','tower','wall','garden'];
 export const SHOP_CATEGORIES=[['all','전체'],['fashion','의류'],['hat','모자·머리 장식'],['shoe','신발'],['accessory','액세서리'],['furniture','가구'],['decor','인테리어'],['plant','화분']];
-export function shopCategory(key){return ['top','outfitStyle'].includes(key)?'fashion':['sofa','bed','table','extra','tower'].includes(key)?'furniture':['rug','wall'].includes(key)?'decor':key;}
+export function shopCategory(key){return ['top','outfitStyle'].includes(key)?'fashion':['sofa','bed','table','extra','tower'].includes(key)?'furniture':['rug','wall','garden'].includes(key)?'decor':key;}
 export const saleItems=[...CROPS,...FISH];
 const cap=(n,max=999999)=>Number.isInteger(n)?Math.max(0,Math.min(max,n)):0;
 const valid=(list,id)=>list.some(o=>o.id===id);
 function legacyIds(ids){return SHOP.filter(item=>item.legacy&&legacyUnlocked(REWARDS.find(r=>r.id===item.legacy),ids||[])).map(item=>item.id)}
-export function safeLife(input,ids=[]){
+// Calendar days are shared by guest and account players, reset at Korean midnight.
+export const lifeDay=(now=Date.now())=>new Date(now+9*3600000).toISOString().slice(0,10);
+const dayIndex=day=>Math.floor(Date.parse(day+'T00:00:00Z')/86400000);
+export function dailyTasks(day=lifeDay()){
+ const d=dayIndex(day),jobs=Object.keys(JOBS),area=jobs[((d%jobs.length)+jobs.length)%jobs.length];
+ const residents=['코코','나나','모모','루루','별이'];
+ return [
+  {id:'job',area,icon:JOBS[area].icon,resident:residents[d%5],label:AREA_INFO[area].name+'에서 '+JOBS[area].title+' '+(1+d%2)+'회',target:1+d%2,reward:35+10*(d%2)},
+  {id:'fish',area:'lake',icon:'🎣',resident:residents[(d+1)%5],label:'물고기 '+(2+d%2)+'마리 낚기',target:2+d%2,reward:40+10*(d%2)},
+  {id:'farm',area:'farm',icon:'🌱',resident:residents[(d+2)%5],label:'텃밭에서 열매 '+(1+(d+1)%2)+'번 수확하기',target:1+(d+1)%2,reward:35+10*((d+1)%2)}
+ ];
+}
+export function dailyOffers(day=lifeDay()){
+ const d=dayIndex(day),eligible=SHOP.filter(i=>!i.legacy);
+ const start=((d*5)%eligible.length+eligible.length)%eligible.length;
+ return Array.from({length:6},(_,i)=>eligible[(start+i)%eligible.length].id);
+}
+export function itemPrice(item,now=Date.now()){return dailyOffers(lifeDay(now)).includes(item.id)?Math.max(1,Math.floor(item.price*.9)):item.price;}
+export function villageWeather(day=lifeDay(),area='forest'){const d=dayIndex(day);if(area==='snow')return '눈';if(['home','cafe','shop'].includes(area))return '실내';return ['맑음','구름','산들바람','보슬비'][(d+Math.max(0,AREAS.indexOf(area)))%4];}
+export const skillLevel=x=>x>=8?3:x>=3?2:1;
+export const skillNames={farm:'농장',fish:'낚시',cafe:'카페',work:'마을 일'};
+export function jobPay(j,skill,day=lifeDay()){return j.pay+(skillLevel(skill)-1)*5+(dayIndex(day)%4===0?5:0);}
+export function safeLife(input,ids=[],now=Date.now()){
  const p=input&&typeof input==='object'?input:{},owned=new Set([...legacyIds(ids),...(Array.isArray(p.owned)?p.owned.filter(id=>valid(SHOP,id)):[])]);
  const inventory={};for(const item of saleItems)inventory[item.id]=cap(p.inventory?.[item.id],999);
  const plots=PLOTS.map((_,i)=>{const q=p.plots?.[i];return q&&valid(CROPS,q.crop)&&Number.isFinite(q.readyAt)&&q.readyAt>0?{crop:q.crop,readyAt:q.readyAt}:null});
  const job=p.job,j=job&&JOBS[job.area],step=job?.step;
  const active=j&&Number.isFinite(job.started)&&Number.isFinite(job.nextAt)&&Array.isArray(job.order)&&job.order.length===3&&job.order.every((n,i)=>Number.isInteger(n)&&n>=0&&n<j.steps[i][1].length)&&Number.isInteger(step)&&step>=0&&step<3?{area:job.area,order:[...job.order],step,started:job.started,nextAt:job.nextAt}:null;
  const fish=p.fish&&Number.isFinite(p.fish.readyAt)&&Number.isFinite(p.fish.started)&&valid(FISH,p.fish.type)?{started:p.fish.started,readyAt:p.fish.readyAt,type:p.fish.type}:null;
- return {coins:Number.isInteger(p.coins)?cap(p.coins):100,owned:[...owned],inventory,plots,job:active,fish,jobAt:Number.isFinite(p.jobAt)?p.jobAt:0,fishAt:Number.isFinite(p.fishAt)?p.fishAt:0};
+ const day=lifeDay(now),daily={day,progress:{},claimed:[]},skills={},collection={};
+ for(const k of Object.keys(skillNames))skills[k]=cap(p.skills?.[k],99999);
+ for(const i of saleItems)collection[i.id]=Math.max(inventory[i.id],cap(p.collection?.[i.id],99999));
+ for(const q of dailyTasks(day))daily.progress[q.id]=p.daily?.day===day?cap(p.daily.progress?.[q.id],q.target):0;
+ if(p.daily?.day===day&&Array.isArray(p.daily.claimed))daily.claimed=[...new Set(p.daily.claimed.filter(id=>dailyTasks(day).some(q=>q.id===id&&daily.progress[id]>=q.target)))];
+ return {coins:Number.isInteger(p.coins)?cap(p.coins):100,owned:[...owned],inventory,plots,job:active,fish,jobAt:Number.isFinite(p.jobAt)?p.jobAt:0,fishAt:Number.isFinite(p.fishAt)?p.fishAt:0,skills,collection,daily};
 }
 export const shopItem=(key,value)=>SHOP.find(i=>i.key===key&&i.value===value);
 export const owns=(life,key,value)=>{const item=shopItem(key,value);return !item||life.owned.includes(item.id);};
@@ -96,8 +125,11 @@ export function taskLocation(action,d){
  return null;
 }
 export function actLife(input,ids,action,d={},now=Date.now(),rand=Math.random){
- const s=safeLife(input,ids);let message='',earned=0;
+ const s=safeLife(input,ids,now);let message='',earned=0;
  const credit=n=>{s.coins=Math.min(999999,s.coins+n);earned=n;};
+ const add=(type,area)=>{const q=dailyTasks(s.daily.day).find(q=>q.id===type&&q.area===area);if(q)s.daily.progress[q.id]=Math.min(q.target,s.daily.progress[q.id]+1);};
+ const xp=key=>{s.skills[key]=Math.min(99999,s.skills[key]+1);};
+ const collect=(id,n)=>{s.collection[id]=Math.min(99999,s.collection[id]+n);};
  if(action==='job-start'){
   const j=JOBS[d.area];if(!j)error('일거리를 확인해 주세요.');if(now-s.jobAt<1800)error('잠깐 쉬었다 다시 해 주세요.',429);
   if(!s.job||s.job.area!==d.area||now-s.job.started>300000)s.job={area:d.area,order:j.steps.map(a=>Math.floor(rand()*a[1].length)),step:0,started:now,nextAt:now+250};
@@ -106,27 +138,31 @@ export function actLife(input,ids,action,d={},now=Date.now(),rand=Math.random){
   const j=JOBS[d.area],q=s.job;if(!j||!q||q.area!==d.area||now-q.started>300000)error('새 일거리를 시작해 주세요.');
   if(now<q.nextAt)error('잠깐 기다려 주세요.',429);
   if(!Number.isInteger(d.choice)||d.choice!==q.order[q.step])error('주문서를 다시 확인해 주세요.');
-  q.step++;q.nextAt=now+250;if(q.step===3){s.job=null;s.jobAt=now;credit(j.pay);message='일을 마쳤어요! +'+j.pay+' 코인';}else message='잘했어요! 다음 차례예요.';
+  q.step++;q.nextAt=now+250;if(q.step===3){s.job=null;s.jobAt=now;const key=d.area==='cafe'?'cafe':'work',bonus=d.area==='cafe'&&d.friendShift===true?8:0;credit(jobPay(j,s.skills[key],s.daily.day)+bonus);xp(key);add('job',d.area);message='일을 마쳤어요! +'+earned+' 코인'+(bonus?' · 친구와 함께 일하기 보너스!':'');}else message='잘했어요! 다음 차례예요.';
  }else if(action==='plant'){
   const i=d.plot,crop=CROPS.find(c=>c.id===d.crop);if(!Number.isInteger(i)||!PLOTS[i]||!crop)error('씨앗과 밭을 골라 주세요.');
+  if(skillLevel(s.skills.farm)<(crop.level||1))error('농장 숙련도를 올리면 이 씨앗을 심을 수 있어요.');
   if(s.plots[i])error('이미 씨앗을 심었어요.');s.plots[i]={crop:crop.id,readyAt:now+crop.grow};message=crop.name+' 씨앗을 심었어요.';
  }else if(action==='harvest'){
   const i=d.plot,q=s.plots[i],crop=CROPS.find(c=>c.id===q?.crop);if(!Number.isInteger(i)||!crop)error('먼저 씨앗을 심어 주세요.');
   if(q.readyAt>now)error('열매가 아직 자라는 중이에요.');if(s.inventory[crop.id]>996)error('가방이 가득 찼어요. 먼저 판매해 주세요.');
-  s.inventory[crop.id]+=3;s.plots[i]=null;message=crop.name+' 3개를 수확했어요!';
+  s.inventory[crop.id]+=3;collect(crop.id,3);xp('farm');add('farm','farm');s.plots[i]=null;message=crop.name+' 3개를 수확했어요!';
  }else if(action==='fish-start'){
   if(s.fish&&now-s.fish.started<300000){message='입질을 기다려 주세요.';}
-  else {if(now-s.fishAt<1800)error('잠깐 쉬었다 낚싯대를 던져 주세요.',429);const f=rand();s.fish={type:FISH[f<.55?0:f<.9?1:2].id,started:now,readyAt:now+4000+Math.floor(rand()*3500)};message='낚싯대를 던졌어요!';}
+  else {if(now-s.fishAt<1800)error('잠깐 쉬었다 낚싯대를 던져 주세요.',429);const f=rand(),lv=skillLevel(s.skills.fish),type=f<.035&&lv>=3?4:f<.13&&lv>=2?3:f<.46?0:f<.85?1:2;s.fish={type:FISH[type].id,started:now,readyAt:now+4000+Math.floor(rand()*3500)};message='낚싯대를 던졌어요!';}
  }else if(action==='fish-catch'){
   const q=s.fish,f=FISH.find(f=>f.id===q?.type);if(!f||now-q.started>300000)error('낚싯대를 다시 던져 주세요.');
-  if(now<q.readyAt)error('아직 입질이 오지 않았어요.');if(s.inventory[f.id]>=999)error('가방에 자리가 없어요.');
-  s.fish=null;s.fishAt=now;s.inventory[f.id]++;message=f.name+'을(를) 낚았어요!';
+  if(now<q.readyAt)error('아직 입질이 오지 않았어요.');
+  if(now>q.readyAt+8500){s.fish=null;s.fishAt=0;message='물고기가 살짝 도망갔어요. 다시 도전해 봐요!';}
+  else{if(s.inventory[f.id]>=999)error('가방에 자리가 없어요.');s.fish=null;s.fishAt=now;s.inventory[f.id]++;const first=!s.collection[f.id];collect(f.id,1);xp('fish');add('fish','lake');message=f.name+'을(를) 낚았어요!'+(first?' · 새 도감 기록!':'');}
  }else if(action==='sell'){
   const f=saleItems.find(f=>f.id===d.id),n=d.qty;if(!f||!Number.isInteger(n)||n<1||n>s.inventory[f.id])error('판매할 물건을 확인해 주세요.');
   s.inventory[f.id]-=n;credit(n*f.price);message=f.name+' '+n+'개 판매! +'+earned+' 코인';
  }else if(action==='buy'){
   const item=SHOP.find(i=>i.id===d.id);if(!item)error('아이템을 찾을 수 없어요.');if(s.owned.includes(item.id))error('이미 가지고 있는 아이템이에요.');
-  if(s.coins<item.price)error('코인이 부족해요.');s.coins-=item.price;s.owned.push(item.id);message=item.name+' 구매 완료!';
+  const price=itemPrice(item,now);if(s.coins<price)error('코인이 부족해요.');s.coins-=price;s.owned.push(item.id);message=item.name+' 구매 완료!';
+ }else if(action==='daily-claim'){
+  const q=dailyTasks(s.daily.day).find(q=>q.id===d.id);if(!q||s.daily.progress[q.id]<q.target)error('부탁을 먼저 완료해 주세요.');if(s.daily.claimed.includes(q.id))error('이미 받은 보상이에요.');s.daily.claimed.push(q.id);credit(q.reward);message=q.resident+'의 감사 선물! +'+earned+' 코인';
  }else if(action!=='state')error('지원하지 않는 생활 활동이에요.');
  return {life:s,message,earned};
 }

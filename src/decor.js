@@ -14,6 +14,7 @@ export const rugNames=[...decorNames,'구름 카펫','꽃잎 카펫','발바닥 
 export const bedNames=[...decorNames,'딸기 퀼트 침구','하늘 구름 침구'];
 export const towerNames=['포근한 원목','크림 스텝','분홍 고양이집','구름 캣타워','나무 요정 캣타워'];
 export const plantNames=['놓지 않기','몬스테라','꽃 화분','버섯 정원 화분','딸기 화분','라벤더 한 다발','해바라기 화분','작은 분재'];
+export const gardenNames=['놓지 않기','장미빛 미니 정원','초록 허브 정원'];
 export const treeNames=['놓지 않기','크리스마스 트리','눈꽃 미니 트리'];
 export const petNames=['코코','나나','턱시도 고양이','회색 고양이','시바견','하얀 강아지'];
 export const petTypes=['coco','nana','tuxedo','gray','shiba','white-dog'];
@@ -31,7 +32,7 @@ export const roomRestSlots={
 export function safeRoom(value){
  const p=value&&typeof value==='object'?value:{};
  const pick=(k,max,fallback=0)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:fallback;
- return {sofa:pick('sofa',sofaColors.length-1),table:pick('table',tableNames.length-1),extra:pick('extra',extraNames.length-1),wall:pick('wall',wallColors.length-1),floor:pick('floor',floorColors.length-1),rug:pick('rug',rugColors.length-1),bed:pick('bed',bedColors.length-1),tower:pick('tower',towerNames.length-1),plant:pick('plant',plantNames.length-1),tree:pick('tree',treeNames.length-1),pet1:pick('pet1',petTypes.length-1),pet2:pick('pet2',petTypes.length-1,1)};
+ return {sofa:pick('sofa',sofaColors.length-1),table:pick('table',tableNames.length-1),extra:pick('extra',extraNames.length-1),wall:pick('wall',wallColors.length-1),floor:pick('floor',floorColors.length-1),rug:pick('rug',rugColors.length-1),bed:pick('bed',bedColors.length-1),tower:pick('tower',towerNames.length-1),plant:pick('plant',plantNames.length-1),tree:pick('tree',treeNames.length-1),garden:pick('garden',gardenNames.length-1),pet1:pick('pet1',petTypes.length-1),pet2:pick('pet2',petTypes.length-1,1)};
 }
 export const roomKey=v=>JSON.stringify(safeRoom(v));
 

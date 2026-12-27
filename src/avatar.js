@@ -365,7 +365,7 @@ export function avatar(input){
    ball(leg,skin,0,-.482,.057,.068,.035,.064);
    const ribbon1=ball(leg,shade(shoe,.77),-.035,-.473,.139,.039,.018,.027);ribbon1.rotation.z=.3;
    const ribbon2=ball(leg,shade(shoe,.77),.035,-.473,.139,.039,.018,.027);ribbon2.rotation.z=-.3;
-   ball(leg,shade(shoe,.7),0,-.473,.14,.017,.017,.021);
+   ball(leg,0xf2d7aa,0,-.473,.14,.018,.017,.021);
   }else if(L.shoe===6){ // soft sandals, open toes and straps
    ball(leg,skin,0,-.524,.067,.099,.051,.134);box(leg,shade(shoe,.74),0,-.560,.066,.207,.034,.266);
    box(leg,shoe,0,-.472,.125,.181,.029,.050);const strap=box(leg,shoe,0,-.464,.018,.165,.029,.053);strap.rotation.z=.14;box(leg,0xe2bf86,side*.06,-.445,.024,.033,.014,.032);
@@ -436,7 +436,7 @@ export function avatar(input){
   // Cafe apron: curved cream bib, chest pocket, waist and neck straps.
   const ap=0xd8bf9f;
   patch(ap,[[-.155,.71],[.155,.71],[.15,.91],[.113,1.036],[-.113,1.036],[-.15,.91]],.014);
-  roundedPatch(0xffead0,.075,.86,.095,.065,.024);
+  roundedPatch(0xffead0,.075,.86,.095,.065,.024);for(let k=0;k<5;k++){const a=k*Math.PI*2/5;const x=.075+Math.cos(a)*.014,y=.86+Math.sin(a)*.014;ball(body,0xdca7a2,x,y,surf(y,x)+.032,.011,.011,.004);}ball(body,0xf4c981,.075,.86,surf(.86,.075)+.045,.007,.007,.005);
   for(const d of [-1,1]){patch(ap,[[d*.083,1.034],[d*.12,1.034],[d*.088,1.15],[d*.06,1.15]],.012);seam(shade(ap,.9),[[d*.15,.73],[d*.149,.89]],.004);}
   seam(shade(ap,.78),[[-.145,.755],[0,.755],[.145,.755]],.004);
  }else if(L.top===6){
@@ -616,7 +616,7 @@ export function avatar(input){
   const leather=0xb58e72;line(body,0x9c7358,[[-.18,1.11,.119],[-.10,1.015,.186],[.05,.88,.194],[.23,.75,.119]],.020);
   const bag=box(body,leather,.235,.72,.096,.213,.194,.116);bag.rotation.z=.13;
   const flap=box(body,0xe5c294,.24,.773,.158,.213,.062,.028);flap.rotation.z=.13;
-  ball(body,0xf8d58a,.245,.754,.178,.022,.022,.012);
+  ball(body,0xf8d58a,.245,.754,.178,.022,.022,.012);for(let i=0;i<4;i++)ball(body,0xf2d8b7,.166+i*.043,.66+i*.005,.157,.016,.006,.005);
  }else if(L.accessory===2){
   line(body,0xcaa978,[[-.092,1.18,.078],[-.073,1.13,.123],[0,1.080,.156],[.073,1.13,.123],[.092,1.18,.078]],.008);
   const b1=ball(body,0xe6a1a8,-.028,1.082,.169,.036,.018,.010);b1.rotation.z=.35;
@@ -627,6 +627,7 @@ export function avatar(input){
   const tote=box(arm,tone,-.051,-.49,.021,.222,.206,.111);
   for(const d of [-1,1])line(arm,0xa4805a,[[-.13,-.40,.021+d*.036],[-.094,-.318,.021+d*.036],[-.02,-.32,.021+d*.036],[.028,-.40,.021+d*.036]],.012);
   const pocket=box(arm,0xf1d8af,-.051,-.49,.082,.128,.084,.014);
+  for(let k=0;k<5;k++){const a=k*Math.PI*2/5;ball(arm,0xe7acb1,-.051+Math.cos(a)*.015,-.49+Math.sin(a)*.015,.095,.012,.012,.004);}ball(arm,0xe7bd78,-.051,-.49,.10,.009,.009,.006);
  }
  // A small ceramic cup follows the right hand while seated. Its group is
  // kept vertical independently from the arm; the sip tilts it briefly.

@@ -2,7 +2,7 @@ import {AREA_INFO,AREAS,JOBS,PLOTS,CROPS,FISH_SPOT} from './life.js';
 import * as T from './vendor/three.module.min.js';
 import {makeHero} from './classic-hero.js';
 import {petModel} from './pet-cat.js';
-import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,roomRestSlots,cafeRestSlots} from './decor.js';
+import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomRestSlots,cafeRestSlots} from './decor.js';
 
 export {T};
 const gBox=new T.BoxGeometry(1,1,1), gBall=new T.SphereGeometry(.5,16,10), gCone=new T.ConeGeometry(.5,1,12), gRound=new T.CylinderGeometry(.5,.5,1,12), gRing=new T.TorusGeometry(.5,.082,6,20);
@@ -1066,7 +1066,8 @@ function wallPattern(p,style,w,h,z,y=0){
 }
 function bedSocial(p,x,z,style){
  const bed=group(p,x,0,z);cushion(bed,style===7?0xa9b2c9:0xa98176,0,.30,0,2.55,.45,2.65);cushion(bed,0xf2ddc6,0,.58,0,2.45,.29,2.5);cushion(bed,bedColors[style],0,.76,.36,2.46,.16,1.54);
- for(const d of [-1,1])cushion(bed,0xffeee0,d*.62,.82,-.86,1.10,.20,.56);
+ for(const d of [-1,1]){cushion(bed,0xffeee0,d*.62,.82,-.86,1.10,.20,.56);for(let i=0;i<5;i++)ball(bed,0xe8c2ac,d*.62+(i-2)*.14,.88,-.60,.04,.015,.018);}
+ for(const z1 of [-.32,1.01])for(let i=0;i<9;i++)ball(bed,new T.Color(bedColors[style]).lerp(new T.Color(0xffefe1),.38).getHex(),(i-4)*.245,.85,z1,.075,.012,.020);
  if(style===6){for(let i=0;i<5;i++)for(let j=0;j<3;j++){const xx=(i-2)*.46,zz=(j-1)*.44+.37;cushion(bed,(i+j)%2?0xe8b2bc:0xf2d0d1,xx,.85,zz,.43,.025,.41);if((i+j)%2===0){ball(bed,0xbd7c85,xx,.872,zz,.14,.035,.16);for(let k=0;k<3;k++)ball(bed,0xf4e4ae,xx+(k-1)*.03,.891,zz,.018,.014,.018);ball(bed,0x8da285,xx,.875,zz-.075,.13,.025,.05);}}
  }else if(style===7){for(let i=0;i<4;i++){let xx=(i%2?1:-1)*.65,zz=(i<2?-.07:.78);for(let j=0;j<3;j++)ball(bed,0xf0eee0,xx+(j-1)*.16,.856,zz,.23,.028,.20+(j===1?.11:0));}}
  return bed;
@@ -1077,6 +1078,11 @@ function sofaSocial(p,x,z,style=0){
  if(style===10){for(let i=0;i<5;i++){const xx=(i-2)*.52;ball(q,tone,xx,1.04+(i%2)*.10,-.39,.75,.95+(i%2)*.04,.42);}cushion(q,tone,0,.75,-.39,2.70,.27,.39);}
  else cushion(q,tone,0,1.03,-.40,2.80,.88,.31);
  for(const d of [-1,1]){cushion(q,arms,d*1.34,.73,0,.32,.55,1.13);cushion(q,style===10?0xe7edf2:style===9?0xf0d5d9:0xf5d8cc,d*.62,.77,.04,1.17,.18,.88);}
+ // Piping and little embroidered stitches add soft textile detail.
+ for(const side of [-1,1]){
+  bend(q,new T.Color(tone).lerp(new T.Color(0xffefdb),.36).getHex(),[side*.09,.862,.48],[side*1.14,.862,.48],.016);
+  for(let i=0;i<6;i++)ball(q,new T.Color(tone).lerp(new T.Color(0xfff3e7),.26).getHex(),side*(.21+i*.16),.84,.49,.052,.013,.018);
+ }
  // Cushions tucked away from the two sitting positions.
  for(const [dx,c] of [[-1.03,0x91b29b],[1.03,0xe9c183]]){const p1=cushion(q,style===6?0xf5dfaa:style===9?0xf4d7e0:style===10?0xdce8f4:c,dx,1.09,-.21,.42,.43,.17);p1.rotation.z=dx*.17;if(style===6){const detail=star(q,dx,1.09,-.107,.12);detail.rotation.z=dx*.17;}if(style===9){const h=heart(q,0xbe8798,dx,1.10,-.105,.32);h.rotation.z=dx*.15;}if(style===10){for(let i=0;i<3;i++)ball(q,0xf4eee7,dx+(i-1)*.10,1.10,-.092,.14,.13+(i===1?.08:0),.045);}}
  for(const d of [-1,1])for(const v of [-1,1])round(q,wood,d*1.29,.13,v*.39,.13,.27,.13);
@@ -1145,7 +1151,8 @@ function catTower(p,x,z,style=0){
  return q;
 }
 function roomPlant(p,x,z,style){
- const q=group(p,x,0,z);round(q,style===1?0xb47e60:style===3?0xa3b98b:0xe7c5b4,0,.26,0,.58,.52,.58);round(q,0x745b48,0,.53,0,.54,.07,.54);
+ const q=group(p,x,0,z);if(!style)return q;const glaze=style===1?0xb47e60:style===3?0xa3b98b:0xe7c5b4;
+ round(q,glaze,0,.26,0,.58,.52,.58);round(q,0x745b48,0,.53,0,.54,.07,.54);round(q,new T.Color(glaze).lerp(new T.Color(0xffedce),.38).getHex(),0,.47,0,.64,.105,.64);round(q,0xf3e2c9,0,.075,0,.64,.065,.64);ball(q,0xf9ecdd,0,.24,.285,.10,.09,.021);for(const a of [-.065,0,.065])ball(q,0xf9ecdd,a,.315,.28,.045,.041,.018);
  if(style===5){for(let i=0;i<7;i++){const a=i*2.399,xx=Math.cos(a)*.23,zz=Math.sin(a)*.23,y=.92+(i%3)*.17;bend(q,0x749766,[0,.50,0],[xx,y,zz],.018);for(let n=0;n<5;n++)ball(q,[0xa38ac4,0xb79cd6,0xd2b7dc][i%3],xx, y-.06+n*.045,zz,.11,.075,.11);ball(q,0x83a77a,xx*.55,.72,zz*.55,.23,.08,.15);}return q;}
  if(style===6){for(const [xx,zz,y] of [[-.22,.09,1.05],[.21,-.09,1.19],[.13,.23,.97]]){bend(q,0x71976a,[0,.50,0],[xx,y,zz],.025);const f=flowerMotif(q,xx,y,zz,.45,0xe8b554,0x936c44);f.rotation.x=1.25;ball(q,0x8cab74,xx*.66,.79,zz+.06,.27,.12,.16);}return q;}
  if(style===7){bend(q,0x99714f,[0,.51,0],[-.10,.85,.02],.065);bend(q,0x987454,[-.10,.85,.02],[.12,1.13,0],.052);for(const [xx,y,zz,w] of [[-.25,.89,.06,.53],[.23,1.04,-.08,.55],[.06,1.29,0,.52]]){bend(q,0x987454,[0,.8,0],[xx,y,zz],.037);ball(q,0x82a779,xx,y,zz,w,.27,.40);ball(q,0x91ba82,xx-.08,y+.08,zz+.04,w*.65,.23,.26);}return q;}
@@ -1153,6 +1160,15 @@ function roomPlant(p,x,z,style){
  if(style===3){for(const [xx,zz,h,tone] of [[-.18,.06,.33,0xd99088],[.16,-.10,.50,0x89b7a0],[.17,.17,.23,0xe6bc76]]){round(q,0xf7e4c9,xx,.53+h/2,zz,.12,h,.12);ball(q,tone,xx,.53+h,zz,.32,.19,.30);for(let i=0;i<3;i++)ball(q,0xffefda,xx+(i-1)*.06,.53+h+.073,zz+Math.cos(i*2)*.055,.045,.024,.045);}return q;}
 
  for(let i=0;i<7;i++){const a=i*Math.PI*2/7,xx=Math.cos(a)*.46,zz=Math.sin(a)*.41,h=style===1?1.05+(i%3)*.19:.89+(i%3)*.13;bend(q,0x61875e,[0,.49,0],[xx,h,zz],.026);const leaf=ball(q,style===1?(i%2?0x528264:0x739c70):0x73a37b,xx,h,zz,.47,.13,.29);leaf.rotation.y=-a;leaf.rotation.z=.25*Math.cos(a);if(style===2){for(let j=0;j<5;j++){const b=j*Math.PI*2/5;ball(q,i%2?0xe8afbd:0xffdd9c,xx+Math.cos(b)*.10,h+.10+Math.sin(b)*.09,zz,.16,.16,.14);}ball(q,0xf2c66b,xx,h+.10,zz+.04,.105,.105,.13);}}
+}
+function gardenNook(scene,x,z,style){
+ if(!style)return;const q=group(scene,x,0,z),tone=style===1?0xd7abb3:0x9fba9a;
+ cushion(q,0xc9b098,0,.075,0,2.55,.13,1.60);cushion(q,tone,0,.18,0,2.35,.11,1.40);
+ for(const [id,xx,zz,scale] of (style===1?[[2,-.78,-.26,.82],[6,.66,-.22,.68],[4,0,.28,.64]]:[[1,-.76,-.27,.72],[7,.70,-.20,.84],[5,0,.27,.70]])){
+  const pot=group(q,xx,.22,zz);pot.scale.setScalar(scale);roomPlant(pot,0,0,id);
+ }
+ for(const a of [-1,1]){round(q,0xbfa185,a*1.05,.40,.58,.10,.36,.10);ball(q,0xf6d7aa,a*1.05,.62,.58,.22,.22,.22,.22);}
+ return q;
 }
 // Lightweight props are created once per pet on first use, reused between care actions.
 function petBowl(scene,isDog){
@@ -1180,7 +1196,7 @@ export function makeSocialWorld(kind,roomInput){
  const hemi=new T.HemisphereLight(0xfff0d8,0x9aa9b7,1.65);
  scene.add(sun,hemi);const fill=new T.DirectionalLight(0xe0ecff,.64);fill.position.set(6,5,-7);scene.add(fill);
  const winter=kind==='snow',inside=kind==='home',rose=kind==='cherry',obstacles=[],spots=[],pets=[],effects=[],treeBulbs=[],treasureModels=new Map(),cropModels=[];
- let fishingProp=null,fishingState=null,treeGlow=null,treePool=null,treeLight=null,treeOn=false,lampShade=null,lampGlow=null,lampPool=null,lampOn=true,rippleRings=[],ripplesAt=-100,towerPet=null,motions=new Map();
+ let fishingProp=null,fishingState=null,treeGlow=null,treePool=null,treeLight=null,treeOn=false,lampShade=null,lampGlow=null,lampPool=null,lampOn=true,rippleRings=[],ripplesAt=-100,towerPet=null,motions=new Map(),portalEffects=[];
  const hue=inside?0xe1c4ae:winter?0x9eb7dc:rose?0xf0bfcc:0x9fc9bf;
  scene.background=new T.Color(hue);scene.fog=new T.FogExp2(hue,inside?.017:.026);
  scene.userData.sky=inside?['#eee1cf','#e4bdab']:winter?['#718bb6','#c2d6e8']:rose?['#efb9ce','#f9e3d5']:['#afd2c7','#e6e8c7'];
@@ -1241,10 +1257,7 @@ export function makeSocialWorld(kind,roomInput){
   // Dogs never climb the tower; when both slots are dogs it is inspect-only.
   towerPet=pets.find(p=>p.id==='nana'&&!p.isDog)||pets.find(p=>!p.isDog)||null;
   if(towerPet)spots.find(s=>s.id==='tower').verb=towerPet.name+' 부르기';
-  cushion(scene,0x9a7569,.60,1.22,-6.55,1.48,2.40,.20);
-  cushion(scene,0x7da998,.60,1.18,-6.40,1.21,2.13,.17);
-  ball(scene,gold,1.03,.97,-6.27,.1,.1,.08);
-  spot('forest','마을로 나가기',.60,-5.82,2.48,1.6);
+  if(room.garden){gardenNook(scene,5.15,4.1,room.garden);obstacle(5.15,4.1,1.0);spot('garden',gardenNames[room.garden],5.15,4.1,1.08,1.65,'구경하기');}
   scene.userData.lamp=lamp;
  }else if(['cafe','farm','lake','shop'].includes(kind)){
   const board=(x,z,tone)=>{const q=group(scene,x,0,z);round(q,0xa67f65,-.32,.67,0,.10,1.25,.10);round(q,0xa67f65,.32,.67,0,.10,1.25,.10);cushion(q,tone,0,1.08,0,1.05,.65,.12);star(q,0,1.16,.10,.26);return q;};
@@ -1345,8 +1358,7 @@ export function makeSocialWorld(kind,roomInput){
    board(5.8,3.55,0xe5c39b);spot('sell:lake','물고기 판매대',5.8,3.55,1.5,1.65,'판매하기');
    for(const x of [-6.5,6.5]){woodlandTree(scene,x,3,.8,1);petalBed(scene,x,1.95,false,.8);}
   }
-  socialGate(scene,-3.5,4.9,0x7da69c,'forest');spot('forest','숲속마을로 이동',-3.5,4.9,2.3,1.4);
-  socialGate(scene,3.5,4.9,0xd1a774,'cherry');spot('home','내 집으로 이동',3.5,4.9,2.3,1.4);
+
  }else{
   if(winter){
    snowyGround(scene,0);plazaDecor(scene,obstacles);
@@ -1359,7 +1371,7 @@ export function makeSocialWorld(kind,roomInput){
    spot('tree','별빛 트리',.15,-1.45,3.8,1.95,'불 켜기');spot('snowman','눈사람',4.9,1.9,2.35,1.55,'인사하기');{const work=spot('job:snow','선물 포장대',1.5,-.6,1.1,JOBS.snow.range,'포장하기');work.job='snow';table(scene,1.5,-.6,.95);gift(scene,1.5,.95,-.6,.48,0xb68ca1);}spot('sleigh','작은 선물 썰매',-3.85,.75,1.45,1.62,'구경하기');
    cabin(scene,-4.5,-4.8,.85,0xbe8c85);cabin(scene,4.5,-4.8,.85,0x86a998);
    obstacle(-4.5,-4.8,1.32);obstacle(4.5,-4.8,1.32);
-   spot('home','내 집',-4.5,-3.2,2.4,1.45);spot('friends','친구 집',4.5,-3.2,2.4,1.45);
+
   }else if(!rose){
    // Organic grass banks, broad woodland trees, curved stepping stones and a large pond.
    box(scene,0xa5c68e,0,-.11,0,42,.2,38);
@@ -1393,7 +1405,7 @@ export function makeSocialWorld(kind,roomInput){
    for(const [x,z] of [[-2.2,3.0],[.52,-2.35],[5.65,2.7]])gardenLantern(scene,x,z);
    woodlandCottage(scene,-3.95,-4.67,0xe3c6a0,0x779b70);woodlandCottage(scene,5.3,-4.57,0xd4b892,0x9d795e);
    obstacle(-3.95,-4.67,1.53);obstacle(5.3,-4.57,1.53);
-   spot('home','내 집',-3.95,-3.22,2.4,1.53);spot('friends','친구 집',5.3,-3.12,2.4,1.53);
+
    spot('flowers','꽃밭',-4.7,2.2,1.0,1.40,'꽃 구경');
   }else{
    // A paved Japanese-inspired blossom lane with tea-house silhouettes and a pink garden.
@@ -1435,18 +1447,26 @@ export function makeSocialWorld(kind,roomInput){
    teaHouse(scene,-4.85,-.77,0xf3d5bf,0xa87b89);
    teaHouse(scene,4.25,-4.65,0xe9c3c1,0x917d9d);
    obstacle(-4.85,-.77,1.68);obstacle(4.25,-4.65,1.68);
-   spot('home','내 집',-4.85,.81,2.4,1.49);spot('friends','친구 집',4.25,-3.04,2.4,1.49);
+
    spot('bigtree','벚꽃 나무',-3.65,-4.38,3.15,1.58,'꽃잎 보기');
    {const work=spot('job:cherry','꽃 공방',-4.7,2.65,1.0,JOBS.cherry.range,'꽃다발 만들기');work.job='cherry';table(scene,-4.7,2.65,1.05);petalBed(scene,-4.7,2.65,true,.55);}
   }
   if(kind==='forest'){const work=spot('job:forest','버섯 작업대',JOBS.forest.x,JOBS.forest.z,1.05,JOBS.forest.range,'분류하기');work.job='forest';table(scene,JOBS.forest.x,JOBS.forest.z,1.0);woodlandMushrooms(scene,JOBS.forest.x,JOBS.forest.z);}
-  const destinations=['snow','forest','cherry'].filter(x=>x!==kind);
-  socialGate(scene,-3.5,4.65,0x7da69c,kind);spot(destinations[0],placeNames[destinations[0]],-3.5,4.65,2.3,1.4);
-  socialGate(scene,3.5,4.65,rose?0xb582ab:0xd1a774,kind);spot(destinations[1],placeNames[destinations[1]],3.5,4.65,2.3,1.4);
+
  }
+ // Single walkable low-profile travel pad; no opaque upright wall.
+ const portal=group(scene,-1.55,.04,4.62);
+ portal.traverse(o=>o.userData.animated=true);
+ const portalBase=round(portal,0x80b4b3,0,.005,0,1.42,.05,1.42);
+ const portalDisk=round(portal,0xb3dfce,0,.035,0,1.19,.035,1.19,.23);
+ for(const r of [.58,.82]){const mesh=new T.Mesh(new T.TorusGeometry(r,.032,7,40),new T.MeshBasicMaterial({color:r>.7?0x70b8bf:0x92deba,transparent:true,opacity:.95,depthWrite:false}));mesh.rotation.x=-Math.PI/2;mesh.position.y=.07;portal.add(mesh);portalEffects.push(mesh);}
+ for(let n=0;n<8;n++){const a=n*Math.PI/4;const m=ball(portal,0xe8ffe9,Math.sin(a)*.66,.14,Math.cos(a)*.66,.075,.075,.075,.6);portalEffects.push(m);}
+ const sparkle=star(portal,0,.30,0,.32);sparkle.material=color(0xffedac,.6);portalEffects.push(sparkle);
+ portal.traverse(o=>o.userData.animated=true);
+ spot('portal','마을 이동 포털',-1.55,4.62,.50,1.40,'지도 열기');
  function setLife(life,now=Date.now()){if(fishingProp){const previous=fishingState;fishingState=life?.fish||null;if(previous&&!fishingState){ripplesAt=t;spark(.9,.1,.45,0xf3d18b);}}for(const [i,m] of cropModels.entries()){const plot=life?.plots?.[i],type=CROPS.find(c=>c.id===plot?.crop),ready=!!plot&&plot.readyAt<=now;
   m.sprouts.visible=!!plot;m.fruit.visible=ready;m.leaves.scale.setScalar(ready?1:.55);m.spot.verb=!plot?'심기':ready?'수확하기':'자라는 중';
-  if(type){const colorTone=type.id==='tomato'?0xd77558:type.id==='peach'?0xe6b48a:0xd86b73;for(const obj of m.fruit.children)obj.material=color(colorTone);}
+  if(type){const colorTone=type.id==='tomato'?0xd77558:type.id==='peach'?0xe6b48a:type.id==='blueberry'?0x7788b5:type.id==='honey-melon'?0xc3d69b:0xd86b73;for(const obj of m.fruit.children)obj.material=color(colorTone);}
  }}
  function setTreasureCollection(ids){const found=new Set(ids||[]);for(const [id,m] of treasureModels){m.s.collected=found.has(id);m.q.visible=!m.s.collected;}}
  // Reuse Santa's static geometry batching to keep phone rendering light.
@@ -1563,8 +1583,9 @@ export function makeSocialWorld(kind,roomInput){
   p.nextWander=Math.max(p.nextWander,t+careDurations[kind]+2.5);
   spark(pos.x,pos.z,kind==='feed'?.23:.31,kind==='feed'?0xf4cc9b:0xeab3d9);return true;
  }
- function update(dt,night=false){
+ function update(dt,night=false,viewer=null){
   dt=Math.max(0,Math.min(4,dt));t+=dt;
+  for(let i=0;i<portalEffects.length;i++){const o=portalEffects[i];if(i<2){o.scale.setScalar(1+.06*Math.sin(t*2.2+i));o.material.opacity=.70+.22*Math.sin(t*2.3+i);}else{o.position.y=(i===10?.33:.15)+.10*Math.sin(t*2.1+i*.7);if(i===10)o.rotation.y=t*.48;}}
   if(fishingProp){const ready=fishingState&&Date.now()>=fishingState.readyAt;fishingProp.rod.rotation.x=fishingState?Math.sin(t*(ready?8:1.8))*(ready?.075:.013):0;fishingProp.bob.position.y=-.21+(fishingState?Math.sin(t*(ready?8:2))*(ready?.07:.025):0);if(ready&&t-ripplesAt>1.65)ripplesAt=t;}
   for(const m of treasureModels.values()){if(m.s.collected)continue;m.q.position.y=m.base+.035*Math.sin(t*2.2+m.s.x);m.glimmer.rotation.y=t*.9;m.glimmer.scale.setScalar(.075+.035*(1+Math.sin(t*3+m.s.z)));}
   for(const [idx,p] of pets.entries()){
@@ -1609,8 +1630,9 @@ export function makeSocialWorld(kind,roomInput){
    }
    const moved=Math.hypot(x-p.px,z-p.pz);
    if(moved>.0002){const desired=Math.PI-Math.atan2(x-p.px,z-p.pz);p.yaw+=Math.atan2(Math.sin(desired-p.yaw),Math.cos(desired-p.yaw))*Math.min(1,dt*8);}
+   if(p.towerPhase==='perched'){const desired=viewer?Math.PI-Math.atan2(viewer.x-x,viewer.z-z):Math.PI;p.yaw+=Math.atan2(Math.sin(desired-p.yaw),Math.cos(desired-p.yaw))*Math.min(1,dt*9);}
    p.px=x;p.pz=z;p.elevation=elev;p.marker.x=x;p.marker.z=z;p.marker.h=p.markerBaseHeight+elev;
-   p.actor.update(dt,{x,z,yaw:p.yaw,speed:moved>.0002?speed:0,elevation:elev,interact:petting?Math.sin(Math.PI*Math.max(0,(t-p.petAt)/1.8)):0,win:t-p.petAt<1.6,eat,play,careTime});
+   p.actor.update(dt,{x,z,yaw:p.yaw,speed:moved>.0002?speed:0,elevation:elev,interact:petting?Math.sin(Math.PI*Math.max(0,(t-p.petAt)/1.8)):0,win:t-p.petAt<1.6,eat,play,careTime,sit:p.towerPhase==='perched'});
   }
   for(const m of motions.values()){const u=t-m.at,k=u>=0&&u<1.1?Math.sin(Math.PI*u/1.1):0;m.obj.position.y=m.y+(m.effect==='hop'?k*.19:0);m.obj.rotation.z=m.rz+(m.effect==='sway'?Math.sin(u*11)*k*.075:0);}
   effects.forEach((o,i)=>{const u=(t-fxAt)-(i%4)*.10;o.visible=u>0&&u<1.3;if(o.visible){const a=i*2.4,r=.18+u*.52;o.position.set(fxX+Math.cos(a)*r,fxY+.65*u+Math.sin(a)*.18,fxZ+Math.sin(a)*r);o.scale.setScalar(.10+.08*Math.sin(u*Math.PI/1.3));o.rotation.z=t*1.4+i;}});
@@ -1646,6 +1668,7 @@ export function makeSocialWorld(kind,roomInput){
 export function lifeItemModel(key,value){
  const q=new T.Group();if(key==='sofa')sofaSocial(q,0,0,value);if(key==='plant')roomPlant(q,0,0,value);if(key==='rug')roomRug(q,0,0,2.45,1.85,value);
  if(key==='bed')bedSocial(q,0,0,value);if(key==='table')roomCoffeeTable(q,value);if(key==='extra')roomExtra(q,value,0,0);if(key==='tower')catTower(q,0,0,value);
+ if(key==='garden')gardenNook(q,0,0,value);
  if(key==='wall'){box(q,wallColors[value],0,.87,0,1.5,1.70,.12);wallPattern(q,value,1.5,1.7,.07,.02);box(q,0xa67d73,0,.08,.07,1.5,.15,.09);}
  return q;
 }
