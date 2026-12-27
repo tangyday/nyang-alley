@@ -172,7 +172,8 @@ export class AlleyWorld extends DurableObject {
       const stalls={farm:{x:0,z:-3.6,range:2.0},lake:{x:5.8,z:3.55,range:2.0}};
       const st=stalls[s.scene];if(!st||Math.hypot(s.x-st.x,s.z-st.z)>st.range+.30)return err(409,'판매대 가까이 다가가 주세요.');
      }
-     const result=actLife(a.life,safeCollected(a.collected),action,d);if(action!=='state'){a.life=result.life;await this.persist();}
+     const friendShift=action==='job-step'&&d.area==='cafe'&&s.scene==='cafe'&&a.friends.some(id=>{const b=this.accounts[id],t=this.online(id);return b&&t&&this.visible(a,s,b,t)&&Math.hypot(t.x,t.z+3.65)<=2.3&&b.life?.job?.area==='cafe'&&Date.now()-b.life.job.started<300000;});
+     const result=actLife(a.life,safeCollected(a.collected),action,{...d,friendShift});if(action!=='state'){a.life=result.life;await this.persist();}
      return reply(200,result);
     }catch(e){return err(e.status||400,e.message||'생활 활동을 다시 시도해 주세요.');}
    }
@@ -259,7 +260,6 @@ export class AlleyWorld extends DurableObject {
     if(!this.allowed(a,d.scene))return err(403,'친구 등록 후 방문할 수 있어요.');
     const x=Number(d.x),z=Number(d.z),yaw=Number(d.yaw);
     if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(yaw))return err(400,'위치 정보를 확인해 주세요.');
-    if(s.scene!==d.scene)s.queue=[];
     s.scene=d.scene;s.x=Math.max(-7.3,Math.min(7.3,x));s.z=Math.max(-6,Math.min(5.9,z));s.yaw=yaw%(Math.PI*2);s.sitting=d.sitting===true;s.rest=null;s.drinking=false;
     // Reserve one of two fixed furniture anchors atomically per private room.
     // Older clients may send only the sitting flag, so retain their legacy pose.
