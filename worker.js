@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import {safeRoom,restSlots} from './src/decor.js';
+import {safeRoom,roomSeats,cafeRestSlots} from './src/decor.js';
 import {safeCollected} from './src/treasure.js';
 import {AREAS,safeLife,owns,actLife,taskLocation,LOOK_SHOP_KEYS,ROOM_SHOP_KEYS} from './src/life.js';
 import {appendBookNote,setBookArchived} from './src/guestbook.js';
@@ -160,7 +160,7 @@ export class AlleyWorld extends DurableObject {
    if(a.suspended)return err(403,'이용이 제한된 계정이에요.');
    if(a.terms!==TERMS&&op!=='delete')return err(428,'새 운영정책에 동의하려면 다시 로그인해 주세요.');
    if(op==='remember'){if(!this.limit('remember:'+a.id,4))return err(429,'잠시 후 다시 시도해 주세요.');return reply(200,await this.issue(a,digest))}
-   if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');const next=safeRoom(d.room);if(ROOM_SHOP_KEYS.some(k=>!owns(accountLife(a),k,next[k])))return err(403,'아이템샵에서 먼저 구매해 주세요.');a.room=next;await this.persist();return reply(200,profile(a))}
+   if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');const next=safeRoom(d.room);if(ROOM_SHOP_KEYS.some(k=>!owns(accountLife(a),k,next[k])))return err(403,'아이템샵에서 먼저 구매해 주세요.');const changed=JSON.stringify(safeRoom(a.room).layout)!==JSON.stringify(next.layout);a.room=next;if(changed)for(const visitor of this.sessions.values())if(visitor.scene==='home:'+a.id&&visitor.rest){visitor.rest=null;visitor.sitting=false;visitor.x=0;visitor.z=3.55;}await this.persist();return reply(200,profile(a))}
    if(op==='look'){const next=safeLook(d.look);if(LOOK_SHOP_KEYS.some(k=>!owns(accountLife(a),k,next[k])))return err(403,'아이템샵에서 먼저 구매해 주세요.');a.look=next;await this.persist();return reply(200,profile(a))}
    if(op==='collect')return err(410,'보물찾기는 생활 활동으로 바뀌었어요. 게임을 새로고침해 주세요.');
    if(op==='life'){
@@ -169,10 +169,10 @@ export class AlleyWorld extends DurableObject {
      const action=d.action,loc=taskLocation(action,d);
      if(loc&&(s.scene!==loc.area||Math.hypot(s.x-loc.x,s.z-loc.z)>loc.range+.30))return err(409,'일거리나 진열대 가까이 다가가 주세요.');
      if(action==='sell'){
-      const stalls={farm:{x:0,z:-3.6,range:2.0},lake:{x:5.8,z:3.55,range:2.0}};
+      const stalls={farm:{x:0,z:-4.65,range:2.0},lake:{x:5.8,z:3.55,range:2.0}};
       const st=stalls[s.scene];if(!st||Math.hypot(s.x-st.x,s.z-st.z)>st.range+.30)return err(409,'판매대 가까이 다가가 주세요.');
      }
-     const friendShift=action==='job-step'&&d.area==='cafe'&&s.scene==='cafe'&&a.friends.some(id=>{const b=this.accounts[id],t=this.online(id);return b&&t&&this.visible(a,s,b,t)&&Math.hypot(t.x,t.z+3.65)<=2.3&&b.life?.job?.area==='cafe'&&Date.now()-b.life.job.started<300000;});
+     const friendShift=['job-step','job-puzzle'].includes(action)&&d.area==='cafe'&&s.scene==='cafe'&&a.friends.some(id=>{const b=this.accounts[id],t=this.online(id);return b&&t&&this.visible(a,s,b,t)&&Math.hypot(t.x,t.z+3.65)<=2.3&&b.life?.job?.area==='cafe'&&Date.now()-b.life.job.started<1800000;});
      const result=actLife(a.life,safeCollected(a.collected),action,{...d,friendShift});if(action!=='state'){a.life=result.life;await this.persist();}
      return reply(200,result);
     }catch(e){return err(e.status||400,e.message||'생활 활동을 다시 시도해 주세요.');}
@@ -265,7 +265,7 @@ export class AlleyWorld extends DurableObject {
     // Older clients may send only the sitting flag, so retain their legacy pose.
     const requested=d.rest;
     if(requested!==null&&requested!==undefined){
-     const id=requested.id,slots=Object.prototype.hasOwnProperty.call(restSlots,id)?restSlots[id]:null;
+     const id=requested.id,host=s.scene.startsWith('home:')?this.accounts[s.scene.slice(5)]:null,allSlots=host?roomSeats(allowedRoom(host.room,accountLife(host))):cafeRestSlots,slots=Object.prototype.hasOwnProperty.call(allSlots,id)?allSlots[id]:null;
      s.sitting=false;
      if(d.sitting===true&&(s.scene.startsWith('home:')&&['sofa','bed'].includes(id)||s.scene==='cafe'&&id.startsWith('cafe-seat-'))&&slots&&Number.isInteger(requested.slot)&&requested.slot>=0&&requested.slot<slots.length){
       const taken=new Set();
