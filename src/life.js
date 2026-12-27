@@ -15,7 +15,7 @@ export const AREA_INFO={
 export const JOBS={
  snow:{title:'선물 포장',icon:'🎁',x:1.5,z:-.6,range:1.55,pay:24,steps:[['상자 고르기',['빨간 상자','민트 상자','크림 상자']],['리본 묶기',['분홍 리본','별무늬 리본','초록 리본']],['카드 붙이기',['눈꽃 카드','별 카드','하트 카드']]]},
  forest:{title:'버섯 분류',icon:'🍄',x:-2.52,z:-.27,range:1.55,pay:22,steps:[['첫 바구니',['분홍 버섯','갈색 버섯','노란 버섯']],['두 번째 바구니',['분홍 버섯','갈색 버섯','노란 버섯']],['세 번째 바구니',['분홍 버섯','갈색 버섯','노란 버섯']]]},
- cherry:{title:'꽃다발 만들기',icon:'💐',x:-4.7,z:2.65,range:1.7,pay:22,steps:[['꽃 고르기',['벚꽃','장미','데이지']],['포장지 고르기',['분홍 종이','크림 종이','하늘색 종이']],['리본 묶기',['민트 리본','노란 리본','흰 리본']]]},
+ cherry:{title:'꽃다발 만들기',icon:'💐',x:-3.45,z:2.65,range:1.7,pay:22,steps:[['꽃 고르기',['벚꽃','장미','데이지']],['포장지 고르기',['분홍 종이','크림 종이','하늘색 종이']],['리본 묶기',['민트 리본','노란 리본','흰 리본']]]},
  cafe:{title:'카페 아르바이트',icon:'☕',x:0,z:-3.65,range:2.0,pay:30,steps:[['음료 만들기',['아메리카노','카페라테','딸기라테']],['컵 고르기',['분홍 컵','초록 컵','크림 컵']],['디저트 담기',['쿠키','케이크','크루아상']]]},
  shop:{title:'진열 정리',icon:'🛍️',x:0,z:-3.6,range:2.0,pay:24,steps:[['모자 진열',['비니','베레모','벚꽃핀']],['가구 진열',['소파','탁자','책장']],['화분 진열',['꽃 화분','버섯 화분','딸기 화분']]]}
 };
@@ -147,7 +147,7 @@ export function actLife(input,ids,action,d={},now=Date.now(),rand=Math.random){
  const collect=(id,n)=>{s.collection[id]=Math.min(99999,s.collection[id]+n);};
  if(action==='job-start'){
   const j=JOBS[d.area];if(!j)error('일거리를 확인해 주세요.');if(now-s.jobAt<1800)error('잠깐 쉬었다 다시 해 주세요.',429);
-  if(d.puzzle===true){if(!s.job||s.job.area!==d.area||!s.job.puzzle||now-s.job.started>JOB_DURATION||d.restart===true||(d.area==='snow'&&((d.puzzleVersion===54)!==(s.job.puzzle.mode==='wrap'))))s.job={area:d.area,puzzle:puzzleStart(d.area,rand,d.area==='snow'&&d.puzzleVersion!==54),started:now,nextAt:now+130};message='미니게임을 시작해요!';}
+  if(d.puzzle===true){const snowMode=d.puzzleVersion===55?'link':d.puzzleVersion===54?'wrap':undefined;if(!s.job||s.job.area!==d.area||!s.job.puzzle||now-s.job.started>JOB_DURATION||d.restart===true||(d.area==='snow'&&s.job.puzzle.mode!==snowMode))s.job={area:d.area,puzzle:puzzleStart(d.area,rand,d.area==='snow'?(snowMode==='link'?false:snowMode==='wrap'?'wrap':true):false),started:now,nextAt:now+130};message='미니게임을 시작해요!';}
   else if(!s.job||s.job.area!==d.area||s.job.puzzle||now-s.job.started>300000)s.job={area:d.area,order:j.steps.map(a=>Math.floor(rand()*a[1].length)),step:0,started:now,nextAt:now+250};
   if(!message)message='주문서를 확인해 주세요.';
  }else if(action==='job-puzzle'){

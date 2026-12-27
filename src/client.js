@@ -1,10 +1,10 @@
-import {PUZZLE_INFO,CAFE_ICONS,MUSHROOM_ICONS,FLOWER_ICONS,SHOP_ICONS,WRAP_ICONS,WRAP_NAMES,puzzleProgress} from './puzzles.js';
+import {PUZZLE_INFO,CAFE_ICONS,MUSHROOM_ICONS,FLOWER_ICONS,SHOP_ICONS,GIFT_ICONS,GIFT_NAMES,giftMoves,puzzleProgress} from './puzzles.js';
 import {CARD_ENTRIES,CARD_COLS,CARD_ROWS} from './cards.js';
 import {safeCollected} from './treasure.js';
 import {AREAS,AREA_INFO,JOBS,CROPS,FISH,FISH_REEL,reelPhase,SHOP,SHOP_CATEGORIES,shopCategory,LOOK_SHOP_KEYS,saleItems,safeLife,owns,shopItem,actLife,FARM_EXPANSION_PRICE,JOB_DURATION,dailyTasks,dailyOffers,itemPrice,skillLevel,skillNames,villageWeather,lifeDay,jobPay} from './life.js';
 import {T,makeSocialWorld,placeNames} from './world.js';
 import {avatar,safeLook,hairNames,hairColors,clothesColors,bottomColors,defaultLook,outfitNames,hatNames,expressionNames,hairChoices,maleHairNames,shoeNames,shoeColors,shoeColorNames,accessoryNames} from './avatar.js';
-import {safeRoom,roomKey,rugColors,bedColors,decorNames,rugNames,bedNames,towerNames,plantNames,treeNames,wallColors,floorColors,wallNames,floorNames,petNames,petTypes,sofaColors,sofaNames,tableNames,extraNames,gardenNames,ROOM_LAYOUT,defaultLayout,roomLayoutKeys,moveRoomItem,validateRoomLayout,restSlots} from './decor.js';
+import {safeRoom,roomKey,rugColors,bedColors,decorNames,rugNames,bedNames,towerNames,plantNames,treeNames,wallColors,floorColors,wallNames,floorNames,petNames,petTypes,sofaColors,sofaNames,tableNames,extraNames,gardenNames,ROOM_LAYOUT,defaultLayout,roomLayoutKeys,availableRoomLayoutKeys,hideRoomItem,restoreRoomItem,moveRoomItem,validateRoomLayout,restSlots} from './decor.js';
 import {softwareRenderer} from './soft3d.js';
 import {petModel} from './pet-cat.js';
 (()=>{
@@ -475,28 +475,35 @@ function roomPanel(initialTab=0){
   resize();cameraPose(true);renderNow();
  }
  function options(title,k,names,palette){const selected=optionHeading(fields,title,names[draft[k]]);const wrap=document.createElement('div');wrap.className='options avatar-options room-options item-options';fields.append(wrap);
-  names.forEach((name,i)=>{const req=shopItem(k,i),locked=!owns(life,k,i);const e=button(wrap,name+(locked?' (잠김)':''),()=>{const before=draft[k];draft[k]=i;if(!validateRoomLayout(draft.layout,draft)){draft[k]=before;toast('가구 배치에서 먼저 빈 공간을 만들어 주세요.');return;}selected.textContent=name;[...wrap.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));previewDecor();});pictureOption(e,k,i,name,locked);e.setAttribute('aria-pressed',String(draft[k]===i));if(req){e.classList.add('reward-option');e.disabled=locked;e.title=locked?name+' · 아이템샵 '+itemPrice(req)+' 코인':name+' · 보유 아이템';}});
+  names.forEach((name,i)=>{const req=shopItem(k,i),locked=!owns(life,k,i);const e=button(wrap,name+(locked?' (잠김)':''),()=>{const before=draft[k],wasHidden=draft.hiddenFurniture;draft[k]=i;
+   if(ROOM_LAYOUT[k]&&availableRoomLayoutKeys(draft).includes(k)&&draft.hiddenFurniture.includes(k)){const restored=restoreRoomItem(draft,k);if(!restored){draft[k]=before;toast('가구 배치에서 먼저 빈 공간을 만들어 주세요.');return;}Object.assign(draft,restored);}
+   if(!validateRoomLayout(draft.layout,draft)){draft[k]=before;draft.hiddenFurniture=wasHidden;toast('가구 배치에서 먼저 빈 공간을 만들어 주세요.');return;}selected.textContent=name;[...wrap.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));previewDecor();});pictureOption(e,k,i,name,locked);e.setAttribute('aria-pressed',String(draft[k]===i));if(req){e.classList.add('reward-option');e.disabled=locked;e.title=locked?name+' · 아이템샵 '+itemPrice(req)+' 코인':name+' · 보유 아이템';}});
  }
  let layoutSelected='sofa';
  function layoutEditor(){
-  const previousScroll=fields.scrollTop||0;fields.replaceChildren();safeText(fields,'p','가구를 고르고 방 그림의 빈 곳을 누르거나, 방향 버튼으로 조금씩 움직여 보세요. 위의 3D 방에서 바로 확인할 수 있어요.','muted');
-  const keys=roomLayoutKeys(draft);if(!keys.includes(layoutSelected))layoutSelected=keys[0];
+  const previousScroll=fields.scrollTop||0;fields.replaceChildren();safeText(fields,'p','가구를 골라 이동하거나 보관해요. 보관 중인 가구를 선택하고 빈 곳을 눌러 다시 놓을 수 있어요.','muted');
+  const available=availableRoomLayoutKeys(draft),keys=roomLayoutKeys(draft);if(!available.includes(layoutSelected))layoutSelected=available[0];const selectedHidden=!keys.includes(layoutSelected);
   const choices=document.createElement('div');choices.className='layout-options';fields.append(choices);
-  keys.forEach(k=>{const desc=ROOM_LAYOUT[k],e=button(choices,desc.icon+' '+desc.name,()=>{layoutSelected=k;layoutEditor();});e.setAttribute('aria-pressed',String(layoutSelected===k));});
+  available.forEach(k=>{const desc=ROOM_LAYOUT[k],stored=!keys.includes(k),e=button(choices,desc.icon+' '+desc.name+(stored?' · 보관':''),()=>{layoutSelected=k;layoutEditor();},stored?'stored-furniture':'');e.setAttribute('aria-pressed',String(layoutSelected===k));});
   const map=document.createElement('div');map.className='layout-map';fields.append(map);map.setAttribute('aria-label','가구 배치 평면도');
   const marker=(x,z)=>({left:((x+7.1)/14.2*100)+'%',top:((z+5.9)/11.6*100)+'%'});
-  function moveTo(x,z){const next=moveRoomItem(draft,layoutSelected,x,z);if(!next){toast('가구가 겹치거나 지나갈 길이 막혀요. 다른 자리를 골라 주세요.');return;}draft.layout=next;previewDecor();layoutEditor();}
+  function moveTo(x,z){const next=selectedHidden?restoreRoomItem(draft,layoutSelected,x,z):null,layout=selectedHidden?next?.layout:moveRoomItem(draft,layoutSelected,x,z);if(!layout){toast('가구가 겹치거나 지나갈 길이 막혀요. 다른 자리를 골라 주세요.');return;}draft.layout=layout;if(next)draft.hiddenFurniture=next.hiddenFurniture;previewDecor();layoutEditor();}
   map.onclick=e=>{if(e.target!==map)return;const r=map.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*14.2-7.1,z=(e.clientY-r.top)/r.height*11.6-5.9;moveTo(Math.round(x*2)/2,Math.round(z*2)/2);};
   for(const [x,z,icon,label] of [[-1.55,4.62,'✧','이동 포털'],[0,3.55,'•','입구']]){const e=safeText(map,'span',icon,'layout-fixed');Object.assign(e.style,marker(x,z));e.title=label;}
-  const rug=draft.layout.rug,rugMarker=safeText(map,'span','카펫','layout-rug');Object.assign(rugMarker.style,marker(rug.x,rug.z));rugMarker.onclick=e=>{e.stopPropagation();layoutSelected='rug';layoutEditor();};
+  if(keys.includes('rug')){const rug=draft.layout.rug,rugMarker=safeText(map,'span','카펫','layout-rug');Object.assign(rugMarker.style,marker(rug.x,rug.z));rugMarker.onclick=e=>{e.stopPropagation();layoutSelected='rug';layoutEditor();};}
   keys.filter(k=>k!=='rug').forEach(k=>{const at=draft.layout[k],o=ROOM_LAYOUT[k],e=button(map,o.icon,()=>{layoutSelected=k;layoutEditor();},'layout-furniture'+(layoutSelected===k?' selected':''));Object.assign(e.style,marker(at.x,at.z));e.setAttribute('aria-label',o.name+' 선택');e.title=o.name;let start=null;
    e.onpointerdown=ev=>{start={x:ev.clientX,y:ev.clientY};e.setPointerCapture?.(ev.pointerId);};
    e.onpointerup=ev=>{if(!start||Math.hypot(ev.clientX-start.x,ev.clientY-start.y)<5){start=null;return;}start=null;ev.preventDefault();ev.stopPropagation();layoutSelected=k;const r=map.getBoundingClientRect();moveTo(Math.round(((ev.clientX-r.left)/r.width*14.2-7.1)*2)/2,Math.round(((ev.clientY-r.top)/r.height*11.6-5.9)*2)/2);};
   });
-  safeText(fields,'strong',ROOM_LAYOUT[layoutSelected].icon+' '+ROOM_LAYOUT[layoutSelected].name+' 위치','layout-current');
+  safeText(fields,'strong',ROOM_LAYOUT[layoutSelected].icon+' '+ROOM_LAYOUT[layoutSelected].name+(selectedHidden?' · 보관 중':' 위치'),'layout-current');
   const arrows=document.createElement('div');arrows.className='layout-arrows';fields.append(arrows);
-  for(const [label,dx,dz] of [['←',-.5,0],['↑',0,-.5],['↓',0,.5],['→',.5,0]])button(arrows,label,()=>{const a=draft.layout[layoutSelected];moveTo(a.x+dx,a.z+dz);});
-  button(fields,'기본 배치로 되돌리기',()=>{draft.layout=defaultLayout();previewDecor();layoutEditor();},'full');fields.scrollTop=previousScroll;
+  for(const [label,dx,dz] of [['←',-.5,0],['↑',0,-.5],['↓',0,.5],['→',.5,0]]){const e=button(arrows,label,()=>{const a=draft.layout[layoutSelected];moveTo(a.x+dx,a.z+dz);});e.disabled=selectedHidden;}
+  const actions=safeText(fields,'div','','layout-storage-actions');
+  if(selectedHidden)button(actions,'선택한 가구 다시 놓기',()=>{const restored=restoreRoomItem(draft,layoutSelected);if(!restored){toast('빈 곳을 먼저 만들어 주세요.');return;}Object.assign(draft,restored);previewDecor();layoutEditor();},'full primary');
+  else button(actions,'선택한 가구 없애기',()=>{draft.hiddenFurniture=hideRoomItem(draft,layoutSelected);previewDecor();layoutEditor();},'full');
+  const removeAll=button(actions,'가구 모두 없애기',()=>{draft.hiddenFurniture=Object.keys(ROOM_LAYOUT);previewDecor();layoutEditor();},'full');removeAll.disabled=!keys.length;
+  button(actions,'기본 배치로 되돌리기',()=>{draft.layout=defaultLayout();draft.hiddenFurniture=[];previewDecor();layoutEditor();},'full');
+  fields.scrollTop=previousScroll;
  }
  function tab(i){game.classList.toggle('layout-customizing',i===5);$('overlay').classList.toggle('layout-expanded',i===5);fields.classList.toggle('layout-fields',i===5);[...tabs.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));fields.replaceChildren();fields.scrollTop=0;const wasPet=previewRoomFocus;previewRoomFocus=i===4;if(previewScene&&wasPet!==previewRoomFocus)previewDecor();else if(previewRoom){resize();cameraPose(true);renderNow();}
   if(i===0){options('카펫 색깔','rug',rugNames,rugColors);options('침구 디자인','bed',bedNames,bedColors);options('소파 색깔','sofa',sofaNames,sofaColors);}
@@ -505,7 +512,7 @@ function roomPanel(initialTab=0){
  tabs.classList.add('room-tabs');['색상','벽·바닥','캣타워','소품','펫','배치'].forEach((x,i)=>button(tabs,x,()=>tab(i)));tab(initialTab);
  const status=safeText(foot,'p',account?'저장하면 친구에게도 새 방이 보여요.':'이 기기에 내 방을 저장해요.','muted room-note');
  const saveButton=button(foot,'저장하고 내 방으로',async()=>{if(busy)return;busy=true;saveButton.disabled=true;const next=safeRoom(draft),session=sessionEpoch;try{
-   if(account){const result=await api('room',{room:next});if(session!==sessionEpoch)return;account={...account,...result};room=safeRoom(result.room);}else room=next;
+   if(account){for(let i=0;syncing&&i<35;i++)await new Promise(r=>setTimeout(r,70));if(session!==sessionEpoch)return;const result=await api('room',{room:next});if(session!==sessionEpoch)return;account={...account,...result};room=safeRoom(result.room);}else room=next;
    save();if(openKind==='room'){close();enter(ownHome(),true);save();toast('내 방이 더 포근해졌어요!');}
   }catch(e){status.textContent=e.message;}finally{busy=false;saveButton.disabled=false;}},'primary full');
  previewDecor();
@@ -541,18 +548,18 @@ function jobPanel(id,result=null,keepScroll=false){
  const scrollBox=$('panel'),prevScroll=keepScroll?(scrollBox.scrollTop||0):0;const b=overlay('life-job',info.icon+' '+info.title);lifeBalance(b);
  const skillKey=id==='cafe'?'cafe':'work',pay=jobPay(j,life.skills[skillKey],life.daily.day);
  skillBadge(b,skillKey);const q=life.job?.area===id&&life.job.puzzle&&Date.now()-life.job.started<JOB_DURATION?life.job:null;
- if(!q||(id==='snow'&&q.puzzle.mode!=='wrap')){
+ if(!q||(id==='snow'&&q.puzzle.mode!=='link')){
   if(result?.earned){const win=document.createElement('section');win.className='puzzle-win';b.append(win);safeText(win,'div','✧ '+'★'.repeat(result.stars||1)+'☆'.repeat(3-(result.stars||1))+' ✧','puzzle-stars');safeText(win,'strong','일거리 완료!');safeText(win,'p','+'+result.earned+' 코인 · 오늘도 수고했어요.');}
   safeText(b,'p',info.desc,'puzzle-instructions');safeText(b,'small','기본 '+pay+' 코인 · 별 2개 +5, 별 3개 +10 코인','muted');
   if(life.jobStars?.[id])safeText(b,'small','내 최고 기록 '+('★'.repeat(life.jobStars[id])),'puzzle-record');
   if(id==='cafe')safeText(b,'p',friends.some(f=>f.online&&f.scene==='cafe')?'친구랑 같이 일하면 보너스!':'친구와 같은 카페에서 함께 일하면 추가 보상이 있어요.','muted');
-  const start=button(b,'미니게임 시작',async()=>{const r=await lifeAction('job-start',{area:id,puzzle:true,puzzleVersion:54});if(r&&openKind==='life-job')jobPanel(id);},'primary full');return;
+  const start=button(b,'미니게임 시작',async()=>{const r=await lifeAction('job-start',{area:id,puzzle:true,puzzleVersion:55});if(r&&openKind==='life-job')jobPanel(id);},'primary full');return;
  }
  const pz=q.puzzle,key=id+':'+q.started;if(puzzleUi.key!==key)puzzleUi={key,selected:-1,piece:0,rot:0,palette:0,feedback:''};
  const [n,max]=puzzleProgress(pz);const stat=document.createElement('div');stat.className='puzzle-status';b.append(stat);
  safeText(stat,'strong','진행 '+n+' / '+max);safeText(stat,'small','도전 '+pz.moves+'회');
  const meter=document.createElement('progress');meter.max=max;meter.value=n;stat.append(meter);
- safeText(b,'p',id==='snow'&&pz.mode!=='wrap'?'이전에 시작한 선물 블록 게임이에요. 다시 시작을 눌러 새 포장 게임을 할 수 있어요.':info.desc,'puzzle-instructions');const feedback=safeText(b,'p',puzzleUi.feedback||'천천히 해도 괜찮아요.','puzzle-feedback');
+ safeText(b,'p',info.desc,'puzzle-instructions');const feedback=safeText(b,'p',puzzleUi.feedback||'천천히 해도 괜찮아요.','puzzle-feedback');
  async function play(cmd){if(busy)return;const r=await lifeAction('job-puzzle',{...cmd,area:id});if(r&&openKind==='life-job'){puzzleUi.feedback=r.message||'';puzzleUi.selected=-1;jobPanel(id,r,!r.earned);}}
  const board=(cols,cl='',parent=b)=>{const g=document.createElement('div');g.className='puzzle-grid '+cl;g.style.setProperty('--cols',cols);parent.append(g);return g;};
  const tile=(g,icon,fn,cls='',label='')=>{const e=button(g,icon,fn,'puzzle-tile '+cls);if(label)e.setAttribute('aria-label',label);return e;};
@@ -562,17 +569,16 @@ function jobPanel(id,result=null,keepScroll=false){
   pz.board.forEach((v,i)=>{const chosen=puzzleUi.selected===i;tile(g,CAFE_ICONS[v],()=>{if(puzzleUi.selected<0){select(i);return;}const a=puzzleUi.selected;
    const isAdjacent=Math.abs(Math.floor(a/5)-Math.floor(i/5))+Math.abs(a%5-i%5)===1;if(isAdjacent&&a!==i){play({a,b:i});}else select(i);},(chosen?'selected ':'')+'sweet-'+v+(pz.lastCount>0&&pz.last?.includes(i)?' popped':''),(i+1)+'번 '+CAFE_ICONS[v]);});
   if(pz.lastCount)safeText(b,'div','✦ '+pz.lastCount+'개 팡! ✦','puzzle-pop-note');
- }else if(id==='snow'&&pz.mode==='wrap'){
-  const order=pz.orders[pz.wrapped];
-  safeText(b,'small','주문받은 선물 장식','puzzle-section-label');
-  const reference=board(1,'gift-reference');reference.style.maxWidth='118px';
-  const sample=safeText(reference,'div',WRAP_ICONS[order],'flower-reference block-color-'+order);
-  sample.style.fontSize='2.45rem';sample.style.minHeight='68px';sample.style.aspectRatio='auto';sample.setAttribute('role','img');sample.setAttribute('aria-label',WRAP_NAMES[order]);
-  safeText(reference,'small',WRAP_NAMES[order],'puzzle-section-label');
-  safeText(b,'small','똑같은 장식을 선택해요','puzzle-section-label');
-  const choices=board(3,'gift-choices');
-  pz.options[pz.wrapped].forEach(v=>{const e=tile(choices,WRAP_ICONS[v],()=>play({op:'wrap',choice:v}),'block-color-'+v,WRAP_NAMES[v]);safeText(e,'small',WRAP_NAMES[v]);});
-  const packed=safeText(b,'p',Array.from({length:5},(_,i)=>i<pz.wrapped?'🎁':'□').join('　'),'puzzle-record');packed.style.textAlign='center';packed.setAttribute('aria-label',pz.wrapped+'개 선물 포장 완료');
+ }else if(id==='snow'&&pz.mode==='link'){
+  const g=board(4,'gift-link-grid');
+  pz.board.forEach((v,i)=>{
+   const last=v<0&&pz.last?.includes(i),e=tile(g,'',()=>{if(v<0||busy)return;if(puzzleUi.selected<0||puzzleUi.selected===i){puzzleUi.selected=puzzleUi.selected===i?-1:i;[...g.children].forEach((el,k)=>{el.classList.toggle('selected',k===puzzleUi.selected);el.setAttribute('aria-pressed',String(k===puzzleUi.selected));});return;}play({op:'link',a:puzzleUi.selected,b:i});},(v<0?'gift-empty':'gift-wrap gift-wrap-'+v)+(puzzleUi.selected===i?' selected':'')+(last?' gift-cleared':''),v<0?'빈 칸':(i+1)+'번 '+GIFT_NAMES[v]+' 선물');
+   if(v<0){e.disabled=true;if(last)safeText(e,'span','✨','gift-spark');}
+   else{safeText(e,'span',GIFT_ICONS[v],'gift-symbol');safeText(e,'small',GIFT_NAMES[v],'gift-caption');e.setAttribute('aria-pressed',String(puzzleUi.selected===i));}
+  });
+  const tools=safeText(b,'div','','gift-link-tools');
+  button(tools,'💡 힌트',()=>{if(busy)return;const pair=giftMoves(pz.board)[0];if(!pair)return;puzzleUi.selected=-1;[...g.children].forEach(e=>{e.classList.remove('gift-hint','selected');e.setAttribute('aria-pressed','false');});pair.forEach(i=>g.children[i].classList.add('gift-hint'));feedback.textContent='반짝이는 두 선물을 골라 보세요!';puzzleUi.feedback=feedback.textContent;},'full');
+  safeText(tools,'small','포장한 선물 '+n+' / 8','puzzle-record');
  }else if(id==='forest'){
   const g=board(4,'memory-grid');pz.board.forEach((v,i)=>{const matched=pz.matched.includes(i),show=matched||pz.open.includes(i);const e=tile(g,show?MUSHROOM_ICONS[v]:'✿',()=>play({index:i}),matched?'matched':show?'revealed':'face-down',(i+1)+'번 카드 '+(show?MUSHROOM_ICONS[v]:'뒤집기'));e.disabled=matched||(pz.open.length===1&&pz.open.includes(i));});
  }else if(id==='cherry'){
@@ -585,7 +591,7 @@ function jobPanel(id,result=null,keepScroll=false){
   const g=board(5,'shelf-grid');pz.stacks.forEach((stack,i)=>{const e=button(g,'',()=>{if(puzzleUi.selected<0){if(stack.length)select(i);return;}if(puzzleUi.selected===i){select(i);return;}play({a:puzzleUi.selected,b:i});},'shelf-column'+(puzzleUi.selected===i?' selected':''));e.setAttribute('aria-label',(i+1)+'번 진열대');for(let k=2;k>=0;k--)safeText(e,'span',stack[k]===undefined?'·':SHOP_ICONS[stack[k]],stack[k]===undefined?'shelf-blank':'shelf-cell sweet-'+stack[k]);safeText(e,'small',i+1+'번');});
  }
  const footer=document.createElement('div');footer.className='puzzle-footer';b.append(footer);
- button(footer,'다시 시작',async()=>{const r=await lifeAction('job-start',{area:id,puzzle:true,restart:true,puzzleVersion:54});if(r&&openKind==='life-job'){puzzleUi.key='';jobPanel(id);}},'full');safeText(footer,'small','중간에 닫아도 게임을 이어서 할 수 있어요.','muted');
+ button(footer,'다시 시작',async()=>{const r=await lifeAction('job-start',{area:id,puzzle:true,restart:true,puzzleVersion:55});if(r&&openKind==='life-job'){puzzleUi.key='';jobPanel(id);}},'full');safeText(footer,'small','중간에 닫아도 게임을 이어서 할 수 있어요.','muted');
  if(keepScroll)scrollBox.scrollTop=prevScroll;
 }
 function timedStatus(node,readyAt,btn,readyLabel,waitLabel,onReady){

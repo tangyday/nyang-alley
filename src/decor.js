@@ -49,7 +49,10 @@ const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 export function layoutBounds(key){const o=ROOM_LAYOUT[key];if(!o)return null;
  return key==='rug'?{minX:-4.7,maxX:4.7,minZ:-3.2,maxZ:2.6}:{minX:Math.min(o.x,-7.0+o.r),maxX:Math.max(o.x,7-o.r),minZ:key==='bed'?-5.2:-5.8,maxZ:o.maxZ??Math.min(4.8,5.65-o.r)};
 }
-export function roomLayoutKeys(room){return Object.keys(ROOM_LAYOUT).filter(k=>!ROOM_LAYOUT[k].optional||room[k]>0);}
+export const safeHiddenFurniture=value=>Object.keys(ROOM_LAYOUT).filter(k=>Array.isArray(value)&&value.includes(k));
+export function availableRoomLayoutKeys(room){return Object.keys(ROOM_LAYOUT).filter(k=>!ROOM_LAYOUT[k].optional||room[k]>0);}
+export function roomLayoutKeys(room){const hidden=safeHiddenFurniture(room.hiddenFurniture);return availableRoomLayoutKeys(room).filter(k=>!hidden.includes(k));}
+export const roomItemVisible=(room,key)=>roomLayoutKeys(room).includes(key);
 export function validateRoomLayout(layout,room){
  const keys=roomLayoutKeys(room).filter(k=>!ROOM_LAYOUT[k].decor);
  for(const [k,o] of Object.entries(ROOM_LAYOUT)){const p=layout[k],b=layoutBounds(k);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z)||p.x<b.minX-.01||p.x>b.maxX+.01||p.z<b.minZ-.01||p.z>b.maxZ+.01)return false;}
@@ -59,7 +62,7 @@ export function validateRoomLayout(layout,room){
  }
  // Check each seat exit and the tower approach against every other obstacle.
  for(const [k,offsets] of [['sofa',[[-.70,1.59],[.70,1.59]]],['bed',[[-.62,1.78],[.62,1.78]]],['tower',[[.35,1.16]]]]){
-  const p=layout[k];for(const [dx,dz] of offsets){const x=p.x+dx,z=p.z+dz;if(x<-7.05||x>7.05||z>5.65||z< -5.85)return false;
+  if(!keys.includes(k))continue;const p=layout[k];for(const [dx,dz] of offsets){const x=p.x+dx,z=p.z+dz;if(x<-7.05||x>7.05||z>5.65||z< -5.85)return false;
    if(keys.some(j=>j!==k&&Math.hypot(x-layout[j].x,z-layout[j].z)<ROOM_LAYOUT[j].r+.24))return false;
   }
  }
@@ -72,11 +75,21 @@ export function safeLayout(input,room){
 export function moveRoomItem(room,key,x,z){if(!ROOM_LAYOUT[key]||!roomLayoutKeys(room).includes(key))return null;const layout=JSON.parse(JSON.stringify(room.layout||defaultLayout())),b=layoutBounds(key);
  layout[key]={x:Math.round(clamp(x,b.minX,b.maxX)*100)/100,z:Math.round(clamp(z,b.minZ,b.maxZ)*100)/100};return validateRoomLayout(layout,room)?layout:null;
 }
-export function roomSeats(room){const layout=room.layout||defaultLayout();return Object.fromEntries(Object.entries(roomRestSlots).map(([k,slots])=>{const d=ROOM_LAYOUT[k],at=layout[k],dx=at.x-d.x,dz=at.z-d.z;return [k,slots.map(s=>({...s,x:s.x+dx,z:s.z+dz,exitX:s.exitX+dx,exitZ:s.exitZ+dz}))];}));}
+// Removing furniture puts it in storage, never removes its style or purchase.
+export function hideRoomItem(room,key){return safeHiddenFurniture([...safeHiddenFurniture(room.hiddenFurniture),key]);}
+export function restoreRoomItem(room,key,x,z){
+ if(!availableRoomLayoutKeys(room).includes(key))return null;
+ const hiddenFurniture=safeHiddenFurniture(room.hiddenFurniture).filter(k=>k!==key),candidate={...room,hiddenFurniture};
+ const prev=room.layout?.[key]||ROOM_LAYOUT[key],def=ROOM_LAYOUT[key],explicit=Number.isFinite(x)&&Number.isFinite(z);
+ const at=explicit?[[x,z]]:[[prev.x,prev.z],[def.x,def.z]];
+ if(!explicit){const b=layoutBounds(key),others=[];for(let xx=Math.ceil(b.minX*2)/2;xx<=b.maxX;xx+=.5)for(let zz=Math.ceil(b.minZ*2)/2;zz<=b.maxZ;zz+=.5)others.push([xx,zz]);others.sort((a,b)=>Math.hypot(a[0]-prev.x,a[1]-prev.z)-Math.hypot(b[0]-prev.x,b[1]-prev.z));at.push(...others);}
+ for(const [xx,zz] of at){const layout=moveRoomItem(candidate,key,xx,zz);if(layout)return {layout,hiddenFurniture};}return null;
+}
+export function roomSeats(room){const layout=room.layout||defaultLayout();return Object.fromEntries(Object.entries(roomRestSlots).filter(([k])=>roomItemVisible(room,k)).map(([k,slots])=>{const d=ROOM_LAYOUT[k],at=layout[k],dx=at.x-d.x,dz=at.z-d.z;return [k,slots.map(s=>({...s,x:s.x+dx,z:s.z+dz,exitX:s.exitX+dx,exitZ:s.exitZ+dz}))];}));}
 export function safeRoom(value){
  const p=value&&typeof value==='object'?value:{};
  const pick=(k,max,fallback=0)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:fallback;
- const room={sofa:pick('sofa',sofaColors.length-1),table:pick('table',tableNames.length-1),extra:pick('extra',extraNames.length-1),wall:pick('wall',wallColors.length-1),floor:pick('floor',floorColors.length-1),rug:pick('rug',rugColors.length-1),bed:pick('bed',bedColors.length-1),tower:pick('tower',towerNames.length-1),plant:pick('plant',plantNames.length-1),tree:pick('tree',treeNames.length-1),garden:pick('garden',gardenNames.length-1),pet1:pick('pet1',petTypes.length-1),pet2:pick('pet2',petTypes.length-1,1)};room.layout=safeLayout(p.layout,room);return room;
+ const room={sofa:pick('sofa',sofaColors.length-1),table:pick('table',tableNames.length-1),extra:pick('extra',extraNames.length-1),wall:pick('wall',wallColors.length-1),floor:pick('floor',floorColors.length-1),rug:pick('rug',rugColors.length-1),bed:pick('bed',bedColors.length-1),tower:pick('tower',towerNames.length-1),plant:pick('plant',plantNames.length-1),tree:pick('tree',treeNames.length-1),garden:pick('garden',gardenNames.length-1),pet1:pick('pet1',petTypes.length-1),pet2:pick('pet2',petTypes.length-1,1)};room.hiddenFurniture=safeHiddenFurniture(p.hiddenFurniture);room.layout=safeLayout(p.layout,room);return room;
 }
 export const roomKey=v=>JSON.stringify(safeRoom(v));
 

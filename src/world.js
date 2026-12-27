@@ -2,7 +2,7 @@ import {AREA_INFO,AREAS,JOBS,PLOTS,CROPS,FISH_SPOT} from './life.js';
 import * as T from './vendor/three.module.min.js';
 import {makeHero} from './classic-hero.js';
 import {petModel} from './pet-cat.js';
-import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomSeats,cafeRestSlots} from './decor.js';
+import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomSeats,cafeRestSlots,roomItemVisible} from './decor.js';
 
 export {T};
 const gBox=new T.BoxGeometry(1,1,1), gBall=new T.SphereGeometry(.5,16,10), gCone=new T.ConeGeometry(.5,1,12), gRound=new T.CylinderGeometry(.5,.5,1,12), gRing=new T.TorusGeometry(.5,.082,6,20);
@@ -1206,7 +1206,7 @@ export function makeSocialWorld(kind,roomInput){
  const seats=inside?roomSeats(room):kind==='cafe'?cafeRestSlots:rose?{pergola:[{x:4.55,z:1.25,y:.56,yaw:0,exitX:4.55,exitZ:2.48,pose:'sit'}]}:{};
 
  if(inside){
-  const at=room.layout;
+  const at=room.layout,shown=key=>roomItemVisible(room,key);
   // Keep the original wood plank joints and room trim, adjusted to each palette.
   const plankSeams=[0xb98872,0xc6a37d,0xa89483,0x927254,0x6c5144,0xb7a692];
   box(scene,floorColors[room.floor],0,-.11,0,19,.20,16);
@@ -1216,9 +1216,9 @@ export function makeSocialWorld(kind,roomInput){
   for(const x of [-4.4,3.7])stainedWindow(scene,x,2.07,-6.66,2.42,1.72,0xb68c7d,true);
   // Curtain rail, folded fabric and cozy warm lighting.
   for(const x of [-4.4,3.7]){bend(scene,0xb18070,[x-1.49,3.02,-6.47],[x+1.49,3.02,-6.47],.052);for(const d of [-1,1])for(let j=0;j<4;j++)cushion(scene,0xc49baf,x+d*(.91+j*.12),2.20,-6.40,.19,1.60,.17);}
-  roomRug(scene,at.rug.x,at.rug.z,4.8,6.1,room.rug);
-  sofaSocial(scene,at.sofa.x,at.sofa.z,room.sofa);obstacle(at.sofa.x,at.sofa.z,1.37);spot('sofa','소파',at.sofa.x,at.sofa.z,1.56,2.02,'앉기');
-  const table1=roomCoffeeTable(scene,room.table);table1.position.x=at.table.x;table1.position.z=at.table.z;table1.scale.y=.62;
+  if(shown('rug'))roomRug(scene,at.rug.x,at.rug.z,4.8,6.1,room.rug);
+  if(shown('sofa')){sofaSocial(scene,at.sofa.x,at.sofa.z,room.sofa);obstacle(at.sofa.x,at.sofa.z,1.37);spot('sofa','소파',at.sofa.x,at.sofa.z,1.56,2.02,'앉기');}
+  if(shown('table')){const table1=roomCoffeeTable(scene,room.table);table1.position.x=at.table.x;table1.position.z=at.table.z;table1.scale.y=.62;
   // A single coffee table with the guestbook and a decorative cup.
   ball(table1,0xf4ebd9,-.48,1.01,.07,.30,.075,.25);ball(table1,0x9e7865,-.48,1.12,.07,.17,.19,.17);
   obstacle(at.table.x,at.table.z,.63);
@@ -1233,21 +1233,26 @@ export function makeSocialWorld(kind,roomInput){
   box(book,0xd2929a,0,.085,.10,.028,.012,.44);
   bend(table1,0x83946d,[.57,1.02,-.13],[.54,1.02,.27],.022);
   ball(table1,0xeacb90,.57,1.021,-.15,.055,.050,.08);
-  spot('guestbook','방명록',at.table.x,at.table.z,1.12,1.45,'펼치기');
-  catTower(scene,at.tower.x,at.tower.z,room.tower);obstacle(at.tower.x,at.tower.z,.70);spot('tower','캣타워',at.tower.x,at.tower.z,2.75,1.55,'살펴보기');
+  spot('guestbook','방명록',at.table.x,at.table.z,1.12,1.45,'펼치기');}
+  else{ // Keep a small portable guestbook at the entry, even with all furniture stored.
+   const book=group(scene,-.25,.045,4.35);book.rotation.y=-.15;cushion(book,0xb9787e,0,0,0,.67,.075,.48);
+   for(const d of [-1,1]){cushion(book,0xffebd5,d*.15,.052,0,.30,.04,.43);for(let j=0;j<3;j++)box(book,0xd5b3a2,d*.15,.075,-.09+j*.075,.20,.006,.012);}
+   spot('guestbook','방명록',-.25,4.35,.55,1.35,'펼치기');}
+  if(shown('tower')){catTower(scene,at.tower.x,at.tower.z,room.tower);obstacle(at.tower.x,at.tower.z,.70);spot('tower','캣타워',at.tower.x,at.tower.z,2.75,1.55,'살펴보기');}
   // The extra-furniture choice replaces the left-side bookshelf in place.
-  obstacle(at.extra.x,at.extra.z,1.25);
+  if(shown('extra')){obstacle(at.extra.x,at.extra.z,1.25);
   if(room.extra){const item=roomExtra(scene,room.extra,at.extra.x,at.extra.z);item.scale.set(1.80,1.08,.94);spot('extra',extraNames[room.extra],at.extra.x,at.extra.z,room.extra===2?2.19:room.extra===1?1.88:room.extra>=4?2.48:1.92,1.68,'살펴보기');}
   else{parcelShelf(scene,at.extra.x,at.extra.z,false);spot('books','책장',at.extra.x,at.extra.z,2.45,1.68,'책 보기');}
-  const side=table(scene,at.lamp.x,at.lamp.z,1.1);obstacle(at.lamp.x,at.lamp.z,.53);
+  }
+  let lamp=null;if(shown('lamp')){const side=table(scene,at.lamp.x,at.lamp.z,1.1);obstacle(at.lamp.x,at.lamp.z,.53);
   round(side,0x9c6f45,0,1.23,0,.08,.55,.08);lampShade=cone(side,0xefbb80,0,1.60,0,.56,.37,.56,.58);lampShade.userData.animated=true;lampGlow=glowOrb(scene,at.lamp.x,1.66,at.lamp.z,1.62,0xffca87);lampPool=lightPool(scene,at.lamp.x,at.lamp.z,3.3,3.1,0xffce99);strength(lampGlow,.70);strength(lampPool,.48);
-  const lamp=holidayPoint(scene,at.lamp.x,1.7,at.lamp.z,0xffbe7d,5);lamp.intensity=8;
-  spot('lamp','무드등',at.lamp.x,at.lamp.z,1.95,1.5,'조명 끄기');
-  const bed=bedSocial(scene,at.bed.x,at.bed.z,room.bed);
-  obstacle(at.bed.x,at.bed.z,1.40);spot('bed','포근한 침대',at.bed.x,at.bed.z,1.28,2.02,'눕기');
-  if(room.plant){roomPlant(scene,at.plant.x,at.plant.z,room.plant);obstacle(at.plant.x,at.plant.z,.48);}
-  if(room.tree){const tree=fir(scene,at.tree.x,at.tree.z,.79,room.tree===1);star(tree,0,2.68,0,.23);obstacle(at.tree.x,at.tree.z,1.04);}
-  if(room.garden){gardenNook(scene,at.garden.x,at.garden.z,room.garden);obstacle(at.garden.x,at.garden.z,1.0);spot('garden',gardenNames[room.garden],at.garden.x,at.garden.z,1.08,1.65,'구경하기');}
+  lamp=holidayPoint(scene,at.lamp.x,1.7,at.lamp.z,0xffbe7d,5);lamp.intensity=8;
+  spot('lamp','무드등',at.lamp.x,at.lamp.z,1.95,1.5,'조명 끄기');}
+  if(shown('bed')){bedSocial(scene,at.bed.x,at.bed.z,room.bed);
+  obstacle(at.bed.x,at.bed.z,1.40);spot('bed','포근한 침대',at.bed.x,at.bed.z,1.28,2.02,'눕기');}
+  if(shown('plant')){roomPlant(scene,at.plant.x,at.plant.z,room.plant);obstacle(at.plant.x,at.plant.z,.48);}
+  if(shown('tree')){const tree=fir(scene,at.tree.x,at.tree.z,.79,room.tree===1);star(tree,0,2.68,0,.23);obstacle(at.tree.x,at.tree.z,1.04);}
+  if(shown('garden')){gardenNook(scene,at.garden.x,at.garden.z,room.garden);obstacle(at.garden.x,at.garden.z,1.0);spot('garden',gardenNames[room.garden],at.garden.x,at.garden.z,1.08,1.65,'구경하기');}
   // Slot IDs remain stable for older interaction handlers even when the models change.
   for(const [id,index,sx,sz] of [['coco',room.pet1,-1.6,-.85],['nana',room.pet2,2.0,1.2]]){
    const free=(x,z)=>!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.24)&&!pets.some(p=>Math.hypot(x-p.x,z-p.z)<.6);
@@ -1259,7 +1264,7 @@ export function makeSocialWorld(kind,roomInput){
   }
   // Prefer pet 2 as before, or pet 1 when the second slot is a dog.
   // Dogs never climb the tower; when both slots are dogs it is inspect-only.
-  towerPet=pets.find(p=>p.id==='nana'&&!p.isDog)||pets.find(p=>!p.isDog)||null;
+  towerPet=shown('tower')?(pets.find(p=>p.id==='nana'&&!p.isDog)||pets.find(p=>!p.isDog)||null):null;
   if(towerPet)spots.find(s=>s.id==='tower').verb=towerPet.name+' 부르기';
   scene.userData.lamp=lamp;
  }else if(['cafe','farm','lake','shop'].includes(kind)){
@@ -1376,6 +1381,7 @@ export function makeSocialWorld(kind,roomInput){
    spot('tree','별빛 트리',.15,-1.45,3.8,1.95,'불 켜기');spot('snowman','눈사람',4.9,1.9,2.35,1.55,'인사하기');{const work=spot('job:snow','선물 포장대',1.5,-.6,1.1,JOBS.snow.range,'포장하기');work.job='snow';table(scene,1.5,-.6,.95);gift(scene,1.5,.95,-.6,.48,0xb68ca1);}spot('sleigh','작은 선물 썰매',-3.85,.75,1.45,1.62,'구경하기');
    cabin(scene,-4.5,-4.8,.85,0xbe8c85);cabin(scene,4.5,-4.8,.85,0x86a998);
    obstacle(-4.5,-4.8,1.32);obstacle(4.5,-4.8,1.32);
+   spot('home','내 방 가기',-4.5,-3.2,2.4,1.45,'내 방 가기');spot('friends','친구 방 가기',4.5,-3.2,2.4,1.45,'친구 방 가기');
 
   }else if(!rose){
    // Organic grass banks, broad woodland trees, curved stepping stones and a large pond.
@@ -1410,6 +1416,7 @@ export function makeSocialWorld(kind,roomInput){
    for(const [x,z] of [[-2.2,3.0],[.52,-2.35],[5.65,2.7]])gardenLantern(scene,x,z);
    woodlandCottage(scene,-3.95,-4.67,0xe3c6a0,0x779b70);woodlandCottage(scene,5.3,-4.57,0xd4b892,0x9d795e);
    obstacle(-3.95,-4.67,1.53);obstacle(5.3,-4.57,1.53);
+   spot('home','내 방 가기',-3.95,-3.22,2.4,1.53,'내 방 가기');spot('friends','친구 방 가기',5.3,-3.12,2.4,1.53,'친구 방 가기');
 
    spot('flowers','꽃밭',-4.7,2.2,1.0,1.40,'꽃 구경');
   }else{
@@ -1452,9 +1459,10 @@ export function makeSocialWorld(kind,roomInput){
    teaHouse(scene,-4.85,-.77,0xf3d5bf,0xa87b89);
    teaHouse(scene,4.25,-4.65,0xe9c3c1,0x917d9d);
    obstacle(-4.85,-.77,1.68);obstacle(4.25,-4.65,1.68);
+   spot('home','내 방 가기',-4.85,.81,2.4,1.49,'내 방 가기');spot('friends','친구 방 가기',4.25,-3.04,2.4,1.49,'친구 방 가기');
 
    spot('bigtree','벚꽃 나무',-3.65,-4.38,3.15,1.58,'꽃잎 보기');
-   {const work=spot('job:cherry','꽃 공방',-4.7,2.65,1.0,JOBS.cherry.range,'꽃다발 만들기');work.job='cherry';table(scene,-4.7,2.65,1.05);petalBed(scene,-4.7,2.65,true,.55);}
+   {const work=spot('job:cherry','꽃 공방',JOBS.cherry.x,JOBS.cherry.z,1.0,JOBS.cherry.range,'꽃다발 만들기');work.job='cherry';table(scene,JOBS.cherry.x,JOBS.cherry.z,1.05);petalBed(scene,JOBS.cherry.x,JOBS.cherry.z,true,.55);obstacle(JOBS.cherry.x,JOBS.cherry.z,.54);}
   }
   if(kind==='forest'){const work=spot('job:forest','버섯 작업대',JOBS.forest.x,JOBS.forest.z,1.05,JOBS.forest.range,'분류하기');work.job='forest';table(scene,JOBS.forest.x,JOBS.forest.z,1.0);woodlandMushrooms(scene,JOBS.forest.x,JOBS.forest.z);}
 
