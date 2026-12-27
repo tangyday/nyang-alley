@@ -646,3 +646,12 @@ html.nyang-standalone #controls{left:14px;right:14px;bottom:15px}
 .gift-link-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:300px;margin:auto;}
 #panel-body .gift-link-tools .full{margin:0;width:auto;flex:0 0 auto;}
 @media(orientation:landscape) and (max-height:520px){.gift-link-grid{max-width:218px;gap:4px}.gift-symbol{font-size:1.3rem}.gift-caption{font-size:.61rem}#panel-body .gift-link-grid .gift-wrap{padding:3px 1px}.gift-link-tools{max-width:218px}}
+#overlay.layout-expanded .layout-furniture.layout-small-item{width:19px;height:19px;font-size:.75rem;border-radius:6px}
+/* Nearby friend actions and mutual consent prompt. */
+.name-tag.friend-gesture-tag{min-height:0;padding:3px 7px;font-size:.7rem;line-height:1.3;pointer-events:none}
+.name-tag.friend-gesture-tag.gesture-ready{pointer-events:auto;border-color:#7aab86;box-shadow:0 0 0 2px #bce2bd7a}
+.name-tag.friend-gesture-tag.gesture-ready::after{content:" ♡";color:#a56b80}
+.social-banner{position:absolute;top:max(75px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:13;display:flex;align-items:center;justify-content:center;gap:5px;max-width:94%;width:max-content;padding:8px 10px;border-radius:15px;border:1px solid #adc3aa;background:#fffaf0f5;box-shadow:0 4px 15px #31513240;flex-wrap:wrap}
+.social-banner strong{font-size:.82rem;color:#52755d;white-space:normal}
+.social-banner button{font-size:.75rem;min-height:32px;padding:4px 9px}
+@media(orientation:landscape) and (max-height:520px){.social-banner{top:50px;padding:4px 7px}.social-banner button{min-height:27px}}
