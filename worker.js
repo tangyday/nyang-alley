@@ -12,6 +12,8 @@ const THEMES=new Set(AREAS);
 const enc=new TextEncoder();
 const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('');
 const random=(n)=>hex(crypto.getRandomValues(new Uint8Array(n)));
+const FRIEND_ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',SHORT_CODE=/^[A-HJ-NP-Z2-9]{6}$/,OLD_CODE=/^[0-9A-F]{12}$/;
+function newFriendCode(accounts){const used=new Set(Object.values(accounts).map(x=>x.code));let code;do{code=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>FRIEND_ALPHABET[b&31]).join('')}while(used.has(code));return code;}
 const sha=async (s)=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)));
 const safeName=x=>typeof x==='string'?x.trim().normalize('NFKC').slice(0,18):'';
 const safeLook=p=>{p=p||{};const i=(k,max,d)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:d;return {gender:p.gender==='male'?'male':'female',hair:i('hair',16,p.gender==='male'?4:1),hairColor:i('hairColor',7,3),top:i('top',10,0),topColor:i('topColor',7,0),bottom:i('bottom',6,0),bottomColor:i('bottomColor',7,0),outfitStyle:i('outfitStyle',5,0),hat:i('hat',12,0),hatColor:i('hatColor',7,2),expression:i('expression',5,0),shoe:i('shoe',6,0),shoeColor:i('shoeColor',7,0),accessory:i('accessory',3,0)}};
@@ -42,13 +44,17 @@ export class AlleyWorld extends DurableObject {
    this.reports=(await ctx.storage.get('reports'))||[];this.tickets=(await ctx.storage.get('tickets'))||[];
    const now=Date.now();
    if((this.reports.length||this.tickets.length)&&!(await ctx.storage.getAlarm()))await ctx.storage.setAlarm(now+86400000);
+   let migratedCodes=false;
    for(const a of Object.values(this.accounts)){
+    // Keep shared legacy codes valid until their owner explicitly rotates.
+    if(!SHORT_CODE.test(a.code||'')){if(OLD_CODE.test(a.code||''))a.legacyCode=a.code;a.code=newFriendCode(this.accounts);migratedCodes=true;}
     // Preserve existing sign-ins during upgrade; older accounts stored one hash.
     const previous=Array.isArray(a.authSessions)?a.authSessions:a.sessionHash?[{hash:a.sessionHash,expires:a.expires}]:[];
     a.authSessions=previous.filter(t=>/^[0-9a-f]{64}$/.test(t.hash||'')&&t.expires>now).sort((x,y)=>y.expires-x.expires).slice(0,MAX_DEVICE_SESSIONS);
     delete a.sessionHash;delete a.expires;
     for(const t of a.authSessions)this.sessions.set(t.hash,this.newPresence(a.id));
    }
+   if(migratedCodes)await this.persist();
   });
  }
  newPresence(id){return{id,last:0,scene:'home:'+id,x:0,z:3.8,yaw:0,queue:[],chatAt:0,sitting:false,rest:null,drinking:false,socialCap:false,social:null,invite:null}}
@@ -128,7 +134,7 @@ export class AlleyWorld extends DurableObject {
   const pins=(a.pinnedFriends||[]).filter(id=>a.friends.includes(id));
   const ordered=[...pins,...a.friends.filter(id=>!pins.includes(id))];
   const friends=ordered.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,pinned:pins.includes(id),online:!!t,scene:t?.scene||null,room:allowedRoom(b.room,accountLife(b))}});
-  const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id)&&this.accounts[m.id]&&!this.blocked(a,this.accounts[m.id])&&!this.accounts[m.id].suspended);return{players,friends,messages,blocks:(a.blocks||[]).filter(id=>this.accounts[id]).map(id=>({id,name:this.accounts[id].name})),profile:profile(a),scene:s.scene,rest:s.rest||null,social:this.gestureState(s),invite:this.inviteState(s)}
+  const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id)&&this.accounts[m.id]&&!this.blocked(a,this.accounts[m.id])&&!this.accounts[m.id].suspended).map(m=>({...m,live:m.scene===s.scene&&Date.now()-m.at<=5000}));return{players,friends,messages,blocks:(a.blocks||[]).filter(id=>this.accounts[id]).map(id=>({id,name:this.accounts[id].name})),profile:profile(a),scene:s.scene,rest:s.rest||null,social:this.gestureState(s),invite:this.inviteState(s)}
  }
  async fetch(request){
   try{
@@ -163,7 +169,7 @@ export class AlleyWorld extends DurableObject {
      if(Object.keys(this.accounts).length>=1000)return err(503,'계정 공간이 가득 찼어요.');
      const salt=random(16),hash=await hashPassword(pw,salt);
      if(Object.values(this.accounts).some(x=>x.key===key))return err(409,'이미 사용 중인 이름이에요.');
-     const id=crypto.randomUUID();let code;do{code=random(6).toUpperCase()}while(Object.values(this.accounts).some(x=>x.code===code));
+     const id=crypto.randomUUID(),code=newFriendCode(this.accounts);
      a={id,key,name,salt,hash,iterations:100000,code,look:allowedLook(d.look,safeLife(null)),room:allowedRoom(d.room,safeLife(null)),collected:[],life:safeLife(null),friends:[],pinnedFriends:[],blocks:[],authSessions:[],terms:TERMS,consentedAt:Date.now()};this.accounts[id]=a;
      return reply(201,await this.issue(a));
     }
@@ -244,7 +250,9 @@ export class AlleyWorld extends DurableObject {
     return reply(200,{home:home.id,name:home.name,owner:home.id===a.id,entries:visible});
    }
    if(op==='friend'){
-    const code=typeof d.code==='string'?d.code.trim().toUpperCase():'',b=Object.values(this.accounts).find(x=>x.code===code);
+    if(!this.limit('friend-code:'+a.id,10)||!this.limit('friend-code-ip:'+ip,30))return err(429,'잠시 후 다시 시도해 주세요.');
+    const code=typeof d.code==='string'?d.code.trim().toUpperCase():'';
+    const valid=SHORT_CODE.test(code)||OLD_CODE.test(code),b=valid?Object.values(this.accounts).find(x=>x.code===code||x.legacyCode===code):null;
     if(!b||b.id===a.id||b.suspended||this.blocked(a,b))return err(404,'친구의 초대 코드를 확인해 주세요.');
     if(a.friends.length>=50||b.friends.length>=50)return err(409,'친구 목록이 가득 찼어요.');
     if(!a.friends.includes(b.id))a.friends.push(b.id);if(!b.friends.includes(a.id))b.friends.push(a.id);await this.persist();return reply(200,{id:b.id,name:b.name});
@@ -276,7 +284,7 @@ export class AlleyWorld extends DurableObject {
     if(this.reports.length>=45)return err(503,'신고 접수량이 많아요. 잠시 후 다시 시도해 주세요.');
     const id=random(12);this.reports.push({id,at:Date.now(),from:a.id,fromName:a.name,target:b.id,targetName:b.name,reason:d.reason,detail:typeof d.detail==='string'?d.detail.trim().slice(0,300):'',evidence,...(note?{guestbookId:note.id,guestbookHome:a.id}:{})});await this.persistSafety();return reply(201,{ok:true,id});
    }
-   if(op==='rotate'){let code;do{code=random(6).toUpperCase()}while(Object.values(this.accounts).some(x=>x.code===code));a.code=code;await this.persist();return reply(200,profile(a))}
+   if(op==='rotate'){if(!this.limit('friend-rotate:'+a.id,5))return err(429,'잠시 후 다시 시도해 주세요.');a.code=newFriendCode(this.accounts);delete a.legacyCode;await this.persist();return reply(200,profile(a))}
    if(op==='delete'){
     if(!this.limit('delete:'+a.id,5))return err(429,'잠시 후 다시 시도해 주세요.');
     const pw=typeof d.password==='string'?d.password:'';
@@ -312,11 +320,12 @@ export class AlleyWorld extends DurableObject {
    if(op==='chat'){
     const m=typeof d.message==='string'?d.message.trim():'';
     if(!m||m.length>120)return err(400,'120자 이내로 입력해 주세요.');
+    if(typeof d.scene==='string'&&d.scene!==s.scene)return err(409,'마을 연결 중이에요. 잠시 후 다시 보내 주세요.');
     if(Date.now()-s.chatAt<500)return err(429,'잠시 후 보내 주세요.');s.chatAt=Date.now();
-    const msg={name:a.name,id:a.id,message:m,messageId:random(12)},recipients=[];
+    const msg={name:a.name,id:a.id,message:m,messageId:random(12),scene:s.scene,at:Date.now()},recipients=[];
     for(const target of this.sessions.values()){const b=this.accounts[target.id];if(b&&this.visible(a,s,b,target)&&Date.now()-target.last<15000){if(!recipients.includes(target.id))recipients.push(target.id);target.queue.push(msg);if(target.queue.length>40)target.queue.shift()}}
     this.recent.set(msg.messageId,{id:a.id,message:m,at:Date.now(),recipients});if(this.recent.size>3000)this.recent.delete(this.recent.keys().next().value);
-    return reply(200,{ok:true});
+    return reply(200,{ok:true,message:{...msg,live:true}});
    }
    if(op==='state')return reply(200,this.snapshot(a,s));
    return err(404,'지원하지 않는 기능이에요.');
