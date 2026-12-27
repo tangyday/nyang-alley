@@ -764,5 +764,5 @@ export function avatar(input){
    mug.rotateX(-.40*sip);head.rotation.x=.035+.09*sip;
   }
  }
- return {root,update,look:L};
+ return {root,head,update,look:L};
 }
