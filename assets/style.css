@@ -552,3 +552,60 @@ html.nyang-standalone #controls{left:14px;right:14px;bottom:15px}
 #panel-body .puzzle-tile.popped{position:relative}
 #panel-body .puzzle-tile.popped::after{content:"✦";position:absolute;inset:0;display:grid;place-items:center;color:#fff8d6;text-shadow:0 0 5px #d89f55;pointer-events:none;animation:puzzle-spark .52s ease-out both}
 @keyframes puzzle-spark{0%{opacity:1;transform:scale(.3)}75%{opacity:.8;transform:scale(1.4)}100%{opacity:0;transform:scale(1.6)}}
+
+/* v0.54: taller room placement editor; preserve room preview and make blank floor touch-scrollable. */
+#overlay.layout-expanded .layout-fields{overflow-y:auto;overflow-x:hidden;min-height:0;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;overflow-anchor:none}
+#overlay.layout-expanded .layout-map{touch-action:pan-y;flex:none}
+#overlay.layout-expanded .layout-furniture{touch-action:none}
+#overlay.layout-expanded .layout-fields p{margin:3px 0 5px}
+#overlay.layout-expanded .room-note{margin:3px 0;font-size:.73rem}
+#game.layout-customizing{--fitting-panel:min(540px,58vw)}
+@media(max-width:740px) and (orientation:portrait){
+ #game.layout-customizing #stage{inset:0 0 auto 0;height:23%;width:100%}
+ #overlay.custom.layout-expanded{inset:23% 0 0;width:100%;padding:3px 6px 5px}
+ #overlay.custom.layout-expanded #panel{padding:10px}
+ #overlay.layout-expanded .layout-map{max-width:360px;width:100%;height:auto;aspect-ratio:14.2/11.6;padding-top:0;margin:6px auto}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #game.layout-customizing{--fitting-panel:clamp(330px,60vw,550px)}
+ #overlay.custom.layout-expanded{padding-block:3px}
+ #overlay.custom.layout-expanded #panel{padding:8px}
+ #overlay.layout-expanded .layout-map{max-width:320px;width:100%;height:auto;aspect-ratio:14.2/11.6;padding-top:0;margin:5px auto}
+ #overlay.layout-expanded .room-tabs button{min-height:27px;padding:3px}
+}
+@supports not (aspect-ratio:1){#overlay.layout-expanded .layout-map{max-width:none;height:0;padding-top:81.7%}}
+#overlay[data-kind="life-job"] #panel{overflow-anchor:none;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#overlay[data-kind="life-job"] .puzzle-feedback{min-height:2.2em}
+.fish-reel-count{display:flex;justify-content:center;gap:13px;margin:5px auto;font-size:1.55rem;color:#b5c7bb}
+.fish-reel-count .done{filter:drop-shadow(0 2px 3px #729c86)}
+.fish-reel-track{position:relative;width:100%;height:34px;margin:14px auto;background:#e0e7e6;border:2px solid #aabab1;border-radius:18px}
+.fish-reel-zone{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,#acd5a5,#81b989);border-radius:9px;border:1px solid #72a277}
+.fish-reel-cursor{position:absolute;top:-4px;height:38px;width:12px;border-radius:9px;background:#e19b87;border:2px solid #fff6e7;transform:translateX(-50%);box-shadow:0 1px 4px #78978b}
+.fish-reel-track.in-zone .fish-reel-cursor{background:#f8d782}
+.fish-reel-track.in-zone{box-shadow:0 0 0 3px #b7d8a96e}
+/* Keep the order and the editable bouquet beside one another, with the palette directly underneath. */
+.flower-workbench{display:grid;grid-template-columns:minmax(0, .85fr) minmax(0, 1.2fr);gap:9px;align-items:start}
+.flower-workbench .puzzle-grid{margin:6px auto}
+.flower-workbench .puzzle-section-label{white-space:normal;font-size:.75rem}
+.flower-workbench .flower-target,.flower-workbench .flower-grid{max-width:100%}
+.flower-workbench .puzzle-palette{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%;margin:8px 0}
+#panel-body .flower-workbench .puzzle-palette .puzzle-tile{width:100%;min-width:0;font-size:1.25rem}
+#panel-body .gift-choices .puzzle-tile{grid-template-rows:1fr auto;min-height:64px;aspect-ratio:auto;padding:8px 3px;gap:4px}
+.gift-choices .puzzle-tile small{font-size:.7rem;white-space:normal}
+@media(orientation:landscape) and (max-height:520px){
+ #overlay.layout-expanded .layout-fields{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-auto-rows:min-content;align-content:start;align-items:start;gap:3px 8px}
+ #overlay.layout-expanded .layout-fields>p{grid-column:1/-1}
+ #overlay.layout-expanded .layout-map{grid-column:1;grid-row:2/span 4;align-self:start;max-width:280px;margin:0 auto}
+ #overlay.layout-expanded .layout-options,#overlay.layout-expanded .layout-current,#overlay.layout-expanded .layout-arrows,#overlay.layout-expanded .layout-fields>.full{grid-column:2;margin:2px 0}
+ #overlay.layout-expanded .layout-options{gap:3px}
+ #overlay.layout-expanded .layout-options button{padding:3px 5px;font-size:.72rem;min-height:26px}
+ #overlay.layout-expanded .layout-arrows button{padding:2px;min-height:32px}
+ #overlay[data-kind="life-fish"] .life-fish-art{margin:4px 0;font-size:1.4rem}
+ #overlay[data-kind="life-fish"] .fish-reel-count{font-size:1.3rem;margin:2px auto}
+ #overlay[data-kind="life-fish"] .life-timer{padding:5px;margin:4px 0}
+ #overlay[data-kind="life-fish"] .fish-reel-track{margin:7px 0}
+ #overlay[data-kind="life-fish"] .primary.full{margin-top:4px}
+ #overlay[data-kind="life-fish"] .puzzle-feedback{margin:3px 0}
+ .flower-workbench .flower-target{max-width:118px}.flower-workbench .flower-grid{max-width:160px}
+ .flower-workbench .puzzle-palette{max-width:180px;margin:5px auto}
+}
