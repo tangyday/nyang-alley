@@ -51,7 +51,7 @@ export class AlleyWorld extends DurableObject {
    }
   });
  }
- newPresence(id){return{id,last:0,scene:'home:'+id,x:0,z:3.8,yaw:0,queue:[],chatAt:0,sitting:false,rest:null,drinking:false}}
+ newPresence(id){return{id,last:0,scene:'home:'+id,x:0,z:3.8,yaw:0,queue:[],chatAt:0,sitting:false,rest:null,drinking:false,socialCap:false,social:null,invite:null}}
  async persist(){await this.ctx.storage.put('accounts',this.accounts)}
  bookKey(id){return 'guestbook:'+id}
  async readBook(id){return (await this.ctx.storage.get(this.bookKey(id)))||[];}
@@ -93,13 +93,42 @@ export class AlleyWorld extends DurableObject {
  online(id){let latest=null;for(const s of this.sessions.values())if(s.id===id&&Date.now()-s.last<15000&&(!latest||s.last>latest.last))latest=s;return latest;}
  allowed(a,scene){if(THEMES.has(scene))return true;if(typeof scene!=='string'||!scene.startsWith('home:'))return false;const id=scene.slice(5);return id===a.id||a.friends.includes(id)&&!!this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended&&this.accounts[id].friends.includes(a.id);}
  visible(a,s,b,t){return !!t&&!b.suspended&&!this.blocked(a,b)&&t.scene===s.scene&&(a.id===b.id||a.friends.includes(b.id)&&b.friends.includes(a.id))}
+ // Ephemeral, device-scoped gestures only between nearby mutual friends.
+ socialPeerOk(s,t,maxAge=12000){const a=this.accounts[s.id],b=t&&this.accounts[t.id];return !!(a&&b&&s!==t&&a.id!==b.id&&s.socialCap&&t.socialCap&&Date.now()-t.last<maxAge&&Date.now()-s.last<maxAge&&[...this.sessions.values()].includes(t)&&[...this.sessions.values()].includes(s)&&this.visible(a,s,b,t)&&this.visible(b,t,a,s));}
+ clearGesture(s){const pair=s.social?.pair;if(!pair){s.social=null;return;}for(const t of [pair.a,pair.b])if(t.social?.pair===pair)t.social=null;}
+ clearInvite(s){const i=s.invite;if(i)for(const t of [i.from,i.to])if(t.invite===i)t.invite=null;}
+ gestureState(s){const q=s.social;if(!q)return null;if(Date.now()>=q.pair.endAt||!this.socialPeerOk(s,q.peer)||q.peer.social?.pair!==q.pair){this.clearGesture(s);return null;}return {id:q.pair.id,kind:q.pair.kind,side:q.side,x:q.x,z:q.z,yaw:q.yaw,endAt:q.pair.endAt,peer:q.peer.id};}
+ inviteState(s){const i=s.invite;if(!i)return null;if(Date.now()>=i.endAt||!this.socialPeerOk(i.from,i.to)||i.from.sitting||i.to.sitting||i.from.social||i.to.social||Math.hypot(i.from.x-i.to.x,i.from.z-i.to.z)>2.20){this.clearInvite(s);return null;}return {id:i.id,kind:i.kind,incoming:i.to===s,name:this.accounts[(i.to===s?i.from:i.to).id]?.name||'친구',endAt:i.endAt};}
+ gestureAction(a,s,d){
+  const action=d.action;
+  if(action==='cancel'){this.clearGesture(s);this.clearInvite(s);return reply(200,this.snapshot(a,s));}
+  if(action==='invite'){
+   if(!['hold','hug'].includes(d.kind))return err(400,'함께할 동작을 골라 주세요.');
+   if(s.sitting||this.gestureState(s)||this.inviteState(s))return err(409,'먼저 진행 중인 동작을 끝내 주세요.');
+   const t=[...this.sessions.values()].filter(t=>t.id===d.id&&this.socialPeerOk(s,t)&&!t.sitting).sort((u,v)=>Math.hypot(s.x-u.x,s.z-u.z)-Math.hypot(s.x-v.x,s.z-v.z))[0];
+   if(!t||Math.hypot(s.x-t.x,s.z-t.z)>2.20)return err(409,'같은 장소에 있는 친구에게 가까이 다가가 주세요.');
+   if(this.gestureState(t)||this.inviteState(t))return err(409,'친구가 지금 다른 동작을 하고 있어요.');
+   const i={id:random(8),kind:d.kind,from:s,to:t,endAt:Date.now()+20000};s.invite=t.invite=i;return reply(200,this.snapshot(a,s));
+  }
+  const i=s.invite,valid=this.inviteState(s);
+  if(!i||!valid||i.to!==s||i.id!==d.id)return err(409,'이미 끝난 요청이에요.');
+  if(action==='reject'){this.clearInvite(s);return reply(200,this.snapshot(a,s));}
+  if(action!=='accept')return err(400,'함께할 동작을 확인해 주세요.');
+  const u=i.from,v=i.to,dx=v.x-u.x,dz=v.z-u.z,dist=Math.hypot(dx,dz),gap=i.kind==='hold'?1.05:.72;
+  if(dist<gap-.1){this.clearInvite(s);return err(409,'친구와 한 걸음 정도 떨어져 다시 요청해 주세요.');}
+  const mx=(u.x+v.x)/2,mz=(u.z+v.z)/2,nx=dx/dist,nz=dz/dist,offset=Math.min(dist,gap)/2,yaw=i.kind==='hold'?Math.atan2(-nz,nx):Math.atan2(nx,nz);
+  this.clearInvite(s);const pair={id:i.id,kind:i.kind,a:u,b:v,endAt:Date.now()+(i.kind==='hold'?12000:7000)};
+  for(const [t,peer,side,rot] of [[u,v,1,yaw],[v,u,-1,i.kind==='hold'?yaw:yaw+Math.PI]]){
+   t.social={pair,peer,side,x:mx-side*nx*offset,z:mz-side*nz*offset,yaw:rot};t.x=t.social.x;t.z=t.social.z;t.yaw=rot;t.sitting=false;t.rest=null;t.drinking=false;
+  }return reply(200,this.snapshot(a,s));
+ }
  snapshot(a,s){
   const latestById=new Map();for(const t of this.sessions.values()){const b=this.accounts[t.id];if(b&&t.id!==a.id&&Date.now()-t.last<15000&&this.visible(a,s,b,t)&&(!latestById.has(t.id)||latestById.get(t.id).last<t.last))latestById.set(t.id,t)}
-  const players=[...latestById.values()].map(t=>{const b=this.accounts[t.id];return{id:b.id,name:b.name,look:allowedLook(b.look,accountLife(b)),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true,rest:t.rest||null,drinking:!!t.drinking}});
+  const players=[...latestById.values()].map(t=>{const b=this.accounts[t.id];return{id:b.id,name:b.name,look:allowedLook(b.look,accountLife(b)),x:t.x,z:t.z,yaw:t.yaw,sitting:t.sitting===true,rest:t.rest||null,drinking:!!t.drinking,socialCap:!!t.socialCap,social:this.gestureState(t)}});
   const pins=(a.pinnedFriends||[]).filter(id=>a.friends.includes(id));
   const ordered=[...pins,...a.friends.filter(id=>!pins.includes(id))];
   const friends=ordered.filter(id=>this.accounts[id]&&!this.blocked(a,this.accounts[id])&&!this.accounts[id].suspended).map(id=>{const b=this.accounts[id],t=this.online(id);return{id,name:b.name,pinned:pins.includes(id),online:!!t,scene:t?.scene||null,room:allowedRoom(b.room,accountLife(b))}});
-  const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id)&&this.accounts[m.id]&&!this.blocked(a,this.accounts[m.id])&&!this.accounts[m.id].suspended);return{players,friends,messages,blocks:(a.blocks||[]).filter(id=>this.accounts[id]).map(id=>({id,name:this.accounts[id].name})),profile:profile(a),scene:s.scene,rest:s.rest||null}
+  const messages=s.queue.splice(0).filter(m=>m.id===a.id||a.friends.includes(m.id)&&this.accounts[m.id]&&!this.blocked(a,this.accounts[m.id])&&!this.accounts[m.id].suspended);return{players,friends,messages,blocks:(a.blocks||[]).filter(id=>this.accounts[id]).map(id=>({id,name:this.accounts[id].name})),profile:profile(a),scene:s.scene,rest:s.rest||null,social:this.gestureState(s),invite:this.inviteState(s)}
  }
  async fetch(request){
   try{
@@ -156,11 +185,11 @@ export class AlleyWorld extends DurableObject {
     s=this.newPresence(a.id);this.sessions.set(digest,s);
    }
    s.last=Date.now();
-   if(op==='logout'){this.revokeSession(a,digest);await this.persist();return reply(200,{ok:true})}
+   if(op==='logout'){this.clearGesture(s);this.clearInvite(s);this.revokeSession(a,digest);await this.persist();return reply(200,{ok:true})}
    if(a.suspended)return err(403,'이용이 제한된 계정이에요.');
    if(a.terms!==TERMS&&op!=='delete')return err(428,'새 운영정책에 동의하려면 다시 로그인해 주세요.');
    if(op==='remember'){if(!this.limit('remember:'+a.id,4))return err(429,'잠시 후 다시 시도해 주세요.');return reply(200,await this.issue(a,digest))}
-   if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');const old=safeRoom(a.room),next=safeRoom({...d.room,hiddenFurniture:Array.isArray(d.room?.hiddenFurniture)?d.room.hiddenFurniture:old.hiddenFurniture});if(ROOM_SHOP_KEYS.some(k=>!owns(accountLife(a),k,next[k])))return err(403,'아이템샵에서 먼저 구매해 주세요.');const changed=JSON.stringify(old.layout)!==JSON.stringify(next.layout)||JSON.stringify(old.hiddenFurniture)!==JSON.stringify(next.hiddenFurniture);a.room=next;if(changed)for(const visitor of this.sessions.values())if(visitor.scene==='home:'+a.id&&visitor.rest){visitor.rest=null;visitor.sitting=false;visitor.x=0;visitor.z=3.55;}await this.persist();return reply(200,profile(a))}
+   if(op==='room'){if(!this.limit('room:'+a.id,30))return err(429,'잠시 후 다시 저장해 주세요.');const old=safeRoom(a.room),incoming=d.room||{},added=['tower2','foodBowl','waterBowl'],legacy=added.every(k=>incoming[k]===undefined),hidden=Array.isArray(incoming.hiddenFurniture)?(legacy?[...incoming.hiddenFurniture,...old.hiddenFurniture.filter(k=>added.includes(k))]:incoming.hiddenFurniture):old.hiddenFurniture,next=safeRoom({...old,...incoming,layout:{...old.layout,...incoming.layout},hiddenFurniture:hidden});if(ROOM_SHOP_KEYS.some(k=>!owns(accountLife(a),k,next[k])))return err(403,'아이템샵에서 먼저 구매해 주세요.');const changed=JSON.stringify(old.layout)!==JSON.stringify(next.layout)||JSON.stringify(old.hiddenFurniture)!==JSON.stringify(next.hiddenFurniture);a.room=next;if(changed)for(const visitor of this.sessions.values())if(visitor.scene==='home:'+a.id&&visitor.rest){visitor.rest=null;visitor.sitting=false;visitor.x=0;visitor.z=3.55;}await this.persist();return reply(200,profile(a))}
    if(op==='look'){const next=safeLook(d.look);if(LOOK_SHOP_KEYS.some(k=>!owns(accountLife(a),k,next[k])))return err(403,'아이템샵에서 먼저 구매해 주세요.');a.look=next;await this.persist();return reply(200,profile(a))}
    if(op==='collect')return err(410,'보물찾기는 생활 활동으로 바뀌었어요. 게임을 새로고침해 주세요.');
    if(op==='life'){
@@ -256,10 +285,14 @@ export class AlleyWorld extends DurableObject {
     await this.erase(a);return reply(200,{ok:true});
    }
    if(!this.allowed(a,s.scene)){s.scene='home:'+a.id;s.x=0;s.z=3.8;s.queue=[];s.rest=null;s.sitting=false;if(op==='move')return err(403,'방문할 수 없는 공간이에요.')}
+   if(op==='social'){if(!this.limit('social:'+a.id,24))return err(429,'잠시 후 다시 시도해 주세요.');return this.gestureAction(a,s,d);}
    if(op==='move'){
     if(!this.allowed(a,d.scene))return err(403,'친구 등록 후 방문할 수 있어요.');
     const x=Number(d.x),z=Number(d.z),yaw=Number(d.yaw);
     if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(yaw))return err(400,'위치 정보를 확인해 주세요.');
+    if(d.socialCap===true)s.socialCap=true;
+    if(d.scene!==s.scene||d.socialBreak===true||d.sitting===true){this.clearGesture(s);this.clearInvite(s);}
+    const gesture=this.gestureState(s);if(gesture){s.x=gesture.x;s.z=gesture.z;s.yaw=gesture.yaw;s.sitting=false;s.rest=null;return reply(200,this.snapshot(a,s));}
     s.scene=d.scene;s.x=Math.max(-7.3,Math.min(7.3,x));s.z=Math.max(-6,Math.min(5.9,z));s.yaw=yaw%(Math.PI*2);s.sitting=d.sitting===true;s.rest=null;s.drinking=false;
     // Reserve one of two fixed furniture anchors atomically per private room.
     // Older clients may send only the sitting flag, so retain their legacy pose.
