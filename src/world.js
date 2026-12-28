@@ -2,7 +2,7 @@ import {AREA_INFO,AREAS,JOBS,PLOTS,CROPS,FISH_SPOT} from './life.js';
 import * as T from './vendor/three.module.min.js';
 import {makeHero} from './classic-hero.js';
 import {petModel} from './pet-cat.js';
-import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomSeats,cafeRestSlots,roomItemVisible,bowlColors} from './decor.js';
+import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomSeats,cafeRestSlots,roomItemVisible,bowlColors,roomFloor,kitchenNames,ROOM_LAYOUT,STAIRS} from './decor.js';
 
 export {T};
 const gBox=new T.BoxGeometry(1,1,1), gBall=new T.SphereGeometry(.5,16,10), gCone=new T.ConeGeometry(.5,1,12), gRound=new T.CylinderGeometry(.5,.5,1,12), gRing=new T.TorusGeometry(.5,.082,6,20);
@@ -1203,8 +1203,72 @@ function petToy(scene,isDog){
  if(!isDog){bend(q,accent,[.07,-.08,.05],[.16,-.055,.12],.009);bend(q,accent,[.16,-.055,.12],[.20,-.02,.14],.009);}
  q.visible=false;return {root:q};
 }
-export function makeSocialWorld(kind,roomInput){
- const room=safeRoom(roomInput);
+// Modular home furniture shares the exact same geometry with the shop thumbnails.
+function homeFurniture(parent,key,value,x=0,z=0){
+ const q=group(parent,x,0,z),accent=value===2?(key==='sink'?0x9ebdab:key==='coffee'?0xb8abc8:0xe0b6c1):0xe9d8bc,wood=0xbb9677,cream=0xfff0d8,dark=0x66797b;
+ const knob=(x,y,z)=>ball(q,0xb99b79,x,y,z,.07,.07,.045);
+ const mug=(x,y,z,c)=>{round(q,c,x,y+.105,z,.20,.21,.20);round(q,0x8f6753,x,y+.214,z,.165,.012,.165);ring(q,c,x+.123,y+.12,z,.16,.16,.07);};
+ const legs=(w,d,h)=>{for(const a of [-1,1])for(const b of [-1,1])round(q,wood,a*w/2,h/2,b*d/2,.085,h,.085);};
+ const chair=(cx,cz,yaw)=>{const a=group(q,cx,0,cz);a.rotation.y=yaw;for(const i of [-1,1])for(const j of [-1,1])round(a,wood,i*.25,.23,j*.23,.065,.46,.065);cushion(a,accent,0,.48,0,.64,.14,.61);cushion(a,accent,0,.86,-.28,.65,.64,.12);};
+ if(key==='desk'){
+  // Compact desk, rounded display, keyboard, mouse, tower and tucked stool.
+  legs(1.35,.56,.83);cushion(q,accent,0,.87,-.09,1.65,.13,.72);
+  cushion(q,cream,-.53,.48,-.10,.39,.66,.53);for(let i=0;i<3;i++){box(q,accent,-.53,.33+i*.22,.18,.36,.19,.045);knob(-.53,.33+i*.22,.216);}
+  box(q,0x89827e,.16,.97,-.30,.39,.075,.23);round(q,0xa59c98,.16,1.16,-.30,.08,.32,.08);
+  cushion(q,cream,.16,1.47,-.31,.88,.59,.12);cushion(q,0x6f9a9b,.16,1.47,-.236,.77,.47,.036);
+  for(const [sx,sy,c] of [[-.10,1.50,0xe6c6c6],[.08,1.55,0xe4e8c8],[.28,1.43,0xcbdfca]])cushion(q,c,sx+.16,sy,-.209,.19,.11,.017);
+  cushion(q,0xffe9d9,.12,.96,.15,.58,.035,.20);for(let i=0;i<6;i++)for(let j=0;j<2;j++)box(q,0xc4a8a3,-.10+i*.085,.982,.10+j*.085,.055,.012,.045);
+  ball(q,cream,.53,.97,.14,.14,.045,.20);cushion(q,dark,.58,.37,-.25,.27,.66,.50);ball(q,0xa3cfbd,.58,.58,.012,.065,.065,.025);
+  chair(0,.60,Math.PI);
+ }else if(key==='dining'){
+  round(q,wood,0,.42,0,.18,.78,.18);round(q,wood,0,.06,0,.73,.10,.73);
+  round(q,cream,0,.83,0,1.40,.13,1.40);round(q,accent,0,.90,0,1.05,.018,1.05);
+  for(const d of [-1,1]){chair(d*.98,0,-d*Math.PI/2);round(q,0xfff5df,d*.35,.926,.03,.36,.034,.36);round(q,0xe7c5b3,d*.35,.945,.03,.27,.012,.27);mug(d*.28,.926,-.35,cream);}
+  round(q,0xd9bf9c,0,1.04,0,.23,.24,.23);for(let j=0;j<3;j++){bend(q,0x91a17d,[0,1.13,0],[(j-1)*.10,1.40,-.06+j*.04],.013);ball(q,0xe3a9b9,(j-1)*.10,1.43,-.06+j*.04,.12,.11,.12);}
+ }else if(key==='sink'){
+  cushion(q,accent,0,.51,0,1.95,1.02,.84);cushion(q,cream,0,1.06,0,2.02,.13,.92);
+  for(const d of [-1,1]){cushion(q,shadeKitchen(accent,.92),d*.48,.51,.435,.87,.78,.055);knob(d*.18,.72,.48);}
+  cushion(q,0xb2c6c3,-.40,1.132,0,.90,.07,.65);cushion(q,0x879c9c,-.40,1.18,0,.73,.065,.49);cushion(q,0xa5babb,-.40,1.197,.01,.60,.018,.37);
+  bend(q,0xb3bfb8,[-.4,1.13,-.34],[-.4,1.47,-.34],.037);bend(q,0xb3bfb8,[-.4,1.47,-.34],[-.4,1.47,-.08],.037);
+  bend(q,0xb3bfb8,[-.4,1.47,-.08],[-.4,1.39,-.08],.035);
+  cushion(q,0xe5be83,.60,1.16,.06,.52,.06,.43);round(q,0xe0cda3,.72,1.29,-.20,.13,.30,.13);ball(q,0xf7ead7,.72,1.45,-.20,.08,.045,.08);
+ }else if(key==='fridge'){
+  cushion(q,accent,0,.95,0,1.12,1.90,1.00);cushion(q,cream,0,1.47,.49,1.02,.78,.12);cushion(q,cream,0,.49,.49,1.02,.97,.12);
+  for(const y of [1.43,.61])cushion(q,0xb4937c,-.36,y,.59,.09,.28,.075);
+  for(let i=0;i<3;i++)ball(q,[0xe9b4bd,0xb9d0b7,0xe8c98f][i],.23+.084*Math.sin(i*2),1.59-i*.14,.58,.095,.095,.032);
+  cushion(q,0xf2e5d3,.13,.72,.565,.28,.21,.023);for(let j=0;j<3;j++)box(q,0xbc9d92,.13,.77-j*.05,.58,.18,.011,.012);
+ }else if(key==='coffee'){
+  cushion(q,accent,0,.52,0,1.12,1.03,.77);cushion(q,cream,0,1.06,0,1.22,.12,.84);
+  for(const d of [-1,1]){cushion(q,shadeKitchen(accent,.91),d*.27,.52,.40,.49,.72,.055);knob(d*.08,.70,.44);}
+  // Espresso machine: colored shell, dark brew cavity, steam wand and cup.
+  cushion(q,shadeKitchen(accent,.90),-.10,1.42,-.04,.76,.62,.58);cushion(q,dark,-.10,1.34,.26,.59,.37,.08);
+  cushion(q,cream,-.10,1.64,.26,.62,.14,.06);ball(q,0x9bb5a5,-.30,1.64,.296,.07,.07,.030);ball(q,0xd4a2a5,-.10,1.64,.296,.07,.07,.030);
+  box(q,0x7a8a87,-.10,1.49,.31,.25,.07,.12);mug(-.10,1.135,.28,0xf5d7cd);bend(q,0xbcc7c4,[.24,1.47,.26],[.34,1.22,.30],.023);
+  round(q,0xd7a980,.46,1.22,-.14,.19,.30,.19);round(q,cream,.46,1.39,-.14,.20,.06,.20);mug(.43,1.11,.23,cream);
+ }
+ return q;
+}
+function shadeKitchen(hex,f){const c=new T.Color(hex);c.multiplyScalar(f);return c.getHex();}
+function homeStaircase(scene,floor){
+ const q=group(scene,7.76,0,3.92),wood=0xc39c7d,trim=0xf0d7b6,rail=0xae8169;
+ if(floor===1){
+  for(let i=0;i<10;i++){const h=(i+1)*.205,z=-i*.30;box(q,wood,0,h/2,z,1.20,h,.33);cushion(q,trim,0,h+.045,z,1.28,.09,.36);}
+  for(const d of [-1,1]){for(const i of [0,3,6,9])round(q,rail,d*.65,(i+1)*.205+.34,-i*.30,.065,.66,.065);bend(q,rail,[d*.65,.88,0],[d*.65,2.72,-2.70],.052);}
+ }else{
+  // Open cutaway stairwell on the upper storey: the treads descend below the floor.
+  box(q,0x987d6e,0,-1.98,-1.49,1.38,.10,3.26);
+  for(let i=0;i<10;i++){const y=-i*.205,z=-i*.30;box(q,wood,0,y-.10,z,1.21,.20,.33);cushion(q,trim,0,y+.015,z,1.28,.075,.36);}
+  for(const d of [-1,1]){for(const i of [0,3,6,9])round(q,rail,d*.65,-i*.205+.34,-i*.30,.065,.66,.065);bend(q,rail,[d*.65,.68,0],[d*.65,-1.16,-2.7],.052);}
+  // Rail at the open side is fixed and does not occupy the furniture grid.
+  for(const z of [-.12,-1.45,-2.83])round(q,rail,-.69,.38,z,.07,.76,.07);
+  bend(q,rail,[-.69,.80,.07],[-.69,.80,-3.04],.05);
+ }
+ round(q,rail,-.72,.24,.16,.09,.48,.09);ball(q,0xffe7ad,-.72,.56,.16,.25,.25,.25,.45);
+ return q;
+}
+export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
+ const room=roomFloor(roomInput,floor),roamFloors=kind==='home'&&room.expanded&&!preview;
+ const targetFloor=(idx,now=Date.now())=>1+(Math.floor((now+idx*18000)/36000)%2);
  const scene=new T.Scene(),sun=new T.DirectionalLight(0xffe5b9,2.15);sun.position.set(-6,10,7);
  const hemi=new T.HemisphereLight(0xfff0d8,0x9aa9b7,1.65);
  scene.add(sun,hemi);const fill=new T.DirectionalLight(0xe0ecff,.64);fill.position.set(6,5,-7);scene.add(fill);
@@ -1222,13 +1286,23 @@ export function makeSocialWorld(kind,roomInput){
   const at=room.layout,shown=key=>roomItemVisible(room,key);
   // Keep the original wood plank joints and room trim, adjusted to each palette.
   const plankSeams=[0xb98872,0xc6a37d,0xa89483,0x927254,0x6c5144,0xb7a692];
-  box(scene,floorColors[room.floor],0,-.11,0,19,.20,16);
-  for(let i=-9;i<=9;i++)box(scene,plankSeams[room.floor],i*.88,.002,0,.035,.014,15.9);
+  if(floor===2&&room.expanded){
+   box(scene,floorColors[room.floor],-1.12,-.11,0,16.76,.20,16);
+   box(scene,floorColors[room.floor],8.36,-.11,-3.72,2.28,.20,8.56);box(scene,floorColors[room.floor],8.36,-.11,6.05,2.28,.20,3.90);
+   box(scene,floorColors[room.floor],9.03,-.11,2.2,.94,.20,3.6);
+   for(let i=-9;i<=8;i++)box(scene,plankSeams[room.floor],i*.88,.002,0,.035,.014,15.9);
+  }else{box(scene,floorColors[room.floor],0,-.11,0,19,.20,16);for(let i=-9;i<=9;i++)box(scene,plankSeams[room.floor],i*.88,.002,0,.035,.014,15.9);}
   box(scene,wallColors[room.wall],0,1.67,-6.8,17,3.36,.15);wallPattern(scene,room.wall,17,3.35,-6.716);
   box(scene,0xa67d73,0,.12,-6.68,17,.24,.16);
   for(const x of [-4.4,3.7])stainedWindow(scene,x,2.07,-6.66,2.42,1.72,0xb68c7d,true);
   // Curtain rail, folded fabric and cozy warm lighting.
   for(const x of [-4.4,3.7]){bend(scene,0xb18070,[x-1.49,3.02,-6.47],[x+1.49,3.02,-6.47],.052);for(const d of [-1,1])for(let j=0;j<4;j++)cushion(scene,0xc49baf,x+d*(.91+j*.12),2.20,-6.40,.19,1.60,.17);}
+  if(room.expanded){
+   homeStaircase(scene,floor);spot('stairs',floor===1?'2층 계단':'1층 계단',STAIRS.x,STAIRS.z,STAIRS.h,STAIRS.range,floor===1?'올라가기':'내려가기');
+   const sign=group(scene,7.45,.08,4.50);cushion(sign,0xd7b99b,0,.55,0,.70,.20,.12);
+  }else if(!preview){spot('expand-home','2층 집 확장',6.8,4.0,.65,2.05,'확장하기');}
+  for(const key of Object.keys(kitchenNames))if(shown(key)){const loc=at[key];homeFurniture(scene,key,room[key],loc.x,loc.z);obstacle(loc.x,loc.z,ROOM_LAYOUT[key].r);
+   spot(key,kitchenNames[key][room[key]],loc.x,loc.z,key==='fridge'?1.9:key==='desk'?1.8:key==='coffee'?1.72:1.3,ROOM_LAYOUT[key].r+.72,{desk:'앉기',dining:'앉기',sink:'물 틀기',fridge:'열어 보기',coffee:'커피 만들기'}[key]);}
   if(shown('rug'))roomRug(scene,at.rug.x,at.rug.z,4.8,6.1,room.rug);
   if(shown('sofa')){sofaSocial(scene,at.sofa.x,at.sofa.z,room.sofa);obstacle(at.sofa.x,at.sofa.z,1.37);spot('sofa','소파',at.sofa.x,at.sofa.z,1.56,2.02,'앉기');}
   if(shown('table')){const table1=roomCoffeeTable(scene,room.table);table1.position.x=at.table.x;table1.position.z=at.table.z;table1.scale.y=.62;
@@ -1275,7 +1349,8 @@ export function makeSocialWorld(kind,roomInput){
    const type=petTypes[index],isDog=index>=4,name=petNames[index]+(room.pet1===room.pet2?(id==='coco'?' 1':' 2'):'');
    const actor=petModel(type);actor.root.scale.setScalar(1.05);actor.root.traverse(o=>o.userData.animated=true);scene.add(actor.root);
    const markerBaseHeight=isDog?1.08:.96,marker=spot(id,name,x,z,markerBaseHeight,1.32,'쓰다듬기');
-   pets.push({actor,x,z,id,name,type,isDog,species:isDog?'dog':'cat',petAt:-100,marker,markerBaseHeight,atTower:false,towerAt:-100,px:x,pz:z,elevation:0,yaw:Math.PI-.2,walk:[],wanderIndex:0,nextWander:id==='coco'?4.2:7.1});
+   const indexInRoom=pets.length,onFloor=!roamFloors||targetFloor(indexInRoom)===floor;actor.root.visible=onFloor;marker.collected=!onFloor;
+   pets.push({onFloor,actor,x,z,id,name,type,isDog,species:isDog?'dog':'cat',petAt:-100,marker,markerBaseHeight,atTower:false,towerAt:-100,px:x,pz:z,elevation:0,yaw:Math.PI-.2,walk:[],wanderIndex:0,nextWander:id==='coco'?4.2:7.1});
   }
   // Prefer pet 2 as before, or pet 1 when the second slot is a dog.
   // Dogs never climb the tower; when both slots are dogs it is inspect-only.
@@ -1520,6 +1595,8 @@ export function makeSocialWorld(kind,roomInput){
    else if(s.id==='books'){w=3.05;h=2.49;d=.78;}
    else if(s.id==='lamp'){w=1.17;h=1.86;d=1.12;}
    else if(s.id==='tower'||s.id==='tower2'){w=1.50;h=2.57;d=1.35;}
+   else if(s.id==='stairs'||s.id==='expand-home'){w=1.5;h=2.1;d=1.5;}
+   else if(s.id==='desk'||s.id==='dining'||s.id==='sink'||s.id==='fridge'||s.id==='coffee'){w=ROOM_LAYOUT[s.id].r*2;h=s.h;d=ROOM_LAYOUT[s.id].r*1.65;}
    else if(s.id==='foodBowl'||s.id==='waterBowl'){w=.65;h=.35;d=.65;}
    else if(s.id==='extra'){w=2.60;h=s.h;d=.87;}
    else if(s.id==='coco'||s.id==='nana'){const pet=pets.find(x=>x.id===s.id);base=pet?.elevation||0;w=.76;h=s.h-base;d=1.10;}
@@ -1575,7 +1652,7 @@ export function makeSocialWorld(kind,roomInput){
  function spark(x,z,y=.8,tone=0xf8c77a){fxX=x;fxZ=z;fxY=y;fxAt=t;for(const star of effects)star.material=color(tone,.12);}
  const careDurations={feed:3.4,play:3.0},careCooldowns={feed:10.4,play:6.0};
  function careReason(p,kind){
-  if(!p)return '돌봐 줄 펫이 없어요.';
+  if(!p||!p.onFloor||p.floorTravel)return '다른 층에 있거나 계단을 오르내리고 있어요.';
   if(p.towerPhase)return '캣타워에서 내려오면 함께할 수 있어요.';
   if(p.care||p.bowlVisit)return '지금은 이미 함께하고 있어요.';
   if(t-p.petAt<1.65)return '잠시 쓰다듬고 나서 다시 해볼까요?';
@@ -1584,7 +1661,7 @@ export function makeSocialWorld(kind,roomInput){
  }
  function careStatus(id){
   const p=pets.find(x=>x.id===id),feedReason=careReason(p,'feed'),playReason=careReason(p,'play');
-  return {busy:!!p?.care||!!p?.bowlVisit||!!p?.towerPhase,canStroke:!!p&&!p.care&&!p.bowlVisit,canFeed:!feedReason,canPlay:!playReason,reason:feedReason||playReason,feedReason,playReason};
+  return {busy:!!p?.care||!!p?.bowlVisit||!!p?.towerPhase,canStroke:!!p&&p.onFloor&&!p.floorTravel&&!p.care&&!p.bowlVisit,canFeed:!feedReason,canPlay:!playReason,reason:feedReason||playReason,feedReason,playReason};
  }
  function carePosition(p,kind){
   // Try the pet's current heading first. Leave space around the prop so no
@@ -1613,7 +1690,7 @@ export function makeSocialWorld(kind,roomInput){
   spark(pos.x,pos.z,kind==='feed'?.23:.31,kind==='feed'?0xf4cc9b:0xeab3d9);return true;
  }
  function bowlReason(id,dish){
-  const p=pets.find(p=>p.id===id);if(!dishProps[dish])return '먼저 식기를 놓아 주세요.';if(!p||p.towerPhase||p.care||p.bowlVisit)return '지금은 쉬고 있어요.';
+  const p=pets.find(p=>p.id===id);if(!dishProps[dish])return '먼저 식기를 놓아 주세요.';if(!p||!p.onFloor||p.floorTravel||p.towerPhase||p.care||p.bowlVisit)return '지금은 쉬고 있어요.';
   if(pets.some(q=>q.bowlVisit?.dish===dish))return '다른 친구가 먼저 먹고 있어요.';
   if(t<(p.careNext?.[dish]||0))return '조금 쉬었다가 다시 주세요.';return '';
  }
@@ -1624,6 +1701,34 @@ export function makeSocialWorld(kind,roomInput){
    p.walk=path;p.bowlVisit={dish,phase:'approach',pos,started:t,at:t,yaw:Math.atan2(loc.x-pos.x,-(loc.z-pos.z)),prop};p.focusUntil=0;p.careNext={...(p.careNext||{}),[dish]:t+12};prop.kibble.forEach(k=>k.visible=true);return true;
   }return false;
  }
+ function stairLanding(p){
+  const points=[[6.65,4.25],[6.65,5.10],[6.35,3.25],[5.8,5.4],[6.45,2.5]];
+  return points.map(([x,z])=>({x,z})).find(v=>!petBlocked(v.x,v.z))||{x:p.x,z:p.z};
+ }
+ function floorMotion(p,idx,dt){
+  if(!roamFloors)return null;
+  const want=targetFloor(idx)===floor;
+  if(!want&&!p.onFloor)return {hidden:true};
+  if(want&&!p.onFloor){
+   const landing=stairLanding(p);p.onFloor=true;p.actor.root.visible=true;p.marker.collected=true;p.walk=[];
+   p.floorTravel={phase:'arrive',at:t,landing};p.px=7.55;p.pz=3.95;
+  }
+  if(!want&&p.onFloor&&!p.floorTravel&&!p.care&&!p.bowlVisit&&!p.towerPhase&&t-p.petAt>1.8){
+   const landing=stairLanding(p),walk=petPath(p,landing);p.walk=walk;p.floorTravel={phase:'approach',at:t,landing};p.marker.collected=true;
+  }
+  if(!want&&p.towerPhase==='perched'){p.atTower=false;p.towerPhase='jumpDown';p.jumpAt=t;}
+  const q=p.floorTravel;if(!q)return null;
+  if(q.phase==='approach'){const next=advance(p,dt*1.9);if(!p.walk.length||t-q.at>12){q.phase='stairs';q.at=t;q.x=next.x;q.z=next.z;}return {...next,elev:0,speed:1};}
+  const u=Math.min(1,(t-q.at)/1.8);
+  if(q.phase==='arrive'){
+   const x=7.55+(q.landing.x-7.55)*u,z=3.95+(q.landing.z-3.95)*u,elev=(1-u)*(floor===1?.32:-.25);
+   if(u>=1){p.floorTravel=null;p.marker.collected=false;p.nextWander=t+2;}return {x,z,elev,speed:1};
+  }
+  const x=q.x+(7.72-q.x)*Math.min(1,u*2),z=q.z+(3.1-q.z)*u,elev=Math.max(0,u-.35)*(floor===1?1.4:-1.1);
+  if(u>=1){p.floorTravel=null;p.onFloor=false;p.actor.root.visible=false;p.marker.collected=true;return {hidden:true};}
+  return {x,z,elev,speed:1};
+ }
+ function currentTowerPet(id){const assigned=towerPets[id];if(assigned?.onFloor&&!assigned.floorTravel)return assigned;return pets.find(p=>!p.isDog&&p.onFloor&&!p.floorTravel&&!p.towerPhase)||null;}
  function update(dt,night=false,viewer=null){
   dt=Math.max(0,Math.min(4,dt));t+=dt;
   for(let i=0;i<portalEffects.length;i++){const o=portalEffects[i];if(i<2){o.scale.setScalar(1+.06*Math.sin(t*2.2+i));o.material.opacity=.70+.22*Math.sin(t*2.3+i);}else{o.position.y=(i===10?.33:.15)+.10*Math.sin(t*2.1+i*.7);if(i===10)o.rotation.y=t*.48;}}
@@ -1632,7 +1737,9 @@ export function makeSocialWorld(kind,roomInput){
   for(const [idx,p] of pets.entries()){
    let elev=0,x=p.px,z=p.pz,speed=0;
    const petting=t-p.petAt<1.8;let eat=0,play=0,careTime=0;
-   if(p.bowlVisit){
+   const floorMove=floorMotion(p,idx,dt);if(floorMove?.hidden)continue;
+   if(floorMove){({x,z,elev,speed}=floorMove);}
+   else if(p.bowlVisit){
     const c=p.bowlVisit;
     if(c.phase==='approach'){
      ({x,z}=advance(p,dt*1.75));speed=p.walk.length?1:0;
@@ -1686,6 +1793,7 @@ export function makeSocialWorld(kind,roomInput){
    p.px=x;p.pz=z;p.elevation=elev;p.marker.x=x;p.marker.z=z;p.marker.h=p.markerBaseHeight+elev;
    p.actor.update(dt,{x,z,yaw:p.yaw,speed:moved>.0002?speed:0,elevation:elev,interact:petting?Math.sin(Math.PI*Math.max(0,(t-p.petAt)/1.8)):0,win:t-p.petAt<1.6,eat,play,careTime,sit:p.towerPhase==='perched'});
   }
+  if(roamFloors)for(const id of Object.keys(towerPositions)){const p=currentTowerPet(id),s=spots.find(v=>v.id===id);s.verb=p?(p.atTower?p.name+' 내려오기':p.name+' 부르기'):'살펴보기';}
   for(const m of motions.values()){const u=t-m.at,k=u>=0&&u<1.1?Math.sin(Math.PI*u/1.1):0;m.obj.position.y=m.y+(m.effect==='hop'?k*.19:0);m.obj.rotation.z=m.rz+(m.effect==='sway'?Math.sin(u*11)*k*.075:0);}
   effects.forEach((o,i)=>{const u=(t-fxAt)-(i%4)*.10;o.visible=u>0&&u<1.3;if(o.visible){const a=i*2.4,r=.18+u*.52;o.position.set(fxX+Math.cos(a)*r,fxY+.65*u+Math.sin(a)*.18,fxZ+Math.sin(a)*r);o.scale.setScalar(.10+.08*Math.sin(u*Math.PI/1.3));o.rotation.z=t*1.4+i;}});
   rippleRings.forEach((r,i)=>{const u=t-ripplesAt-i*.25;r.visible=u>0&&u<1.6;if(r.visible){r.scale.set(.16+u*.7,.16+u*.5,1);r.material.opacity=.65*(1-u/1.6);}});
@@ -1693,14 +1801,14 @@ export function makeSocialWorld(kind,roomInput){
   for(const f of flakes)f.m.position.set(f.x+Math.sin(t*.7+f.h)*.55,(f.h+70-t*(winter?.8:.43)%7)%7,f.z+Math.cos(t*.55+f.h)*.35);
   const level=night?(inside?.86:.54):1;sun.intensity=2.15*level;hemi.intensity=1.65*(night?.74:1);
  }
- return {scene,spots,pets,obstacles,update,towerPet,towerPetFor:id=>towerPets[id]||null,useBowl,bowlReason,seats,pickSpot,setTreasureCollection,setLife,
+ return {scene,spots,pets,obstacles,update,towerPet,towerPetFor:id=>currentTowerPet(id),useBowl,bowlReason,seats,pickSpot,setTreasureCollection,setLife,
  celebrateTreasure(id){const m=treasureModels.get(id);if(m){spark(m.s.x,m.s.z,.65,0xf5cf79);m.s.collected=true;m.q.visible=false;}},
  focusPet(id){const p=pets.find(p=>p.id===id);if(p)p.focusUntil=t+8;},
- pet(id){const p=pets.find(p=>p.id===id);if(!p||p.care||p.bowlVisit)return false;p.petAt=t;p.nextWander=Math.max(p.nextWander,t+3);spark(p.px,p.pz,.6+p.elevation,0xefb3c8);return true;},
+ pet(id){const p=pets.find(p=>p.id===id);if(!p||!p.onFloor||p.floorTravel||p.care||p.bowlVisit)return false;p.petAt=t;p.nextWander=Math.max(p.nextWander,t+3);spark(p.px,p.pz,.6+p.elevation,0xefb3c8);return true;},
  petCareStatus:careStatus,
  feedPet(id){return beginCare(id,'feed');},
  playPet(id){return beginCare(id,'play');},
- tower(id='tower'){if(!towerPositions[id]&&id==='tower'&&towerPositions.tower2)id='tower2';const p=towerPets[id],pos=towerPositions[id];if(!p||!pos||p.bowlVisit)return null;if(p.towerPhase&&p.towerId!==id)return null;if(p.care)stopCare(p);if(p.towerPhase&&p.towerPhase!=='perched')return p.atTower;
+ tower(id='tower'){if(!towerPositions[id]&&id==='tower'&&towerPositions.tower2)id='tower2';const p=currentTowerPet(id),pos=towerPositions[id];if(!p||!pos||p.bowlVisit)return null;if(p.towerPhase&&p.towerId!==id)return null;if(p.care)stopCare(p);if(p.towerPhase&&p.towerPhase!=='perched')return p.atTower;
   p.atTower=!p.atTower;p.towerAt=t;p.walk=[];
   if(p.atTower){p.towerId=id;p.returnTo={x:p.px,z:p.pz};p.walk=petPath(p,pos.approach);if(!p.walk.length&&Math.hypot(p.px-pos.approach.x,p.pz-pos.approach.z)>.18){p.atTower=false;p.towerId=null;return null;}p.towerPhase='approach';}
   else p.towerPhase='jumpDown';
@@ -1721,6 +1829,7 @@ export function lifeItemModel(key,value){
  const q=new T.Group();if(key==='sofa')sofaSocial(q,0,0,value);if(key==='plant')roomPlant(q,0,0,value);if(key==='rug')roomRug(q,0,0,2.45,1.85,value);
  if(key==='bed')bedSocial(q,0,0,value);if(key==='table')roomCoffeeTable(q,value);if(key==='extra')roomExtra(q,value,0,0);if(key==='tower')catTower(q,0,0,value);
  if(key==='garden')gardenNook(q,0,0,value);
+ if(kitchenNames[key]&&value>0)homeFurniture(q,key,value);
  if(key==='foodBowl'||key==='waterBowl')roomPetDish(q,0,0,value,key==='waterBowl');
  if(key==='wall'){box(q,wallColors[value],0,.87,0,1.5,1.70,.12);wallPattern(q,value,1.5,1.7,.07,.02);box(q,0xa67d73,0,.08,.07,1.5,.15,.09);}
  return q;

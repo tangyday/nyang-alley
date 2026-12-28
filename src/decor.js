@@ -15,6 +15,11 @@ export const bedNames=[...decorNames,'딸기 퀼트 침구','하늘 구름 침�
 export const towerNames=['포근한 원목','크림 스텝','분홍 고양이집','구름 캣타워','나무 요정 캣타워'];
 export const tower2Names=['놓지 않기',...towerNames];
 export const bowlNames=['놓지 않기','딸기 우유','민트 크림','바닐라'];
+export const kitchenNames={desk:['놓지 않기','원목 컴퓨터 책상','파스텔 게이밍 책상'],dining:['놓지 않기','원목 2인 식탁','딸기빛 라운드 식탁'],sink:['놓지 않기','크림 싱크대','민트 싱크대'],fridge:['놓지 않기','크림 레트로 냉장고','핑크 레트로 냉장고'],coffee:['놓지 않기','크림 홈카페','라벤더 홈카페']};
+export const STAIRS={x:7.10,z:4.05,h:.95,range:2.05};
+export const homeBase=place=>typeof place==='string'&&place.endsWith(':2F')?place.slice(0,-3):place;
+export const homeFloor=place=>typeof place==='string'&&place.endsWith(':2F')?2:1;
+export const homeOwner=place=>typeof place==='string'&&place.startsWith('home:')?homeBase(place).slice(5):null;
 export const bowlColors=[0,0xe4a5b2,0xa6c6b7,0xe5cba1];
 export const plantNames=['놓지 않기','몬스테라','꽃 화분','버섯 정원 화분','딸기 화분','라벤더 한 다발','해바라기 화분','작은 분재'];
 export const gardenNames=['놓지 않기','장미빛 미니 정원','초록 허브 정원'];
@@ -30,7 +35,9 @@ export const roomRestSlots={
  bed:[
   {x:4.18,z:1.47,y:.84,yaw:0,exitX:4.18,exitZ:2.48,pose:'lie'},
   {x:5.42,z:1.47,y:.84,yaw:0,exitX:5.42,exitZ:2.48,pose:'lie'}
- ]
+ ],
+ desk:[{x:-4.8,z:-4.10,y:.55,yaw:Math.PI,exitX:-4.8,exitZ:-3.35,pose:'sit'}],
+ dining:[{x:-1.68,z:-1.5,y:.55,yaw:Math.PI/2,exitX:-1.9,exitZ:-.55,pose:'sit'},{x:.28,z:-1.5,y:.55,yaw:-Math.PI/2,exitX:.50,exitZ:-.55,pose:'sit'}]
 };
 // Position editor stores world coordinates, preserving legacy layout by default.
 // These circles match the collision tests in the room and leave the arrival
@@ -48,6 +55,11 @@ export const ROOM_LAYOUT={
  plant:{x:-6.20,z:-3.85,r:.48,icon:'🪴',name:'화분',optional:true},
  tree:{x:5.7,z:-4.6,r:1.04,icon:'🎄',name:'트리',optional:true},
  garden:{x:5.15,z:4.1,r:1.0,icon:'🌷',name:'미니 정원',optional:true},
+ desk:{x:-4.8,z:-4.7,r:.95,icon:'💻',name:'컴퓨터 책상',optional:true},
+ dining:{x:-.7,z:-1.5,r:1.30,icon:'🍽️',name:'식탁',optional:true},
+ sink:{x:1.25,z:-5.5,r:1.08,icon:'🚰',name:'싱크대',optional:true},
+ fridge:{x:4.25,z:-5.8,r:.65,icon:'🧊',name:'냉장고',optional:true},
+ coffee:{x:-5.75,z:-.3,r:.65,icon:'☕',name:'커피 머신',optional:true},
  rug:{x:0,z:.5,r:0,icon:'🌼',name:'카펫',decor:true}
 };
 export const defaultLayout=()=>Object.fromEntries(Object.entries(ROOM_LAYOUT).map(([k,{x,z}])=>[k,{x,z}]));
@@ -67,7 +79,7 @@ export function validateRoomLayout(layout,room){
   for(let j=i+1;j<keys.length;j++){const k=keys[j],q=layout[k];if(Math.hypot(p.x-q.x,p.z-q.z)<r+ROOM_LAYOUT[k].r+.08)return false;}
  }
  // Check each seat exit and the tower approach against every other obstacle.
- for(const [k,offsets] of [['sofa',[[-.70,1.59],[.70,1.59]]],['bed',[[-.62,1.78],[.62,1.78]]],['tower',[[.35,1.16]]],['tower2',[[.35,1.16]]]]){
+ for(const [k,offsets] of [['sofa',[[-.70,1.59],[.70,1.59]]],['bed',[[-.62,1.78],[.62,1.78]]],['tower',[[.35,1.16]]],['tower2',[[.35,1.16]]],['desk',[[0,1.35]]],['dining',[[-1.20,.95],[1.20,.95]]]]){
   if(!keys.includes(k))continue;const p=layout[k];for(const [dx,dz] of offsets){const x=p.x+dx,z=p.z+dz;if(x<-7.05||x>7.05||z>5.65||z< -5.85)return false;
    if(keys.some(j=>j!==k&&Math.hypot(x-layout[j].x,z-layout[j].z)<ROOM_LAYOUT[j].r+.24))return false;
   }
@@ -93,11 +105,17 @@ export function restoreRoomItem(room,key,x,z){
  for(const [xx,zz] of at){const layout=moveRoomItem(candidate,key,xx,zz);if(layout)return {layout,hiddenFurniture};}return null;
 }
 export function roomSeats(room){const layout=room.layout||defaultLayout();return Object.fromEntries(Object.entries(roomRestSlots).filter(([k])=>roomItemVisible(room,k)).map(([k,slots])=>{const d=ROOM_LAYOUT[k],at=layout[k],dx=at.x-d.x,dz=at.z-d.z;return [k,slots.map(s=>({...s,x:s.x+dx,z:s.z+dz,exitX:s.exitX+dx,exitZ:s.exitZ+dz}))];}));}
-export function safeRoom(value){
+function safeFloor(value){
  const p=value&&typeof value==='object'?value:{};
  const pick=(k,max,fallback=0)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:fallback;
- const room={sofa:pick('sofa',sofaColors.length-1),table:pick('table',tableNames.length-1),extra:pick('extra',extraNames.length-1),wall:pick('wall',wallColors.length-1),floor:pick('floor',floorColors.length-1),rug:pick('rug',rugColors.length-1),bed:pick('bed',bedColors.length-1),tower:pick('tower',towerNames.length-1),tower2:pick('tower2',tower2Names.length-1),foodBowl:pick('foodBowl',bowlNames.length-1),waterBowl:pick('waterBowl',bowlNames.length-1),plant:pick('plant',plantNames.length-1),tree:pick('tree',treeNames.length-1),garden:pick('garden',gardenNames.length-1),pet1:pick('pet1',petTypes.length-1),pet2:pick('pet2',petTypes.length-1,1)};room.hiddenFurniture=safeHiddenFurniture(p.hiddenFurniture);room.layout=safeLayout(p.layout,room);return room;
+ const room={sofa:pick('sofa',sofaColors.length-1),table:pick('table',tableNames.length-1),extra:pick('extra',extraNames.length-1),wall:pick('wall',wallColors.length-1),floor:pick('floor',floorColors.length-1),rug:pick('rug',rugColors.length-1),bed:pick('bed',bedColors.length-1),tower:pick('tower',towerNames.length-1),tower2:pick('tower2',tower2Names.length-1),foodBowl:pick('foodBowl',bowlNames.length-1),waterBowl:pick('waterBowl',bowlNames.length-1),plant:pick('plant',plantNames.length-1),tree:pick('tree',treeNames.length-1),garden:pick('garden',gardenNames.length-1),...Object.fromEntries(Object.keys(kitchenNames).map(k=>[k,pick(k,kitchenNames[k].length-1)])),pet1:pick('pet1',petTypes.length-1),pet2:pick('pet2',petTypes.length-1,1)};room.hiddenFurniture=safeHiddenFurniture(p.hiddenFurniture);room.layout=safeLayout(p.layout,room);return room;
 }
+export function safeRoom(value){
+ const p=value&&typeof value==='object'?value:{};
+ const main=safeFloor(p),upper=safeFloor(p.upstairs||{wall:4,floor:5,bed:1,sofa:4,rug:5,desk:1,hiddenFurniture:['table','tower','extra']});
+ return {...main,expanded:p.expanded===true,upstairs:{...upper,pet1:main.pet1,pet2:main.pet2}};
+}
+export function roomFloor(value,floor=1){const r=safeRoom(value);return floor===2?{...r.upstairs,expanded:r.expanded,pet1:r.pet1,pet2:r.pet2}:{...r,upstairs:undefined};}
 export const roomKey=v=>JSON.stringify(safeRoom(v));
 
 // Six cafe chairs around three tables; distinct slots shared between friend clients.

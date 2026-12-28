@@ -21,6 +21,7 @@ export const JOBS={
 };
 export const PLOTS=[-.25,2.25,-2.75].flatMap(z=>[-3.4,0,3.4].map(x=>({x,z})));
 export const FARM_EXPANSION_PRICE=150;
+export const HOME_EXPANSION_PRICE=800;
 export const JOB_DURATION=30*60000;
 export const CROPS=[{id:'strawberry',name:'딸기',icon:'🍓',grow:35000,price:14},{id:'tomato',name:'토마토',icon:'🍅',grow:50000,price:19},{id:'peach',name:'복숭아',icon:'🍑',grow:70000,price:28},{id:'blueberry',name:'블루베리',icon:'🫐',grow:80000,price:33,level:2},{id:'honey-melon',name:'꿀 멜론',icon:'🍈',grow:95000,price:42,level:3}];
 export const FISH=[{id:'minnow',name:'작은 피라미',icon:'🐟',price:18},{id:'crucian',name:'붕어',icon:'🐠',price:26},{id:'goldfish',name:'금빛 물고기',icon:'🐡',price:42},{id:'pink-koi',name:'꽃빛 비단잉어',icon:'🐠',price:65,level:2},{id:'moon-fish',name:'달빛 물고기',icon:'🐟',price:105,level:3}];
@@ -78,12 +79,28 @@ export const SHOP=[
  {id:'teddy-knit',key:'top',value:12,name:'테디 자수 니트',icon:'🧸',price:145,new:true,series:'v53'},
  {id:'tweed-jacket',key:'top',value:13,name:'트위드 재킷',icon:'🧥',price:165,new:true,series:'v53'},
  {id:'picnic-check-dress',key:'outfitStyle',value:6,name:'피크닉 체크 원피스',icon:'👗',price:195,new:true,series:'v53'},
- {id:'lace-ribbon-dress',key:'outfitStyle',value:7,name:'레이스 리본 원피스',icon:'👗',price:210,new:true,series:'v53'}
+ {id:'lace-ribbon-dress',key:'outfitStyle',value:7,name:'레이스 리본 원피스',icon:'👗',price:210,new:true,series:'v53'},
+ {id:'bear-pajama',key:'outfitStyle',value:8,name:'포근한 곰돌이 잠옷',icon:'🧸',price:180,new:true,series:'v58'},
+ {id:'rabbit-pajama',key:'outfitStyle',value:9,name:'폭신한 토끼 잠옷',icon:'🐰',price:180,new:true,series:'v58'},
+ {id:'cat-pajama',key:'outfitStyle',value:10,name:'말랑한 고양이 잠옷',icon:'🐱',price:180,new:true,series:'v58'},
+ {id:'bunny-slippers',key:'shoe',value:7,name:'토끼 슬리퍼',icon:'🐰',price:95,new:true,series:'v58'},
+ {id:'bear-slippers',key:'shoe',value:8,name:'곰돌이 슬리퍼',icon:'🧸',price:95,new:true,series:'v58'},
+ {id:'heart-bag',key:'accessory',value:4,name:'하트 미니백',icon:'💗',price:140,new:true,series:'v58'},
+ {id:'pastel-desk',key:'desk',value:2,name:'파스텔 게이밍 책상',icon:'💻',price:220,new:true,series:'v58'},
+ {id:'berry-dining',key:'dining',value:2,name:'딸기빛 라운드 식탁',icon:'🍽️',price:170,new:true,series:'v58'},
+ {id:'mint-sink',key:'sink',value:2,name:'민트 싱크대',icon:'🚰',price:180,new:true,series:'v58'},
+ {id:'pink-fridge',key:'fridge',value:2,name:'핑크 레트로 냉장고',icon:'🧊',price:200,new:true,series:'v58'},
+ {id:'lavender-coffee',key:'coffee',value:2,name:'라벤더 홈카페',icon:'☕',price:160,new:true,series:'v58'},
+ {id:'round-glasses',key:'glasses',value:1,name:'동글 브라운 안경',icon:'👓',price:75,new:true,series:'v58'},
+ {id:'gold-glasses',key:'glasses',value:2,name:'로즈골드 안경',icon:'👓',price:90,new:true,series:'v58'},
+ {id:'sunglasses',key:'glasses',value:3,name:'코코아 선글라스',icon:'🕶️',price:110,new:true,series:'v58'},
+ {id:'loose-hoodie',key:'top',value:14,name:'스트리트 루즈핏 후드',icon:'🧥',price:150,new:true,series:'v58'},
+ {id:'track-set',key:'outfitStyle',value:11,name:'포근한 트레이닝 세트',icon:'👟',price:175,new:true,series:'v58'}
 ];
-export const LOOK_SHOP_KEYS=['hat','top','outfitStyle','shoe','accessory'];
-export const ROOM_SHOP_KEYS=['sofa','plant','rug','bed','table','extra','tower','tower2','wall','garden'];
+export const LOOK_SHOP_KEYS=['hat','top','outfitStyle','shoe','accessory','glasses'];
+export const ROOM_SHOP_KEYS=['sofa','plant','rug','bed','table','extra','tower','tower2','wall','garden','desk','dining','sink','fridge','coffee'];
 export const SHOP_CATEGORIES=[['all','전체'],['fashion','의류'],['hat','모자·머리 장식'],['shoe','신발'],['accessory','액세서리'],['furniture','가구'],['decor','인테리어'],['plant','화분']];
-export function shopCategory(key){return ['top','outfitStyle'].includes(key)?'fashion':['sofa','bed','table','extra','tower'].includes(key)?'furniture':['rug','wall','garden'].includes(key)?'decor':key;}
+export function shopCategory(key){if(key==='glasses')return 'accessory';return ['top','outfitStyle'].includes(key)?'fashion':['sofa','bed','table','extra','tower','desk','dining','sink','fridge','coffee'].includes(key)?'furniture':['rug','wall','garden'].includes(key)?'decor':key;}
 export const saleItems=[...CROPS,...FISH];
 const cap=(n,max=999999)=>Number.isInteger(n)?Math.max(0,Math.min(max,n)):0;
 const valid=(list,id)=>list.some(o=>o.id===id);
@@ -125,7 +142,7 @@ export function safeLife(input,ids=[],now=Date.now()){
  for(const q of dailyTasks(day))daily.progress[q.id]=p.daily?.day===day?cap(p.daily.progress?.[q.id],q.target):0;
  if(p.daily?.day===day&&Array.isArray(p.daily.claimed))daily.claimed=[...new Set(p.daily.claimed.filter(id=>dailyTasks(day).some(q=>q.id===id&&daily.progress[id]>=q.target)))];
  const farmCapacity=p.farmCapacity===9||plots.slice(6).some(Boolean)?9:6,jobStars={};for(const k of Object.keys(JOBS))jobStars[k]=cap(p.jobStars?.[k],3);
- return {farmCapacity,jobStars,coins:Number.isInteger(p.coins)?cap(p.coins):100,owned:[...owned],inventory,plots,job:active,fish,jobAt:Number.isFinite(p.jobAt)?p.jobAt:0,fishAt:Number.isFinite(p.fishAt)?p.fishAt:0,skills,collection,daily};
+ return {farmCapacity,homeExpanded:p.homeExpanded===true,jobStars,coins:Number.isInteger(p.coins)?cap(p.coins):100,owned:[...owned],inventory,plots,job:active,fish,jobAt:Number.isFinite(p.jobAt)?p.jobAt:0,fishAt:Number.isFinite(p.fishAt)?p.fishAt:0,skills,collection,daily};
 }
 export const shopItem=(key,value)=>key==='tower2'?(value>0?SHOP.find(i=>i.key==='tower'&&i.value===value-1):undefined):SHOP.find(i=>i.key===key&&i.value===value);
 export const owns=(life,key,value)=>{const item=shopItem(key,value);return !item||life.owned.includes(item.id);};
@@ -158,6 +175,8 @@ export function actLife(input,ids,action,d={},now=Date.now(),rand=Math.random){
   if(now<q.nextAt)error('잠깐 기다려 주세요.',429);
   if(!Number.isInteger(d.choice)||d.choice!==q.order[q.step])error('주문서를 다시 확인해 주세요.');
   q.step++;q.nextAt=now+250;if(q.step===3)finish(j,d.area,1);else message='잘했어요! 다음 차례예요.';
+ }else if(action==='home-expand'){
+  if(s.homeExpanded)error('이미 2층을 확장했어요.');if(s.coins<HOME_EXPANSION_PRICE)error('코인이 부족해요.');s.coins-=HOME_EXPANSION_PRICE;s.homeExpanded=true;message='우리 집 2층이 열렸어요! 🏡';
  }else if(action==='farm-expand'){
   if(s.farmCapacity>=9)error('이미 농장을 확장했어요.');if(!Number.isInteger(d.plot)||d.plot<6||d.plot>=9)error('확장할 텃밭을 선택해 주세요.');if(s.coins<FARM_EXPANSION_PRICE)error('코인이 부족해요.');s.coins-=FARM_EXPANSION_PRICE;s.farmCapacity=9;message='새 텃밭 3곳이 열렸어요! 🌱';
  }else if(action==='plant'){
