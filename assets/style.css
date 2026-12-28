@@ -663,3 +663,10 @@ html.nyang-standalone #controls{left:14px;right:14px;bottom:15px}
 .speech-bubble.speech-mine{background:#eff8e9;border-color:#a7c69e}
 .speech-bubble.speech-mine::after{border-color:#a7c69e}
 @media(max-width:450px){.speech-bubble{max-width:min(160px,48vw);padding:7px 10px;font-size:.79rem}}
+
+/* Cafe: make rejected swaps visibly bounce back, rather than silently appearing unchanged. */
+#panel-body .match-grid .puzzle-tile.cafe-returned{animation:cafe-returned .32s ease-out}
+@keyframes cafe-returned{0%,100%{transform:translateX(0)}30%{transform:translateX(-4px)}65%{transform:translateX(4px)}}
+
+#panel-body .match-grid .puzzle-tile.cafe-returned.cafe-vertical{animation-name:cafe-returned-vertical}
+@keyframes cafe-returned-vertical{0%,100%{transform:translateY(0)}30%{transform:translateY(-4px)}65%{transform:translateY(4px)}}
