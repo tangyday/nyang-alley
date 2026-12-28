@@ -1,4 +1,4 @@
-import {PUZZLE_INFO,CAFE_ICONS,MUSHROOM_ICONS,FLOWER_ICONS,SHOP_ICONS,GIFT_ICONS,GIFT_NAMES,giftMoves,puzzleProgress} from './puzzles.js';
+import {PUZZLE_INFO,CAFE_ICONS,MUSHROOM_ICONS,FLOWER_ICONS,SHOP_ICONS,GIFT_ICONS,GIFT_NAMES,giftMoves,cafeAdjacent,puzzleProgress} from './puzzles.js';
 import {CARD_ENTRIES,CARD_COLS,CARD_ROWS} from './cards.js';
 import {safeCollected} from './treasure.js';
 import {AREAS,AREA_INFO,JOBS,CROPS,FISH,FISH_REEL,reelPhase,SHOP,SHOP_CATEGORIES,shopCategory,LOOK_SHOP_KEYS,saleItems,safeLife,owns,shopItem,actLife,FARM_EXPANSION_PRICE,HOME_EXPANSION_PRICE,JOB_DURATION,dailyTasks,dailyOffers,itemPrice,skillLevel,skillNames,villageWeather,lifeDay,jobPay} from './life.js';
@@ -32,7 +32,7 @@ function button(parent,text,fn,cls=''){const e=safeText(parent,'button',text,cls
 // A pre-rendered sprite sheet of the actual 3D game models; no extra renderer or
 // dozens of network requests when opening a wardrobe on mobile.
 const cardIndexes=new Map(CARD_ENTRIES.map(([k,v],i)=>[k+':'+v,i]));
-const cardURL=new URL('item-cards.webp?v=58',document.querySelector('script[src*="game.bundle.js"]').src).href;
+const cardURL=new URL('item-cards.webp?v=59',document.querySelector('script[src*="game.bundle.js"]').src).href;
 function pictureOption(b,k,v,label,locked=false){
  const i=cardIndexes.get(k==='tower2'&&v>0?'tower:'+(v-1):(k==='pet1'||k==='pet2'?'pet':k)+':'+v);
  if(i===undefined)return;
@@ -582,14 +582,28 @@ function jobPanel(id,result=null,keepScroll=false){
  safeText(stat,'strong','진행 '+n+' / '+max);safeText(stat,'small','도전 '+pz.moves+'회');
  const meter=document.createElement('progress');meter.max=max;meter.value=n;stat.append(meter);
  safeText(b,'p',info.desc,'puzzle-instructions');const feedback=safeText(b,'p',puzzleUi.feedback||'천천히 해도 괜찮아요.','puzzle-feedback');
- async function play(cmd){if(busy)return;const r=await lifeAction('job-puzzle',{...cmd,area:id});if(r&&openKind==='life-job'){puzzleUi.feedback=r.message||'';puzzleUi.selected=-1;jobPanel(id,r,!r.earned);}}
+ async function play(cmd,minDisplay=0){if(busy)return;const started=performance.now(),r=await lifeAction('job-puzzle',{...cmd,area:id});if(minDisplay&&performance.now()-started<minDisplay)await new Promise(resolve=>setTimeout(resolve,Math.ceil(minDisplay-(performance.now()-started))));if(r&&openKind==='life-job'&&puzzleUi.key===key){puzzleUi.feedback=r.message||'';puzzleUi.selected=-1;jobPanel(id,r,!r.earned);}return r;}
  const board=(cols,cl='',parent=b)=>{const g=document.createElement('div');g.className='puzzle-grid '+cl;g.style.setProperty('--cols',cols);parent.append(g);return g;};
  const tile=(g,icon,fn,cls='',label='')=>{const e=button(g,icon,fn,'puzzle-tile '+cls);if(label)e.setAttribute('aria-label',label);return e;};
  const select=(value)=>{puzzleUi.selected=puzzleUi.selected===value?-1:value;jobPanel(id,null,true);};
  if(id==='cafe'){
-  const g=board(5,'match-grid');
-  pz.board.forEach((v,i)=>{const chosen=puzzleUi.selected===i;tile(g,CAFE_ICONS[v],()=>{if(puzzleUi.selected<0){select(i);return;}const a=puzzleUi.selected;
-   const isAdjacent=Math.abs(Math.floor(a/5)-Math.floor(i/5))+Math.abs(a%5-i%5)===1;if(isAdjacent&&a!==i){play({a,b:i});}else select(i);},(chosen?'selected ':'')+'sweet-'+v+(pz.lastCount>0&&pz.last?.includes(i)?' popped':''),(i+1)+'번 '+CAFE_ICONS[v]);});
+  const g=board(5,'match-grid');let swapping=false;feedback.setAttribute('aria-live','polite');
+  const choose=i=>{puzzleUi.selected=puzzleUi.selected===i?-1:i;[...g.children].forEach((el,k)=>{el.classList.toggle('selected',k===puzzleUi.selected);el.setAttribute('aria-pressed',String(k===puzzleUi.selected));});};
+  pz.board.forEach((v,i)=>{
+   const chosen=puzzleUi.selected===i,invalid=!pz.lastCount&&Array.isArray(pz.lastAttempt)&&pz.lastAttempt.includes(i);
+   const e=tile(g,CAFE_ICONS[v],async()=>{
+    if(busy||swapping)return;const a=puzzleUi.selected;
+    if(a<0||a===i||!cafeAdjacent(a,i)){choose(i);return;}
+    if(pz.board[a]===v){choose(i);feedback.textContent='같은 그림이에요. 옆이나 위아래의 다른 그림을 골라 주세요!';puzzleUi.feedback=feedback.textContent;return;}
+    // Immediately show the adjacent swap in either direction; server still owns the actual board.
+    swapping=true;const first=g.children[a],second=g.children[i],va=pz.board[a];
+    first.textContent=CAFE_ICONS[v];first.classList.remove('sweet-'+va);first.classList.add('sweet-'+v);
+    second.textContent=CAFE_ICONS[va];second.classList.remove('sweet-'+v);second.classList.add('sweet-'+va,'selected');
+    feedback.textContent='그림을 바꿔 볼게요…';
+    try{const r=await play({a,b:i},150);if(!r&&g.isConnected)feedback.textContent='잠시 후 다시 골라 주세요.';}finally{swapping=false;first.textContent=CAFE_ICONS[va];first.classList.remove('sweet-'+v);first.classList.add('sweet-'+va);second.textContent=CAFE_ICONS[v];second.classList.remove('sweet-'+va,'selected');second.classList.add('sweet-'+v);}
+   },(chosen?'selected ':'')+'sweet-'+v+(pz.lastCount>0&&pz.last?.includes(i)?' popped':'')+(invalid?' cafe-returned'+(Math.abs(pz.lastAttempt[0]-pz.lastAttempt[1])===5?' cafe-vertical':''):''),(i+1)+'번 '+CAFE_ICONS[v]);
+   e.setAttribute('aria-pressed',String(chosen));
+  });
   if(pz.lastCount)safeText(b,'div','✦ '+pz.lastCount+'개 팡! ✦','puzzle-pop-note');
  }else if(id==='snow'&&pz.mode==='link'){
   const g=board(4,'gift-link-grid');
