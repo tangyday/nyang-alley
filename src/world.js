@@ -1054,12 +1054,31 @@ function pawMotif(p,x,y,z,scale,tone){
  const q=group(p,x,y,z);ball(q,tone,0,0,.12*scale,.48*scale,.075*scale,.36*scale);
  for(let i=0;i<4;i++){const a=(i-1.5)*.24;ball(q,tone,a*scale,0,-(.26-Math.abs(a)*.3)*scale,.19*scale,.075*scale,.23*scale);}return q;
 }
+// Smooth continuous silhouettes for the hand-tufted specialty rugs and ceramic tables.
+function scallop(p,tone,x,y,z,w,d,lobes=6,depth=.024,amount=.115){
+ const shape=new T.Shape();for(let i=0;i<=144;i++){const a=i*Math.PI*2/144,r=1-amount+amount*Math.cos(a*lobes);const xx=Math.sin(a)*r*.5,yy=Math.cos(a)*r*.5;if(!i)shape.moveTo(xx,yy);else shape.lineTo(xx,yy);}shape.closePath();
+ const mesh=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false,steps:1}),color(tone));mesh.rotation.x=-Math.PI/2;mesh.scale.set(w,d,depth);mesh.position.set(x,y,z);p.add(mesh);return mesh;
+}
 function roomRug(p,x,z,w,d,style){
  if(style<7){runner(p,x,z,w,d,rugColors[style],0xf4dec4);return;}
- const q=group(p,x,.012,z);ball(q,rugColors[style],0,.013,0,w,.031,d);
- if(style===7){for(let i=0;i<8;i++){const a=i*Math.PI/4;ball(q,0xd4a6b0,Math.sin(a)*w*.335,.014,Math.cos(a)*d*.335,w*.34,.032,d*.34);}
-  ball(q,0xe8c7ca,0,.027,0,w*.71,.033,d*.71);flowerMotif(q,0,.054,0,Math.min(w,d)*.59,0xf3ded8,0xe9b77c);
- }else{ball(q,0xf1ddba,0,.03,0,w*.86,.035,d*.86);pawMotif(q,0,.065,0,Math.min(w,d)*.86,0xbf9b76);for(const side of [-1,1])pawMotif(q,side*w*.26,.07,d*.24,.50,0xd1b18c);}
+ const q=group(p,x,.012,z);
+ if(style===7){
+  scallop(q,0xb77d90,0,.007,0,w,d,6,.024,.13);
+  scallop(q,0xffe6d7,0,.031,0,w*.96,d*.96,6,.015,.13);
+  scallop(q,0xe2a9b8,0,.046,0,w*.91,d*.91,6,.015,.13);
+  scallop(q,0xf5cbd2,0,.062,0,w*.72,d*.72,6,.012,.13);
+  ball(q,0xffe5b5,0,.076,0,w*.30,.022,d*.30);ball(q,0xf3bb79,0,.09,0,w*.235,.015,d*.235);
+  for(let i=0;i<12;i++){const a=i*Math.PI/6;ball(q,0xfff3d7,Math.sin(a)*w*.101,.103,Math.cos(a)*d*.101,w*.024,.018,d*.024);}
+ }else if(style===9){
+  scallop(q,0x9694bf,0,.008,0,w,d,8,.025,.09);scallop(q,0xe4def1,0,.035,0,w*.96,d*.96,8,.015,.09);scallop(q,0xb8b9dc,0,.051,0,w*.88,d*.88,8,.014,.09);
+  // A moon silhouette cut in the tufting with a second lavender disk.
+  const moon=new T.Shape();moon.moveTo(.11,.24);moon.bezierCurveTo(-.22,.37,-.36,.01,-.22,-.20);moon.bezierCurveTo(-.08,-.38,.18,-.28,.23,-.09);moon.bezierCurveTo(-.02,-.23,-.15,.04,.11,.24);moon.closePath();
+  const m=new T.Mesh(new T.ExtrudeGeometry(moon,{depth:.014,bevelEnabled:false,curveSegments:24}),color(0xffe2a1));m.rotation.x=-Math.PI/2;m.scale.set(w,d,1);m.position.set(.03,.071,0);q.add(m);
+  for(const [xx,zz,size] of [[.24,-.22,.11],[.22,.19,.075],[-.27,-.15,.065],[-.16,.28,.07]]){const a=star(q,xx*w,.092,zz*d,size*Math.min(w,d));a.rotation.x=-Math.PI/2;}
+ }else{
+  scallop(q,0xc5a17d,0,.01,0,w,d,7,.022,.05);scallop(q,0xf6e2c7,0,.033,0,w*.94,d*.94,7,.016,.05);scallop(q,0xffeee0,0,.05,0,w*.84,d*.84,7,.012,.05);
+  pawMotif(q,0,.071,0,Math.min(w,d)*.86,0xc38f83);for(const side of [-1,1])pawMotif(q,side*w*.26,.07,d*.24,.50,0xd1b18c);
+ }
  return q;
 }
 function wallPattern(p,style,w,h,z,y=0){
@@ -1099,8 +1118,27 @@ function roomCoffeeTable(scene,style){
  if(style===0)return table(scene,-3.45,-.11,1.4);
  const q=group(scene,-3.45,0,-.11),tone=style===1?0xc79d76:0xf0e3d0,leg=style===1?0xb58362:0xad8a73;
  if(style===1){round(q,tone,0,.91,0,1.55,.16,1.23);round(q,leg,0,.445,0,.24,.93,.24);round(q,leg,0,.10,0,.86,.18,.76);}
- else if(style===3){round(q,0xedc9a6,0,.42,0,.27,.84,.27);round(q,0xbfa27a,0,.12,0,.84,.14,.76);for(let i=0;i<6;i++){const a=i*Math.PI/3;ball(q,0xd9b3bd,Math.sin(a)*.43,.91,Math.cos(a)*.33,.76,.18,.69);}round(q,0xf5e0c8,0,.965,0,.88,.12,.68);}
- else if(style===5){round(q,0x9dbec0,0,.44,0,.30,.86,.30);round(q,0xd7c6ae,0,.10,0,.88,.17,.78);cushion(q,0xb2d2cd,0,.86,0,1.5,.16,1.12);for(let i=0;i<7;i++){const a=(i-3)*.21;const petal=ball(q,i%2?0xc2d9d1:0xe3e6cf,Math.sin(a)*.40,.94,Math.cos(a)*.16,.39,.12,.88);petal.rotation.y=a;}pearlShell(q,0,1.03,.04,0xe8c1ca,.75);round(q,0xffe7c9,0,1.015,0,.64,.025,.52);}
+ else if(style===3){round(q,0xc6a081,0,.43,0,.33,.84,.33);scallop(q,0xb58e72,0,.045,0,.95,.85,6,.13);round(q,0xe8c7ac,0,.41,0,.43,.59,.43);
+  scallop(q,0xb97d8d,0,.82,0,1.62,1.29,6,.12,.10);scallop(q,0xffe8d0,0,.94,0,1.54,1.23,6,.045,.10);scallop(q,0xe6bac7,0,.985,0,1.40,1.12,6,.025,.10);
+ }
+ else if(style===5){
+  // Pearl pedestal with a wide, flat scalloped ceramic top usable for the guestbook.
+  round(q,0xd4b79a,0,.085,0,.91,.15,.80);round(q,0xf5e8d8,0,.16,0,.79,.08,.70);
+  ball(q,0xf8eadd,0,.46,0,.65,.64,.61);ball(q,0xfff4e7,-.08,.56,.22,.19,.19,.12);round(q,0xb0cbd0,0,.76,0,.41,.20,.37);
+  const sh=new T.Shape();sh.moveTo(-.35,-.49);sh.bezierCurveTo(-.61,-.40,-.79,-.09,-.76,.19);
+  sh.bezierCurveTo(-.79,.43,-.64,.57,-.43,.52);sh.bezierCurveTo(-.37,.69,-.16,.70,0,.60);sh.bezierCurveTo(.17,.70,.37,.69,.44,.52);sh.bezierCurveTo(.65,.57,.79,.43,.76,.19);sh.bezierCurveTo(.79,-.09,.61,-.40,.35,-.49);sh.quadraticCurveTo(0,-.56,-.35,-.49);sh.closePath();
+  for(const [y,c,f,d] of [[.81,0x91b5bd,1,.11],[.92,0xffe6d5,.96,.045],[.965,0xcbe3e0,.88,.045]]){const m=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:14}),color(c));m.rotation.x=-Math.PI/2;m.scale.set(f,f,1);m.position.y=y;q.add(m);}
+  for(const x of [-.54,-.34,0,.34,.54]){const ridge=ball(q,0xf6f2dd,x,.975,-.43+.10*Math.abs(x),.07,.043,.34);ridge.rotation.y=-x*.8;}
+  // Pearly scallop fluting down the front apron, leaving the top unobstructed.
+  for(let i=0;i<7;i++){const xx=(i-3)*.16,zz=.49-.14*Math.abs(i-3)/3;ball(q,0xe8e5d9,xx,.872,zz,.12,.14,.10);}
+  ball(q,0xffeed8,0,.9,.55,.12,.12,.09);
+ }
+ else if(style===6){
+  for(const side of [-1,1])for(const z of [-.35,.35]){round(q,0xa78b76,side*.49,.33,z,.13,.62,.13);ball(q,0xf1d8bc,side*.49,.08,z,.17,.12,.17);}
+  round(q,0xc3919e,0,.72,0,1.56,.19,1.22);round(q,0xfae8d6,0,.84,0,1.48,.12,1.15);round(q,0xe2b2c4,0,.94,0,1.59,.15,1.25);
+  for(let i=0;i<24;i++){const a=i*Math.PI/12;ball(q,0xffe9d6,Math.sin(a)*.72,.83,Math.cos(a)*.55,.075,.07,.075);}
+  for(const side of [-1,1]){const r=ball(q,0xb786b5,side*.15,.66,.64,.34,.20,.10);r.rotation.z=side*.42;const tail=cushion(q,0xc794bb,side*.085,.49,.63,.11,.24,.07);tail.rotation.z=-side*.31;}ball(q,0xf6d9d1,0,.65,.69,.15,.14,.11);
+ }
  else if(style===4){round(q,0xba8a7b,0,.43,0,.25,.86,.25);round(q,0xc69a83,0,.09,0,.83,.16,.78);round(q,0xd8adb3,0,.83,0,1.47,.27,1.18);round(q,0xf5e1ce,0,.965,0,1.48,.10,1.20);for(let i=0;i<10;i++){const a=i*Math.PI/5;ball(q,0xffeee0,Math.sin(a)*.68,.87,Math.cos(a)*.54,.15,.19,.14);}}
  else{cushion(q,tone,0,.91,0,1.46,.16,1.16);for(const x of [-.53,.53])for(const z of [-.43,.43])round(q,leg,x,.425,z,.13,.85,.13);}
  return q;
@@ -1171,8 +1209,25 @@ function roomPlant(p,x,z,style){
 }
 function gardenNook(scene,x,z,style){
  if(!style)return;const q=group(scene,x,0,z),tone=style===1?0xd7abb3:style===3?0x9bc9ca:0x9fba9a;
- if(style===3){cushion(q,0xb9ab8b,0,.08,0,2.35,.14,1.60);cushion(q,0xd4eee2,0,.18,0,2.20,.12,1.45);round(q,0xa4cfd1,.40,.27,-.05,.92,.08,.68);round(q,0x7fb7c4,.40,.315,-.05,.78,.025,.55);for(let i=0;i<5;i++){const a=i*2.399;pearlShell(q,Math.sin(a)*.77,.25,Math.cos(a)*.49,[0xeab8b4,0xc8c4e0,0xf7d6a8][i%3],.73);}
- for(const d of [-1,1]){bend(q,0x78a58a,[d*.83,.22,-.33],[d*.73,.65,-.33],.022);ball(q,0x9abca2,d*.73,.68,-.33,.22,.11,.34);ball(q,0xf7d3a2,d*.73,.80,-.33,.14,.14,.14);}return q;}
+ if(style===3){
+  scallop(q,0xb7a38e,0,.04,0,2.27,1.60,8,.10,.045);scallop(q,0xf0d8b9,0,.14,0,2.21,1.54,8,.075,.045);
+  ball(q,0xa0c9c9,.28,.23,-.01,1.58,.11,1.16);ball(q,0x72b5c1,.28,.285,-.01,1.35,.035,.96);
+  for(const [xx,zz,tone,k] of [[-.68,-.23,0xe9b6b3,1],[-.60,.34,0xf5d7b0,.8],[.72,.39,0xbcc3df,.73]])pearlShell(q,xx,.26,zz,tone,k);
+  pearlShell(q,.35,.32,-.14,0xffe2d4,1.15).rotation.x=.85;ball(q,0xfff3d8,.35,.63,-.09,.27,.27,.27);
+  for(const d of [-1,1]){bend(q,0x92af99,[d*.87,.18,-.33],[d*.80,.58,-.33],.028);ball(q,0x9fc2ac,d*.78,.56,-.34,.16,.12,.30);for(let j=0;j<3;j++){const f=flowerMotif(q,d*.81+(j-1)*.11,.62+j*.04,-.33,.20,0xeab8bc,0xffe2a0);f.rotation.x=1.2;}}
+  for(let j=0;j<5;j++)ball(q,0xf6f5df,.08+j*.12,.306,.19+Math.sin(j)*.065,.10,.012,.045);
+  return q;
+ }
+ if(style===4){
+  scallop(q,0xc6a484,0,.03,0,2.35,1.55,8,.105,.05);scallop(q,0xd1dfbd,0,.135,0,2.25,1.45,8,.09,.05);
+  // Little ceramic bunny nestled in a bed of flowering daisies.
+  ball(q,0xfdf0e2,0,.42,.07,.57,.48,.52);ball(q,0xfdf0e2,0,.78,.11,.51,.43,.46);
+  for(const d of [-1,1]){const ear=ball(q,0xfdf0e2,d*.12,1.12,.055,.18,.48,.17);ear.rotation.z=-d*.13;const inside=ball(q,0xe8b5bf,d*.12,1.13,.13,.09,.35,.035);inside.rotation.z=-d*.13;ball(q,0x67524f,d*.10,.81,.318,.056,.07,.027);ball(q,0xeab5b7,d*.15,.74,.316,.075,.04,.025);ball(q,0xfdf0e2,d*.19,.32,.25,.23,.15,.26);}
+  ball(q,0xc38f93,0,.765,.338,.055,.042,.026);ball(q,0xffffff,0,.46,-.20,.24,.23,.21);
+  for(let i=0;i<9;i++){const a=i*Math.PI*2/9,xx=Math.sin(a)*.88,zz=Math.cos(a)*.48,y=.38+(i%3)*.10;bend(q,0x86a17c,[xx,.19,zz],[xx*.93,y,zz],.022);const leaf=ball(q,0x95b68b,xx,.28,zz,.20,.085,.15);leaf.rotation.y=a;const f=flowerMotif(q,xx*.93,y,zz,.33,[0xf1b8c7,0xffeccd,0xc6b7df][i%3],0xe6b96e);f.rotation.x=.85;}
+  return q;
+ }
+
  cushion(q,0xc9b098,0,.075,0,2.55,.13,1.60);cushion(q,tone,0,.18,0,2.35,.11,1.40);
  for(const [id,xx,zz,scale] of (style===1?[[2,-.78,-.26,.82],[6,.66,-.22,.68],[4,0,.28,.64]]:[[1,-.76,-.27,.72],[7,.70,-.20,.84],[5,0,.27,.70]])){
   const pot=group(q,xx,.22,zz);pot.scale.setScalar(scale);roomPlant(pot,0,0,id);
@@ -1371,7 +1426,7 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
   const h={T,group,box,ball,round,cone,cushion,bend,ring,star,table,runner,stainedWindow,roomPlant,obstacle,spot,JOBS};
   if(kind==='beach')beachScene=buildBeach(scene,h);else buildBakery(scene,h);
  }else if(kind==='park'){
-  parkScene=buildParkScene({T,scene,spot,obstacle,box,ball,round,ring,cone,group,bend,cushion,star,color});
+  parkScene=buildParkScene({T,scene,spot,obstacle,box,ball,round,ring,cone,group,bend,cushion,star,color,glowOrb,lightPool,strength});
   for(const s of spots){if(s.id==='park-claw'){s.job='park';s.range=JOBS.park.range;}if(s.id==='park-balloon'){s.job='parkBalloon';s.range=JOBS.parkBalloon.range;}}
  }else if(['cafe','farm','lake','shop'].includes(kind)){
   const board=(x,z,tone)=>{const q=group(scene,x,0,z);round(q,0xa67f65,-.32,.67,0,.10,1.25,.10);round(q,0xa67f65,.32,.67,0,.10,1.25,.10);cushion(q,tone,0,1.08,0,1.05,.65,.12);star(q,0,1.16,.10,.26);return q;};
@@ -1608,6 +1663,8 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
    else if(s.id==='bed'){w=2.60;h=1.06;d=2.65;}
    else if(s.id==='guestbook'){w=1.47;h=.76;d=1.20;}
    else if(s.id==='books'){w=3.05;h=2.49;d=.78;}
+   else if(s.id.startsWith('beach-mat-')){w=1.65;h=.24;d=1.6;}
+   else if(s.id.startsWith('park-lamp-')){w=.46;h=2.15;d=.46;}
    else if(s.id==='lamp'){w=1.17;h=1.86;d=1.12;}
    else if(s.id==='tower'||s.id==='tower2'){w=1.50;h=2.57;d=1.35;}
    else if(s.id==='stairs'||s.id==='expand-home'){w=1.5;h=2.1;d=1.5;}
@@ -1816,7 +1873,7 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
   for(const f of flakes)f.m.position.set(f.x+Math.sin(t*.7+f.h)*.55,(f.h+70-t*(winter?.8:.43)%7)%7,f.z+Math.cos(t*.55+f.h)*.35);
   const level=night?(interior?.86:.54):1;sun.intensity=2.15*level;hemi.intensity=1.65*(night?.74:1);
  }
- return {scene,spots,pets,obstacles,update,rideAnchor:parkScene?.rideAnchor,rideSlots:parkScene?.rideSlots,rideExit:parkScene?.rideExit,towerPet,towerPetFor:id=>currentTowerPet(id),useBowl,bowlReason,seats,pickSpot,setTreasureCollection,setLife,
+ return {scene,spots,pets,obstacles,update,toggleParkLights:parkScene?.toggleLights,parkLightsOn:parkScene?.lightsOn,rideAnchor:parkScene?.rideAnchor,rideSlots:parkScene?.rideSlots,rideExit:parkScene?.rideExit,towerPet,towerPetFor:id=>currentTowerPet(id),useBowl,bowlReason,seats,pickSpot,setTreasureCollection,setLife,
  celebrateTreasure(id){const m=treasureModels.get(id);if(m){spark(m.s.x,m.s.z,.65,0xf5cf79);m.s.collected=true;m.q.visible=false;}},
  focusPet(id){const p=pets.find(p=>p.id===id);if(p)p.focusUntil=t+8;},
  pet(id){const p=pets.find(p=>p.id===id);if(!p||!p.onFloor||p.floorTravel||p.care||p.bowlVisit)return false;p.petAt=t;p.nextWander=Math.max(p.nextWander,t+3);spark(p.px,p.pz,.6+p.elevation,0xefb3c8);return true;},

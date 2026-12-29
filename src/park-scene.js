@@ -24,14 +24,14 @@ export function parkRideAnchor(id,slot=0,now=Date.now()){
 
 // The world injects its usual geometry/model helpers so every park surface
 // uses the same materials and batching as the rest of the game.
-export function buildParkScene({T,scene,spot,obstacle,box,ball,round,ring,cone,group,bend,cushion,star,color}){
+export function buildParkScene({T,scene,spot,obstacle,box,ball,round,ring,cone,group,bend,cushion,star,color,glowOrb,lightPool,strength}){
  const root=group(scene),cream=0xf9ead3,ivory=0xfff3de,brass=0xc9a66e,wood=0xa9846f,deep=0x786760;
  const mint=0x9fc7b2,pink=0xdfa4b5,blue=0x9dbbd2,lilac=0xbca9ce,lemon=0xe6c381,peach=0xe7b29c,palette=[pink,mint,blue,lilac,lemon,peach,0xb9d1ad,0xd6b3c6];
  const moving=o=>{o.traverse(v=>{v.userData.animated=true;});return o;};
  const torus=(p,r,tone,thickness=.045,x=0,y=0,z=0)=>{const m=new T.Mesh(new T.TorusGeometry(r,thickness,7,56),color(tone));m.position.set(x,y,z);p.add(m);return m;};
  const flatRing=(p,r,tone,y=.02)=>{const m=torus(p,r,tone,.024,0,y,0);m.rotation.x=-Math.PI/2;return m;};
- const bulbs=[];
- const bulb=(p,tone,x,y,z,s=.11)=>{const b=ball(p,tone,x,y,z,s,s,s,.20);bulbs.push({b,tone,phase:bulbs.length*.80});b.userData.animated=true;return b;};
+ const bulbs=[],rideHalos=[];
+ const bulb=(p,tone,x,y,z,s=.11)=>{const b=ball(p,tone,x,y,z,s,s,s,.20);bulbs.push({b,tone,phase:bulbs.length*.80,scale:b.scale.clone()});b.userData.animated=true;if(bulbs.length%3===1)rideHalos.push(glowOrb(p,x,y,z,.48,tone));return b;};
  // Ground opens into an uncluttered tiled plaza; keep the centre approach
  // and the shared travel portal (-1.55,4.62) completely free of colliders.
  box(root,0x85ae80,0,-.11,0,38,.20,34);
@@ -79,14 +79,17 @@ export function buildParkScene({T,scene,spot,obstacle,box,ball,round,ring,cone,g
   obstacle(x,z,.58);
  }
  bench(-5.60,2.39,.24);bench(5.60,2.39,-.24);
- const lampLights=[];
+ const lampLights=[],lampMarkers=[],lampGlobes=[],lampHalos=[],lampPools=[];let manualLights=null,lit=false;
  function lamp(x,z,tone){
   const q=group(root,x,0,z);round(q,0xcab392,0,.09,0,.34,.18,.34);round(q,0xbea080,0,.82,0,.08,1.55,.08);
   ring(q,0xc6aa81,0,1.49,0,.27,.27,.09);
-  ball(q,0xffe5a4,0,1.74,0,.30,.36,.30,.4);bulb(q,tone,0,1.92,0,.12);
+  const globe=ball(q,0xc3b197,0,1.74,0,.30,.36,.30);globe.userData.animated=true;lampGlobes.push(globe);bulb(q,tone,0,1.92,0,.12);
   round(q,0xd8b78c,0,1.56,0,.37,.10,.37);cone(q,0xdfbba2,0,2.03,0,.40,.20,.40);
   const light=new T.PointLight(tone,0,3.0,1.7);light.position.set(x,1.72,z);scene.add(light);lampLights.push(light);
   obstacle(x,z,.18);
+  lampMarkers.push(spot('park-lamp-'+lampMarkers.length,'놀이동산 조명',x,z,2.07,1.50,'불 켜기'));
+  lampHalos.push(glowOrb(scene,x,1.74,z,1.45,tone));
+  const pool=lightPool(scene,x,z,2.8,2.8,tone);pool.position.y=.083;lampPools.push(pool);
  }
  for(const [x,z,c] of [[-5.25,.13,0xffd7a3],[5.38,.13,0xffd7a3],[-2.20,-5.82,0xffdba9],[2.20,-5.82,0xffdba9],[-3.55,3.63,0xffd7a3],[3.55,3.63,0xffd7a3]])lamp(x,z,c);
  // Park arch stays at the far end; the opening is genuinely walkable.
@@ -304,6 +307,15 @@ export function buildParkScene({T,scene,spot,obstacle,box,ball,round,ring,cone,g
  // touching the portal. Subtle movement only, never distracting flash.
  const ambient=[];
  for(let i=0;i<12;i++){const x=(i%2?1:-1)*1.58,z=-3.1+Math.floor(i/2)*1.03;const q=star(root,x,.068,z,.11);q.rotation.x=-Math.PI/2;ambient.push(q);}
+ function illuminate(on,seconds){
+  lit=on;
+  for(const q of bulbs){q.b.material=color(on?q.tone:0x968476,on?2.2+Math.round((.14*Math.sin(seconds*1.4+q.phase))*10)/10:0);q.b.scale.copy(q.scale).multiplyScalar(on?1.25:1);}
+  for(const h of rideHalos)strength(h,on?.72:0);
+  for(const globe of lampGlobes)globe.material=color(on?0xffe2a1:0xc3b197,on?2.2:0);
+  for(const light of lampLights)light.intensity=on?4.2:0;
+  for(const h of lampHalos)strength(h,on?.78:0);for(const p of lampPools)strength(p,on?.55:0);
+  for(const marker of lampMarkers)marker.verb=on?'불 끄기':'불 켜기';
+ }
  const update=(dt,night=false,now=Date.now())=>{
   const wa=phase(now,WHEEL.period);wheelDisk.rotation.z=wa;
   for(let i=0;i<cabins.length;i++){
@@ -316,9 +328,8 @@ export function buildParkScene({T,scene,spot,obstacle,box,ball,round,ring,cone,g
   balloonBunch.rotation.z=.048*Math.sin(seconds*1.48);
   balloonBunch.rotation.x=.03*Math.cos(seconds*1.72);
   // Gentle warm, consistent illumination. Only a small brightness ripple.
-  for(const q of bulbs){q.b.material=color(q.tone,night?Math.round((.53+.12*Math.sin(seconds*1.4+q.phase))*10)/10:.16);}
-  for(const light of lampLights)light.intensity=night?.85:0;
+  illuminate(manualLights??night,seconds);
  };
  update(0,false,Date.now());
- return {update,rideAnchor:parkRideAnchor,rideSlots:PARK_RIDE_SLOTS,rideExit:parkRideExit,root};
+ return {update,toggleLights(){manualLights=!lit;illuminate(manualLights,Date.now()/1000);return lit;},lightsOn:()=>lit,rideAnchor:parkRideAnchor,rideSlots:PARK_RIDE_SLOTS,rideExit:parkRideExit,root};
 }

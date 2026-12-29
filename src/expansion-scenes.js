@@ -17,9 +17,9 @@ function beachPalm(p,h,x,z,scale=1){
  for(let i=0;i<3;i++)h.ball(q,0xb08b69,.43+Math.sin(i*2.1)*.15,2.15,Math.cos(i*2.1)*.15,.22,.25,.21);
 }
 function parasol(p,h,x,z,colorA,colorB){
- const q=h.group(p,x,0,z);h.round(q,WOOD,0,1.12,0,.10,2.23,.10);
- for(let k=0;k<8;k++){const a=k*Math.PI/4;const v=h.ball(q,k%2?colorA:colorB,Math.sin(a)*.46,2.13,Math.cos(a)*.46,.64,.18,1.22);v.rotation.y=a;v.rotation.x=.16;}
- h.ball(q,CREAM,0,2.27,0,.31,.16,.31);
+ const q=h.group(p,x,0,z);h.round(q,WOOD,0,1.40,0,.10,2.79,.10);
+ for(let k=0;k<8;k++){const a=k*Math.PI/4;const v=h.ball(q,k%2?colorA:colorB,Math.sin(a)*.46,2.69,Math.cos(a)*.46,.64,.18,1.22);v.rotation.y=a;v.rotation.x=.16;}
+ h.ball(q,CREAM,0,2.83,0,.31,.16,.31);
 }
 function bench(p,h,x,z,tone){
  const q=h.group(p,x,0,z);
@@ -47,7 +47,7 @@ export function buildBeach(scene,h){
  for(let i=0;i<18;i++){const x=-12+i*1.41;ball(scene,0xa6d5d7,x,.143,-8.6+(i%4)*.22,1.08,.019,.15);}
  // Block water, not dry sand; walking spans the entire sandy front.
  for(let x=-8;x<=8;x+=.95)obstacle(x,-5.36,.93);
- for(const [x,z,s] of [[-6.35,-2.05,1.13],[6.35,-1.6,1.0],[-8.4,5.8,.91],[7.4,4.8,.88]]){beachPalm(scene,h,x,z,s);if(Math.abs(x)<7.25)obstacle(x,z,.33);}
+ for(const [x,z,s] of [[-6.35,-2.05,1.13],[7.65,-1.85,1.0],[-8.4,5.8,.91],[7.4,4.8,.88]]){beachPalm(scene,h,x,z,s);if(Math.abs(x)<7.25)obstacle(x,z,.33);}
  // Shell patch, laid out as collectible motifs rather than an obstructive high prop.
  const sx=-3.1,sz=0;
  ball(scene,0xe7c89e,sx,.025,sz,2.5,.03,1.88);
@@ -73,15 +73,18 @@ export function buildBeach(scene,h){
  // Keep the same seat, exit, interaction and obstacle coordinates.
  bench(scene,h,-5.1,2.05,0xd9b3a0);obstacle(-5.1,2.05,.65);
  spot('beach-bench','바닷가 벤치',-5.1,2.05,1.35,1.55,'앉기');
- h.runner(scene,-3.65,-2.90,1.18,1.43,0xd5a9b0,CREAM);
- parasol(scene,h,-3.65,-3.12,PINK,CREAM);
- shell(scene,h,-3.34,.07,-2.44,0xeebdb2,.76,.25);starfish(scene,h,-3.84,.06,-2.40,.60,0xe2a68b);
- h.runner(scene,5.33,-.1,1.76,2.26,0xcba5ac,CREAM);
- parasol(scene,h,5.33,-.55,0xa0bbd4,CREAM);
+ const mat=(x,z,tone,id)=>{h.runner(scene,x,z+.22,1.65,1.80,tone,CREAM);
+  for(const side of [-1,1])for(let i=0;i<9;i++)round(scene,CREAM,x+(i-4)*.17,.046,z+.22+side*.92,.045,.035,.10);
+  cushion(scene,tone,x,.105,z,.83,.14,.63);cushion(scene,0xffedda,x,.175,z,.75,.035,.56);
+  spot(id,'파라솔 돗자리',x,z,.24,1.42,'앉아 쉬기');
+ };
+ mat(-3.65,-2.53,0xd5a9b0,'beach-mat-pink');parasol(scene,h,-3.65,-3.41,PINK,CREAM);obstacle(-3.65,-3.41,.09);
+ mat(5.90,-.15,0xa8c3cd,'beach-mat-blue');parasol(scene,h,5.90,-1.02,0xa0bbd4,CREAM);obstacle(5.90,-1.02,.09);
+ shell(scene,h,-4.29,.07,-2.31,0xeebdb2,.65,.25);starfish(scene,h,-3.03,.06,-2.12,.52,0xe2a68b);
  // Picnic basket, towel and little summer drinks under the right parasol.
- const picnic=group(scene,5.45,0,.33);cushion(picnic,0xc59470,0,.25,0,.76,.45,.62);cushion(picnic,0xf1ca98,0,.47,0,.82,.095,.67);bend(picnic,WOOD,[-.30,.51,0],[0,.79,0],.045);bend(picnic,WOOD,[0,.79,0],[.30,.51,0],.045);
- for(let j=0;j<2;j++){round(scene,j?0xe9aa9e:0xa6cabc,5.30+j*.39,.20,.94,.22,.30,.22);round(scene,CREAM,5.30+j*.39,.35,.94,.21,.04,.21);bend(scene,0xd9b0a9,[5.30+j*.39,.38,.94],[5.38+j*.39,.56,.94],.018);}
- obstacle(5.45,.33,.41);
+ const picnic=group(scene,6.88,0,.35);cushion(picnic,0xc59470,0,.25,0,.76,.45,.62);cushion(picnic,0xf1ca98,0,.47,0,.82,.095,.67);bend(picnic,WOOD,[-.30,.51,0],[0,.79,0],.045);bend(picnic,WOOD,[0,.79,0],[.30,.51,0],.045);
+ for(let j=0;j<2;j++){round(scene,j?0xe9aa9e:0xa6cabc,6.30+j*.32,.20,.94,.22,.30,.22);round(scene,CREAM,6.30+j*.32,.35,.94,.21,.04,.21);bend(scene,0xd9b0a9,[6.30+j*.32,.38,.94],[6.38+j*.32,.56,.94],.018);}
+ obstacle(6.88,.35,.41);
  // Wooden boardwalk and corner beach grass, low details keep the center route open.
  for(let j=0;j<8;j++){cushion(scene,j%2?0xc6a17a:0xd4ae83,-.73+j*.27,.08,-3.83,.25,.12,.78);}
  for(const [x,z] of [[-6.7,-3.8],[-6.75,1.08],[6.6,-3.8],[6.8,3.95]]){ball(scene,0xd9bb86,x,.075,z,.94,.15,.59);for(let j=-2;j<=2;j++){const a=ball(scene,0x96b58b,x+j*.11,.31,z,.10,.53,.16);a.rotation.z=j*.19;}for(let j=0;j<3;j++)shell(scene,h,x+.31+j*.08,.075,z+.29,0xe8b6a0,.53,j*.8);}

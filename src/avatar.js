@@ -830,7 +830,7 @@ export function avatar(input){
   if(social){moving=false;pet=0;sitting=false;wave=false;pose='stand';drinking=false;walking=0;}
   head.position.x=0;head.rotation.y=0;
   for(const arm of arms)arm.scale.set(1,1,1);
-  const explicit=pose==='stand'||pose==='sit'||pose==='lie',seated=pose==='sit',lying=pose==='lie';
+  const onMat=pose==='mat',explicit=pose==='stand'||pose==='sit'||pose==='lie'||onMat,seated=pose==='sit'||onMat,lying=pose==='lie';
   const sitTarget=explicit?Number(seated):Number(sitting);
   sit=explicit||priorFurniture?sitTarget:sit+(sitTarget-sit)*Math.min(1,dt*10);priorFurniture=seated||lying;
   walking+=(Number(moving&&!seated&&!lying)-walking)*Math.min(1,dt*12);
@@ -853,7 +853,7 @@ export function avatar(input){
   for(let j=0;j<2;j++){
    const d=j?1:-1;legs[j].position.z=lying?-.068:.008;arms[j].position.z=lying?-.045:0;
    if(lying){legs[j].rotation.x=.018;legs[j].rotation.z=d*.028;flexKnee(legs[j],0);arms[j].rotation.x=-.035;arms[j].rotation.z=d*.12;}
-   else if(seated){legs[j].rotation.x=-1.46;legs[j].rotation.z=d*.032;flexKnee(legs[j],1.40);arms[j].rotation.x=-.57;arms[j].rotation.z=d*.035;}
+   else if(seated){legs[j].rotation.x=onMat?-1.55:-1.46;legs[j].rotation.z=d*(onMat?.13:.032);flexKnee(legs[j],onMat?.12:1.40);arms[j].rotation.x=-.57;arms[j].rotation.z=d*.035;}
    else{legs[j].rotation.x=c*d*(skirt?.42:.59)*walking-1.17*sit-.68*pet;legs[j].rotation.z=0;flexKnee(legs[j],0);arms[j].rotation.x=-c*d*.55*walking-(j?1.25:.42)*pet;arms[j].rotation.z=d*(.17+(wave&&j?.85+.16*Math.sin(t*8):0));}
    const blink=t%4.8;if(eyes[j])eyes[j].scale.y=blink<.115?Math.max(.08,Math.abs(blink-.057)/.057):1;
   }

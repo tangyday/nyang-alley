@@ -110,7 +110,10 @@ export const SHOP=[
  {id:'loose-hoodie',key:'top',value:14,name:'스트리트 루즈핏 후드',icon:'🧥',price:150,new:true,series:'v58'},
  {id:'track-set',key:'outfitStyle',value:11,name:'포근한 트레이닝 세트',icon:'👟',price:175,new:true,series:'v58'},
  {id:'sea-shell-table',key:'table',value:5,name:'진주 조개 티테이블',icon:'🐚',price:0,shellPrice:8,new:true,series:'v60'},
- {id:'sea-shell-garden',key:'garden',value:3,name:'파도빛 조개 정원',icon:'🌊',price:0,shellPrice:14,new:true,series:'v60'}
+ {id:'sea-shell-garden',key:'garden',value:3,name:'파도빛 조개 정원',icon:'🌊',price:0,shellPrice:14,new:true,series:'v60'},
+ {id:'moon-cloud-rug',key:'rug',value:9,name:'달님 구름 카펫',icon:'🌙',price:145,new:true,series:'v66'},
+ {id:'ribbon-macaron-table',key:'table',value:6,name:'리본 마카롱 탁자',icon:'🎀',price:195,new:true,series:'v66'},
+ {id:'bunny-flower-garden',key:'garden',value:4,name:'토끼의 꽃 정원',icon:'🐰',price:350,new:true,series:'v66'}
 ];
 export const LOOK_SHOP_KEYS=['hat','top','outfitStyle','shoe','accessory','glasses'];
 export const ROOM_SHOP_KEYS=['sofa','plant','rug','bed','table','extra','tower','tower2','wall','garden','desk','dining','sink','fridge','coffee'];

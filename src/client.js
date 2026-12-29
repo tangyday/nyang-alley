@@ -33,7 +33,7 @@ function button(parent,text,fn,cls=''){const e=safeText(parent,'button',text,cls
 // A pre-rendered sprite sheet of the actual 3D game models; no extra renderer or
 // dozens of network requests when opening a wardrobe on mobile.
 const cardIndexes=new Map(CARD_ENTRIES.map(([k,v],i)=>[k+':'+v,i]));
-const cardURL=new URL('item-cards.webp?v=60',document.querySelector('script[src*="game.bundle.js"]').src).href;
+const cardURL=new URL('item-cards.webp?v=66',document.querySelector('script[src*="game.bundle.js"]').src).href;
 function pictureOption(b,k,v,label,locked=false){
  const i=cardIndexes.get(k==='tower2'&&v>0?'tower:'+(v-1):(k==='pet1'||k==='pet2'?'pet':k)+':'+v);
  if(i===undefined)return;
@@ -221,7 +221,8 @@ function interact(s){
  if(id==='fridge'){world.react(s);toast('냉장고에서 시원한 우유와 간식을 꺼냈어요. 🥛');return;}
  p.yaw=Math.atan2(s.x-p.x,s.z-p.z);
  if(id==='coco'||id==='nana'){showPetCare(s);return;}
- if(['sofa','bed','pergola','desk','dining','beach-bench','bakery-seat','park-wheel','park-carousel'].includes(id)||id.startsWith('cafe-seat-')){sitAt(s);return}
+ if(['sofa','bed','pergola','desk','dining','beach-bench','beach-mat-pink','beach-mat-blue','bakery-seat','park-wheel','park-carousel'].includes(id)||id.startsWith('cafe-seat-')){sitAt(s);return}
+ if(id.startsWith('park-lamp-')){toast(world.toggleParkLights()?'놀이동산의 조명이 반짝반짝 켜졌어요! ✨':'놀이동산의 조명을 껐어요.');return;}
  if(id==='lamp'){toast(world.toggleLamp()?'무드등을 켰어요.':'무드등을 껐어요.');return}
  if(id==='tower'||id==='tower2'){const pet=world.towerPetFor?.(id);if(!pet){world.react(s);toast('고양이가 있는 방이라면 캣타워에서 놀 수 있어요.');return;}const goingUp=world.tower(id);if(goingUp===null){toast('고양이가 쉴 수 있게 잠시 기다려 주세요.');return;}toast(subject(pet.name)+(goingUp?' 캣타워 위로 올라가요!':' 바닥으로 내려와요.'));return}
  if(id==='foodBowl'||id==='waterBowl'){const water=id==='waterBowl',b=overlay('pet-dish',water?'💧 물그릇':'🥣 밥그릇');safeText(b,'p',water?'누구에게 물을 줄까요?':'누구에게 밥을 줄까요?','muted');
