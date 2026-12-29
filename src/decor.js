@@ -2,7 +2,7 @@
 export const rugColors=[0x98ad99,0xc9a8b1,0xa5b9c9,0xd8c29e,0xb3a9c6,0xe2d2bb,0xeee4d5,0xdfbac2,0xddc9a8];
 export const sofaColors=[0xcda9a6,0x92aa94,0x9eafbd,0xc9af87,0xb3a3be,0xe2d1b7,0x9387b0,0xaf8e76,0x94b0a6,0xddb9c4,0xa6b9ca];
 export const sofaNames=['장밋빛','세이지','하늘색','허니','라벤더','크림','별빛 소파','카라멜 밀크 소파','민트 초코 소파','하트 쿠션 소파','구름 소파'];
-export const tableNames=['기본 원목','둥근 티테이블','화이트 우드','꽃잎 티테이블','딸기 케이크 탁자'];
+export const tableNames=['기본 원목','둥근 티테이블','화이트 우드','꽃잎 티테이블','딸기 케이크 탁자','진주 조개 티테이블'];
 export const extraNames=['기본 책장','수납 서랍장','아기자기 진열장','작은 화장대','디저트 진열장','파스텔 옷장'];
 export const bedColors=[0xa7bcb5,0xdca9b5,0x9cb8dc,0xe3c17d,0xb5a4ca,0xf0e3cb,0xd9b2b8,0xb2c5d2];
 export const wallColors=[0xe9d5c5,0xf3e7d4,0xbfd3bd,0xc6dceb,0xdad0e4,0xe8c2c8,0xefe0d5,0xdce5d9];
@@ -15,14 +15,14 @@ export const bedNames=[...decorNames,'딸기 퀼트 침구','하늘 구름 침�
 export const towerNames=['포근한 원목','크림 스텝','분홍 고양이집','구름 캣타워','나무 요정 캣타워'];
 export const tower2Names=['놓지 않기',...towerNames];
 export const bowlNames=['놓지 않기','딸기 우유','민트 크림','바닐라'];
-export const kitchenNames={desk:['놓지 않기','원목 컴퓨터 책상','파스텔 게이밍 책상'],dining:['놓지 않기','원목 2인 식탁','딸기빛 라운드 식탁'],sink:['놓지 않기','크림 싱크대','민트 싱크대'],fridge:['놓지 않기','크림 레트로 냉장고','핑크 레트로 냉장고'],coffee:['놓지 않기','크림 홈카페','라벤더 홈카페']};
+export const kitchenNames={desk:['놓지 않기','원목 컴퓨터 책상','파스텔 게이밍 책상'],dining:['놓지 않기','원목 2인 식탁','딸기빛 라운드 식탁'],sink:['놓지 않기','크림 미니 주방','민트 미니 주방'],fridge:['놓지 않기','크림 레트로 냉장고','핑크 레트로 냉장고'],coffee:['놓지 않기','크림 홈카페','라벤더 홈카페']};
 export const STAIRS={x:7.10,z:4.05,h:.95,range:2.05};
 export const homeBase=place=>typeof place==='string'&&place.endsWith(':2F')?place.slice(0,-3):place;
 export const homeFloor=place=>typeof place==='string'&&place.endsWith(':2F')?2:1;
 export const homeOwner=place=>typeof place==='string'&&place.startsWith('home:')?homeBase(place).slice(5):null;
 export const bowlColors=[0,0xe4a5b2,0xa6c6b7,0xe5cba1];
 export const plantNames=['놓지 않기','몬스테라','꽃 화분','버섯 정원 화분','딸기 화분','라벤더 한 다발','해바라기 화분','작은 분재'];
-export const gardenNames=['놓지 않기','장미빛 미니 정원','초록 허브 정원'];
+export const gardenNames=['놓지 않기','장미빛 미니 정원','초록 허브 정원','파도빛 조개 정원'];
 export const treeNames=['놓지 않기','크리스마스 트리','눈꽃 미니 트리'];
 export const petNames=['코코','나나','턱시도 고양이','회색 고양이','시바견','하얀 강아지'];
 export const petTypes=['coco','nana','tuxedo','gray','shiba','white-dog'];
@@ -123,4 +123,8 @@ export const cafeRestSlots=Object.fromEntries([-4.25,0,4.25].flatMap((x,i)=>[
  [`cafe-seat-${i*2}`,[{x:x-1.18,z:.65,y:.55,yaw:Math.PI/2,exitX:x-1.65,exitZ:1.65,pose:'sit'}]],
  [`cafe-seat-${i*2+1}`,[{x:x+1.18,z:.65,y:.55,yaw:-Math.PI/2,exitX:x+1.65,exitZ:1.65,pose:'sit'}]]
 ]));
+export const expansionRestSlots={
+ beach:{'beach-bench':[{x:-5.1,z:2.05,y:.63,yaw:0,exitX:-5.1,exitZ:3.2,pose:'sit'}]},
+ bakery:{'bakery-seat':[{x:-4.55,z:1.36,y:.63,yaw:0,exitX:-4.55,exitZ:2.48,pose:'sit'}]}
+};
 export const restSlots={...roomRestSlots,...cafeRestSlots};

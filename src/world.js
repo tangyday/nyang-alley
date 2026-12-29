@@ -1,8 +1,10 @@
+import {buildBeach,buildBakery} from './expansion-scenes.js';
+import {buildParkScene} from './park-scene.js';
 import {AREA_INFO,AREAS,JOBS,PLOTS,CROPS,FISH_SPOT} from './life.js';
 import * as T from './vendor/three.module.min.js';
 import {makeHero} from './classic-hero.js';
 import {petModel} from './pet-cat.js';
-import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomSeats,cafeRestSlots,roomItemVisible,bowlColors,roomFloor,kitchenNames,ROOM_LAYOUT,STAIRS} from './decor.js';
+import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomSeats,cafeRestSlots,roomItemVisible,bowlColors,roomFloor,kitchenNames,ROOM_LAYOUT,STAIRS,expansionRestSlots} from './decor.js';
 
 export {T};
 const gBox=new T.BoxGeometry(1,1,1), gBall=new T.SphereGeometry(.5,16,10), gCone=new T.ConeGeometry(.5,1,12), gRound=new T.CylinderGeometry(.5,.5,1,12), gRing=new T.TorusGeometry(.5,.082,6,20);
@@ -1088,11 +1090,17 @@ function sofaSocial(p,x,z,style=0){
  for(const d of [-1,1])for(const v of [-1,1])round(q,wood,d*1.29,.13,v*.39,.13,.27,.13);
  return q;
 }
+function pearlShell(p,x,y,z,tone=0xf2c9bf,scale=1){
+ const q=group(p,x,y,z);q.scale.setScalar(scale);
+ for(let i=0;i<9;i++){const a=(i-4)*.17,n=ball(q,i%2?tone:0xffe5d3,Math.sin(a)*.25,.095,-Math.cos(a)*.16,.15,.12,.45);n.rotation.y=-a;}
+ ball(q,0xfff7e6,0,.14,.09,.19,.19,.19);return q;
+}
 function roomCoffeeTable(scene,style){
  if(style===0)return table(scene,-3.45,-.11,1.4);
  const q=group(scene,-3.45,0,-.11),tone=style===1?0xc79d76:0xf0e3d0,leg=style===1?0xb58362:0xad8a73;
  if(style===1){round(q,tone,0,.91,0,1.55,.16,1.23);round(q,leg,0,.445,0,.24,.93,.24);round(q,leg,0,.10,0,.86,.18,.76);}
  else if(style===3){round(q,0xedc9a6,0,.42,0,.27,.84,.27);round(q,0xbfa27a,0,.12,0,.84,.14,.76);for(let i=0;i<6;i++){const a=i*Math.PI/3;ball(q,0xd9b3bd,Math.sin(a)*.43,.91,Math.cos(a)*.33,.76,.18,.69);}round(q,0xf5e0c8,0,.965,0,.88,.12,.68);}
+ else if(style===5){round(q,0x9dbec0,0,.44,0,.30,.86,.30);round(q,0xd7c6ae,0,.10,0,.88,.17,.78);cushion(q,0xb2d2cd,0,.86,0,1.5,.16,1.12);for(let i=0;i<7;i++){const a=(i-3)*.21;const petal=ball(q,i%2?0xc2d9d1:0xe3e6cf,Math.sin(a)*.40,.94,Math.cos(a)*.16,.39,.12,.88);petal.rotation.y=a;}pearlShell(q,0,1.03,.04,0xe8c1ca,.75);round(q,0xffe7c9,0,1.015,0,.64,.025,.52);}
  else if(style===4){round(q,0xba8a7b,0,.43,0,.25,.86,.25);round(q,0xc69a83,0,.09,0,.83,.16,.78);round(q,0xd8adb3,0,.83,0,1.47,.27,1.18);round(q,0xf5e1ce,0,.965,0,1.48,.10,1.20);for(let i=0;i<10;i++){const a=i*Math.PI/5;ball(q,0xffeee0,Math.sin(a)*.68,.87,Math.cos(a)*.54,.15,.19,.14);}}
  else{cushion(q,tone,0,.91,0,1.46,.16,1.16);for(const x of [-.53,.53])for(const z of [-.43,.43])round(q,leg,x,.425,z,.13,.85,.13);}
  return q;
@@ -1162,7 +1170,9 @@ function roomPlant(p,x,z,style){
  for(let i=0;i<7;i++){const a=i*Math.PI*2/7,xx=Math.cos(a)*.46,zz=Math.sin(a)*.41,h=style===1?1.05+(i%3)*.19:.89+(i%3)*.13;bend(q,0x61875e,[0,.49,0],[xx,h,zz],.026);const leaf=ball(q,style===1?(i%2?0x528264:0x739c70):0x73a37b,xx,h,zz,.47,.13,.29);leaf.rotation.y=-a;leaf.rotation.z=.25*Math.cos(a);if(style===2){for(let j=0;j<5;j++){const b=j*Math.PI*2/5;ball(q,i%2?0xe8afbd:0xffdd9c,xx+Math.cos(b)*.10,h+.10+Math.sin(b)*.09,zz,.16,.16,.14);}ball(q,0xf2c66b,xx,h+.10,zz+.04,.105,.105,.13);}}
 }
 function gardenNook(scene,x,z,style){
- if(!style)return;const q=group(scene,x,0,z),tone=style===1?0xd7abb3:0x9fba9a;
+ if(!style)return;const q=group(scene,x,0,z),tone=style===1?0xd7abb3:style===3?0x9bc9ca:0x9fba9a;
+ if(style===3){cushion(q,0xb9ab8b,0,.08,0,2.35,.14,1.60);cushion(q,0xd4eee2,0,.18,0,2.20,.12,1.45);round(q,0xa4cfd1,.40,.27,-.05,.92,.08,.68);round(q,0x7fb7c4,.40,.315,-.05,.78,.025,.55);for(let i=0;i<5;i++){const a=i*2.399;pearlShell(q,Math.sin(a)*.77,.25,Math.cos(a)*.49,[0xeab8b4,0xc8c4e0,0xf7d6a8][i%3],.73);}
+ for(const d of [-1,1]){bend(q,0x78a58a,[d*.83,.22,-.33],[d*.73,.65,-.33],.022);ball(q,0x9abca2,d*.73,.68,-.33,.22,.11,.34);ball(q,0xf7d3a2,d*.73,.80,-.33,.14,.14,.14);}return q;}
  cushion(q,0xc9b098,0,.075,0,2.55,.13,1.60);cushion(q,tone,0,.18,0,2.35,.11,1.40);
  for(const [id,xx,zz,scale] of (style===1?[[2,-.78,-.26,.82],[6,.66,-.22,.68],[4,0,.28,.64]]:[[1,-.76,-.27,.72],[7,.70,-.20,.84],[5,0,.27,.70]])){
   const pot=group(q,xx,.22,zz);pot.scale.setScalar(scale);roomPlant(pot,0,0,id);
@@ -1231,7 +1241,7 @@ function homeFurniture(parent,key,value,x=0,z=0){
   cushion(q,0xb2c6c3,-.40,1.132,0,.90,.07,.65);cushion(q,0x879c9c,-.40,1.18,0,.73,.065,.49);cushion(q,0xa5babb,-.40,1.197,.01,.60,.018,.37);
   bend(q,0xb3bfb8,[-.4,1.13,-.34],[-.4,1.47,-.34],.037);bend(q,0xb3bfb8,[-.4,1.47,-.34],[-.4,1.47,-.08],.037);
   bend(q,0xb3bfb8,[-.4,1.47,-.08],[-.4,1.39,-.08],.035);
-  cushion(q,0xe5be83,.60,1.16,.06,.52,.06,.43);round(q,0xe0cda3,.72,1.29,-.20,.13,.30,.13);ball(q,0xf7ead7,.72,1.45,-.20,.08,.045,.08);
+  cushion(q,0x6e8182,.55,1.16,.02,.76,.08,.68);round(q,0x9ba8a4,.55,1.21,.02,.46,.03,.46);round(q,0xc8a18d,.55,1.285,.02,.40,.15,.40);round(q,0xf1d3b9,.55,1.37,.02,.43,.05,.43);ball(q,0xb69275,.55,1.43,.02,.10,.075,.10);for(const d of [-1,1])ball(q,0xe9d2b6,.55+d*.21,1.27,.02,.11,.06,.09);
  }else if(key==='fridge'){
   cushion(q,accent,0,.95,0,1.12,1.90,1.00);cushion(q,cream,0,1.47,.49,1.02,.78,.12);cushion(q,cream,0,.49,.49,1.02,.97,.12);
   for(const y of [1.43,.61])cushion(q,0xb4937c,-.36,y,.59,.09,.28,.075);
@@ -1272,15 +1282,15 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
  const scene=new T.Scene(),sun=new T.DirectionalLight(0xffe5b9,2.15);sun.position.set(-6,10,7);
  const hemi=new T.HemisphereLight(0xfff0d8,0x9aa9b7,1.65);
  scene.add(sun,hemi);const fill=new T.DirectionalLight(0xe0ecff,.64);fill.position.set(6,5,-7);scene.add(fill);
- const winter=kind==='snow',inside=kind==='home',rose=kind==='cherry',obstacles=[],spots=[],pets=[],effects=[],treeBulbs=[],treasureModels=new Map(),cropModels=[];
- let fishingProp=null,fishingState=null,treeGlow=null,treePool=null,treeLight=null,treeOn=false,lampShade=null,lampGlow=null,lampPool=null,lampOn=true,rippleRings=[],ripplesAt=-100,towerPet=null,towerPets={},towerPositions={},dishProps={},motions=new Map(),portalEffects=[];
- const hue=inside?0xe1c4ae:winter?0x9eb7dc:rose?0xf0bfcc:0x9fc9bf;
+ const winter=kind==='snow',inside=kind==='home',rose=kind==='cherry',interior=['home','cafe','shop','bakery'].includes(kind),obstacles=[],spots=[],pets=[],effects=[],treeBulbs=[],treasureModels=new Map(),cropModels=[];
+ let fishingProp=null,fishingState=null,treeGlow=null,treePool=null,treeLight=null,treeOn=false,lampShade=null,lampGlow=null,lampPool=null,lampOn=true,rippleRings=[],ripplesAt=-100,towerPet=null,towerPets={},towerPositions={},dishProps={},motions=new Map(),portalEffects=[],parkScene=null,beachScene=null;
+ const hue=interior?0xe1c4ae:kind==='beach'?0x9acbd0:kind==='park'?0xc3d9cf:winter?0x9eb7dc:rose?0xf0bfcc:0x9fc9bf;
  scene.background=new T.Color(hue);scene.fog=new T.FogExp2(hue,inside?.017:.026);
- scene.userData.sky=inside?['#eee1cf','#e4bdab']:winter?['#718bb6','#c2d6e8']:rose?['#efb9ce','#f9e3d5']:['#afd2c7','#e6e8c7'];
+ scene.userData.sky=interior?['#eee1cf','#e4bdab']:kind==='beach'?['#91cfde','#e5f2df']:kind==='park'?['#b6d5dd','#f6e9c9']:winter?['#718bb6','#c2d6e8']:rose?['#efb9ce','#f9e3d5']:['#afd2c7','#e6e8c7'];
  const spot=(id,label,x,z,h,range=1.35,verb='조사')=>{const o={id,label,x,z,h,range,verb};spots.push(o);return o};
  const obstacle=(x,z,r)=>obstacles.push({x,z,r});
  const animateObject=(id,obj,effect='hop')=>{obj.traverse(o=>o.userData.animated=true);motions.set(id,{obj,effect,x:obj.position.x,y:obj.position.y,rz:obj.rotation.z,at:-100});return obj;};
- const seats=inside?roomSeats(room):kind==='cafe'?cafeRestSlots:rose?{pergola:[{x:4.55,z:1.25,y:.56,yaw:0,exitX:4.55,exitZ:2.48,pose:'sit'}]}:{};
+ const seats=inside?roomSeats(room):kind==='cafe'?cafeRestSlots:expansionRestSlots[kind]|| (rose?{pergola:[{x:4.55,z:1.25,y:.56,yaw:0,exitX:4.55,exitZ:2.48,pose:'sit'}]}:{});
 
  if(inside){
   const at=room.layout,shown=key=>roomItemVisible(room,key);
@@ -1302,7 +1312,7 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
    const sign=group(scene,7.45,.08,4.50);cushion(sign,0xd7b99b,0,.55,0,.70,.20,.12);
   }else if(!preview){spot('expand-home','2층 집 확장',6.8,4.0,.65,2.05,'확장하기');}
   for(const key of Object.keys(kitchenNames))if(shown(key)){const loc=at[key];homeFurniture(scene,key,room[key],loc.x,loc.z);obstacle(loc.x,loc.z,ROOM_LAYOUT[key].r);
-   spot(key,kitchenNames[key][room[key]],loc.x,loc.z,key==='fridge'?1.9:key==='desk'?1.8:key==='coffee'?1.72:1.3,ROOM_LAYOUT[key].r+.72,{desk:'앉기',dining:'앉기',sink:'물 틀기',fridge:'열어 보기',coffee:'커피 만들기'}[key]);}
+   spot(key,kitchenNames[key][room[key]],loc.x,loc.z,key==='fridge'?1.9:key==='desk'?1.8:key==='coffee'?1.72:1.3,ROOM_LAYOUT[key].r+.72,{desk:'앉기',dining:'앉기',sink:'요리하기',fridge:'열어 보기',coffee:'커피 만들기'}[key]);}
   if(shown('rug'))roomRug(scene,at.rug.x,at.rug.z,4.8,6.1,room.rug);
   if(shown('sofa')){sofaSocial(scene,at.sofa.x,at.sofa.z,room.sofa);obstacle(at.sofa.x,at.sofa.z,1.37);spot('sofa','소파',at.sofa.x,at.sofa.z,1.56,2.02,'앉기');}
   if(shown('table')){const table1=roomCoffeeTable(scene,room.table);table1.position.x=at.table.x;table1.position.z=at.table.z;table1.scale.y=.62;
@@ -1358,6 +1368,12 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
   towerIds.forEach((id,i)=>{const pet=cats[i]||cats[0]||null;towerPets[id]=pet;if(pet)spots.find(s=>s.id===id).verb=pet.name+' 부르기';});
   towerPet=towerPets.tower||towerPets.tower2||null;
   scene.userData.lamp=lamp;
+ }else if(kind==='beach'||kind==='bakery'){
+  const h={T,group,box,ball,round,cone,cushion,bend,ring,star,table,runner,stainedWindow,roomPlant,obstacle,spot,JOBS};
+  if(kind==='beach')beachScene=buildBeach(scene,h);else buildBakery(scene,h);
+ }else if(kind==='park'){
+  parkScene=buildParkScene({T,scene,spot,obstacle,box,ball,round,ring,cone,group,bend,cushion,star,color});
+  for(const s of spots){if(s.id==='park-claw'){s.job='park';s.range=JOBS.park.range;}if(s.id==='park-balloon'){s.job='parkBalloon';s.range=JOBS.parkBalloon.range;}}
  }else if(['cafe','farm','lake','shop'].includes(kind)){
   const board=(x,z,tone)=>{const q=group(scene,x,0,z);round(q,0xa67f65,-.32,.67,0,.10,1.25,.10);round(q,0xa67f65,.32,.67,0,.10,1.25,.10);cushion(q,tone,0,1.08,0,1.05,.65,.12);star(q,0,1.16,.10,.26);return q;};
   const cup=(p,x,y,z,tone=0xf5e1cb)=>{const q=group(p,x,y,z);round(q,0xfff0dc,0,.026,0,.36,.05,.36);round(q,tone,0,.14,0,.24,.23,.24);round(q,0x9e6f55,0,.263,0,.197,.016,.197);const handle=ring(q,tone,.17,.145,0,.15,.15,.075);handle.rotation.y=0;return q;};
@@ -1730,7 +1746,7 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
  }
  function currentTowerPet(id){const assigned=towerPets[id];if(assigned?.onFloor&&!assigned.floorTravel)return assigned;return pets.find(p=>!p.isDog&&p.onFloor&&!p.floorTravel&&!p.towerPhase)||null;}
  function update(dt,night=false,viewer=null){
-  dt=Math.max(0,Math.min(4,dt));t+=dt;
+  dt=Math.max(0,Math.min(4,dt));t+=dt;parkScene?.update(dt,night,Date.now());beachScene?.update(Date.now());
   for(let i=0;i<portalEffects.length;i++){const o=portalEffects[i];if(i<2){o.scale.setScalar(1+.06*Math.sin(t*2.2+i));o.material.opacity=.70+.22*Math.sin(t*2.3+i);}else{o.position.y=(i===10?.33:.15)+.10*Math.sin(t*2.1+i*.7);if(i===10)o.rotation.y=t*.48;}}
   if(fishingProp){const ready=fishingState&&Date.now()>=fishingState.readyAt;fishingProp.rod.rotation.x=fishingState?Math.sin(t*(ready?8:1.8))*(ready?.075:.013):0;fishingProp.bob.position.y=-.21+(fishingState?Math.sin(t*(ready?8:2))*(ready?.07:.025):0);if(ready&&t-ripplesAt>1.65)ripplesAt=t;}
   for(const m of treasureModels.values()){if(m.s.collected)continue;m.q.position.y=m.base+.035*Math.sin(t*2.2+m.s.x);m.glimmer.rotation.y=t*.9;m.glimmer.scale.setScalar(.075+.035*(1+Math.sin(t*3+m.s.z)));}
@@ -1799,9 +1815,9 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
   rippleRings.forEach((r,i)=>{const u=t-ripplesAt-i*.25;r.visible=u>0&&u<1.6;if(r.visible){r.scale.set(.16+u*.7,.16+u*.5,1);r.material.opacity=.65*(1-u/1.6);}});
 
   for(const f of flakes)f.m.position.set(f.x+Math.sin(t*.7+f.h)*.55,(f.h+70-t*(winter?.8:.43)%7)%7,f.z+Math.cos(t*.55+f.h)*.35);
-  const level=night?(inside?.86:.54):1;sun.intensity=2.15*level;hemi.intensity=1.65*(night?.74:1);
+  const level=night?(interior?.86:.54):1;sun.intensity=2.15*level;hemi.intensity=1.65*(night?.74:1);
  }
- return {scene,spots,pets,obstacles,update,towerPet,towerPetFor:id=>currentTowerPet(id),useBowl,bowlReason,seats,pickSpot,setTreasureCollection,setLife,
+ return {scene,spots,pets,obstacles,update,rideAnchor:parkScene?.rideAnchor,rideSlots:parkScene?.rideSlots,rideExit:parkScene?.rideExit,towerPet,towerPetFor:id=>currentTowerPet(id),useBowl,bowlReason,seats,pickSpot,setTreasureCollection,setLife,
  celebrateTreasure(id){const m=treasureModels.get(id);if(m){spark(m.s.x,m.s.z,.65,0xf5cf79);m.s.collected=true;m.q.visible=false;}},
  focusPet(id){const p=pets.find(p=>p.id===id);if(p)p.focusUntil=t+8;},
  pet(id){const p=pets.find(p=>p.id===id);if(!p||!p.onFloor||p.floorTravel||p.care||p.bowlVisit)return false;p.petAt=t;p.nextWander=Math.max(p.nextWander,t+3);spark(p.px,p.pz,.6+p.elevation,0xefb3c8);return true;},

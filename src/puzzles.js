@@ -5,10 +5,29 @@ export const PUZZLE_INFO={
  snow:{title:'반짝반짝 선물 포장',desc:'같은 선물 두 개를 연결해요. 빈 칸이나 바깥 테두리로 두 번까지 꺾을 수 있어요. 8쌍을 포장하면 완료!',icon:'🎁'},
  forest:{title:'버섯 카드 짝맞추기',desc:'버섯 카드를 두 장씩 뒤집어 같은 그림 6쌍을 찾아요.',icon:'🍄'},
  cherry:{title:'꽃다발 디자인 퍼즐',desc:'주문받은 꽃 모양을 보고 아래 칸에 같은 꽃을 심어 주세요.',icon:'🌸'},
+ beach:{title:'바닷가 조개 짝맞추기',desc:'모래 속 바다 보물을 두 장씩 뒤집어 6쌍을 찾아요.',icon:'🐚'},
+ park:{title:'두근두근 인형 뽑기',desc:'목표 인형이 있는 칸을 골라요. 위에 있는 인형부터 꺼내 3개의 목표 인형을 찾으면 성공!',icon:'🧸'},
+ parkBalloon:{title:'알록달록 풍선 터뜨리기',desc:'위에 표시된 색 순서대로 풍선 5개를 터뜨려요. 시간 제한 없이 천천히 해도 돼요!',icon:'🎈'},
+ bakery:{title:'달콤한 케이크 주문',desc:'주문표에 맞춰 시트 두 장과 크림, 장식을 차례로 골라 케이크 2개를 완성해요.',icon:'🎂'},
  shop:{title:'알록달록 진열 정리',desc:'맨 위 상품을 같은 종류 위나 빈 선반에 옮겨, 종류별로 세 개씩 정리해요.',icon:'🛍️'}
 };
 export const CAFE_ICONS=['☕','🍓','🍪','🍰','🥐'],MUSHROOM_ICONS=['🍄','🌰','🌿','🍁','🫐','🌻'],FLOWER_ICONS=['🌷','🌼','🌸','🪻'],SHOP_ICONS=['🎀','👒','👟'];
 export const WRAP_ICONS=['🎀','🎄','⭐','❄️','💙'],WRAP_NAMES=['분홍 리본','초록 나무','노란 별','보라 눈꽃','파란 하트'];
+export const BEACH_ICONS=['🐚','🦪','🐌','🪸','⭐','🦀'],BEACH_NAMES=['소라','조개','고둥','산호','불가사리','아기 게'];
+export const CLAW_ICONS=['🧸','🐱','🐰','🐶','🐼','🐥'],CLAW_NAMES=['곰인형','고양이','토끼','강아지','판다','병아리'];
+export const BALLOON_ICONS=['🔴','🟡','🟢','🔵','🟣'],BALLOON_NAMES=['빨간 풍선','노란 풍선','초록 풍선','파란 풍선','보라 풍선'];
+export const CAKE_STEPS=['아랫 시트','윗 시트','프로스팅','장식'];
+export const CAKE_ICONS=[['🍦','🍫','🍓'],['🍦','🍫','🍓'],['🤍','💗','🤎'],['🍒','🫐','🍪']];
+export const CAKE_NAMES=[['바닐라','초콜릿','딸기'],['바닐라','초콜릿','딸기'],['생크림','딸기 크림','초코 크림'],['체리','블루베리','쿠키']];
+function clawRounds(rand){
+ return shuffle([0,1,2,3,4,5],rand).slice(0,3).map((target,round)=>{
+  const others=[0,1,2,3,4,5].filter(v=>v!==target);
+  const stacks=Array.from({length:3},()=>Array.from({length:3},()=>others[pick(others.length,rand)]));
+  stacks[pick(3,rand)][2-round]=target;return {stacks,target};
+ });
+}
+function balloonBoard(rand){const order=shuffle([0,1,2,3,4],rand);return {order,board:shuffle([...order,...Array.from({length:4},()=>pick(5,rand))],rand)};}
+function cakeOrders(rand){const a=CAKE_ICONS.map(opts=>pick(opts.length,rand));const b=CAKE_ICONS.map(opts=>pick(opts.length,rand));if(a.every((v,i)=>v===b[i]))b[3]=(b[3]+1)%CAKE_ICONS[3].length;return [a,b];}
 const GIFT_COUNT=5;
 
 // v0.55: visible gift links; empty spaces and the outside rim are traversable.
@@ -82,7 +101,10 @@ export function puzzleStart(area,rand=Math.random,legacySnow=false){
   return {kind:area,mode:'wrap',orders,options,wrapped:0,moves:0};
  }
  if(area==='snow'){const rows=layouts[pick(layouts.length,rand)];return {kind:area,board:Array(16).fill(-1),pieces:piecesFor(rows).map(x=>rotatePiece(x,pick(4,rand))),placed:[],moves:0};}
- if(area==='forest')return {kind:area,board:shuffle([0,0,1,1,2,2,3,3,4,4,5,5],rand),matched:[],open:[],moves:0};
+ if(area==='park'){const rounds=clawRounds(rand);return {kind:area,rounds,round:0,stacks:clone(rounds[0].stacks),target:rounds[0].target,last:-1,moves:0};}
+ if(area==='parkBalloon'){const data=balloonBoard(rand);return {kind:area,...data,popped:0,moves:0,last:-1};}
+ if(area==='bakery')return {kind:area,orders:cakeOrders(rand),cake:0,parts:[],moves:0};
+ if(area==='forest'||area==='beach')return {kind:area,board:shuffle([0,0,1,1,2,2,3,3,4,4,5,5],rand),matched:[],open:[],moves:0};
  if(area==='cherry'){const seed=Array.from({length:9},()=>pick(4,rand));return {kind:area,target:seed,board:Array(9).fill(-1),moves:0};}
  if(area==='shop'){const sets=[[[0,1,2],[1,2,0],[2,0,1],[],[]],[[1,0,1],[2,0,2],[0,1,2],[],[]],[[0,2,0],[1,2,1],[2,0,1],[],[]]];const map=shuffle([0,1,2],rand);return {kind:area,stacks:sets[pick(sets.length,rand)].map(s=>s.map(x=>map[x])),moves:0};}
  fail('알 수 없는 미니게임이에요.');
@@ -101,13 +123,30 @@ export function safePuzzle(v,area){if(!v||v.kind!==area||!int(v.moves,0,5000))re
   return clone(v);
  }
  if(area==='snow'&&arr(v.board,16,-1,4)&&Array.isArray(v.pieces)&&v.pieces.length===5&&v.pieces.every(p=>Array.isArray(p)&&p.length>=2&&p.length<=5&&p.every(c=>arr(c,2,0,3)))&&Array.isArray(v.placed)&&v.placed.every(x=>int(x,0,4)))return clone(v);
- if(area==='forest'&&arr(v.board,12,0,5)&&Array.isArray(v.matched)&&v.matched.every(x=>int(x,0,11))&&Array.isArray(v.open)&&v.open.length<=2&&v.open.every(x=>int(x,0,11)))return clone(v);
+ if(area==='park'){
+  const roundOK=q=>q&&int(q.target,0,5)&&Array.isArray(q.stacks)&&q.stacks.length===3&&q.stacks.every(s=>arr(s,3,0,5))&&q.stacks.flat().filter(x=>x===q.target).length===1;
+  if(!int(v.round,0,3)||!Array.isArray(v.rounds)||v.rounds.length!==3||!v.rounds.every(roundOK)||!int(v.last,-1,5)||v.moves<v.round)return null;
+  const q=v.rounds[Math.min(v.round,2)];
+  if(v.target!==q.target||!Array.isArray(v.stacks)||v.stacks.length!==3||!v.stacks.every((s,i)=>Array.isArray(s)&&s.length<=3&&s.every((x,j)=>x===q.stacks[i][j])))return null;
+  if(v.stacks.flat().filter(x=>x===q.target).length!==(v.round===3?0:1))return null;
+  return clone(v);
+ }
+ if(area==='parkBalloon'){
+  if(!arr(v.board,9,-1,4)||!arr(v.order,5,0,4)||new Set(v.order).size!==5||!int(v.popped,0,5)||v.board.filter(x=>x<0).length!==v.popped||v.moves<v.popped||!int(v.last,-1,8))return null;
+  if(!v.order.slice(v.popped).every(x=>v.board.includes(x)))return null;return clone(v);
+ }
+ if(area==='bakery'){
+  const recipe=q=>Array.isArray(q)&&q.length===4&&q.every((x,i)=>int(x,0,CAKE_ICONS[i].length-1));
+  if(!Array.isArray(v.orders)||v.orders.length!==2||!v.orders.every(recipe)||!int(v.cake,0,2)||!Array.isArray(v.parts)||v.parts.length>3||v.moves<4*v.cake+v.parts.length)return null;
+  if(v.cake===2?v.parts.length!==0:!v.parts.every((x,i)=>x===v.orders[v.cake][i]))return null;return clone(v);
+ }
+ if((area==='forest'||area==='beach')&&arr(v.board,12,0,5)&&Array.isArray(v.matched)&&v.matched.every(x=>int(x,0,11))&&Array.isArray(v.open)&&v.open.length<=2&&v.open.every(x=>int(x,0,11)))return clone(v);
  if(area==='cherry'&&arr(v.target,9,0,3)&&arr(v.board,9,-1,3))return clone(v);
  if(area==='shop'&&Array.isArray(v.stacks)&&v.stacks.length===5&&v.stacks.every(x=>Array.isArray(x)&&x.length<=3&&x.every(y=>int(y,0,2)))&&v.stacks.flat().length===9)return clone(v);
  return null;
 }
-export function puzzleProgress(p){if(p.kind==='cafe')return [Math.min(15,p.cleared),15];if(p.kind==='snow'&&p.mode==='link')return [p.board.filter(x=>x<0).length/2,GIFT_PAIRS];if(p.kind==='snow')return p.mode==='wrap'?[p.wrapped,GIFT_COUNT]:[p.board.filter(x=>x>=0).length,16];if(p.kind==='forest')return [p.matched.length/2,6];if(p.kind==='cherry')return [p.board.filter((x,i)=>x===p.target[i]).length,9];return [p.stacks.filter(s=>s.length===3&&s.every(x=>x===s[0])).length,3];}
-export function puzzleStars(p){if(p.kind==='snow'&&p.mode==='link')return p.moves<=10?3:p.moves<=15?2:1;if(p.kind==='snow'&&p.mode==='wrap')return p.moves<=7?3:p.moves<=11?2:1;const limits={cafe:[6,10],snow:[5,8],forest:[8,13],cherry:[9,13],shop:[10,17]},[a,b]=limits[p.kind];return p.moves<=a?3:p.moves<=b?2:1;}
+export function puzzleProgress(p){if(p.kind==='cafe')return [Math.min(15,p.cleared),15];if(p.kind==='snow'&&p.mode==='link')return [p.board.filter(x=>x<0).length/2,GIFT_PAIRS];if(p.kind==='snow')return p.mode==='wrap'?[p.wrapped,GIFT_COUNT]:[p.board.filter(x=>x>=0).length,16];if(p.kind==='forest'||p.kind==='beach')return [p.matched.length/2,6];if(p.kind==='park')return [p.round,3];if(p.kind==='parkBalloon')return [p.popped,5];if(p.kind==='bakery')return [4*p.cake+p.parts.length,8];if(p.kind==='cherry')return [p.board.filter((x,i)=>x===p.target[i]).length,9];return [p.stacks.filter(s=>s.length===3&&s.every(x=>x===s[0])).length,3];}
+export function puzzleStars(p){if(p.kind==='snow'&&p.mode==='link')return p.moves<=10?3:p.moves<=15?2:1;if(p.kind==='snow'&&p.mode==='wrap')return p.moves<=7?3:p.moves<=11?2:1;const limits={cafe:[6,10],snow:[5,8],forest:[8,13],beach:[8,13],park:[7,11],parkBalloon:[6,10],bakery:[10,14],cherry:[9,13],shop:[10,17]},[a,b]=limits[p.kind];return p.moves<=a?3:p.moves<=b?2:1;}
 export function puzzleMove(input,cmd,rand=Math.random){
  const p=clone(input),{kind}=p;let message='',changed=true;
  if(kind==='cafe'){
@@ -130,7 +169,22 @@ export function puzzleMove(input,cmd,rand=Math.random){
  }else if(kind==='snow'){
   if(cmd.op==='undo'){const i=cmd.piece;if(!int(i,0,4)||!p.placed.includes(i))fail('놓인 선물 조각을 골라 주세요.');p.board=p.board.map(v=>v===i?-1:v);p.placed=p.placed.filter(v=>v!==i);p.moves++;message='조각을 다시 꺼냈어요.';}
   else {const {piece,rot,x,y}=cmd;if(!int(piece,0,4)||!int(rot,0,3)||!int(x,0,3)||!int(y,0,3)||p.placed.includes(piece))fail('아직 놓지 않은 조각을 선택해 주세요.');const cells=rotatePiece(p.pieces[piece],rot).map(([a,b])=>[x+a,y+b]);if(cells.some(([a,b])=>a>3||b>3||p.board[b*4+a]>=0))fail('빈 공간에 맞춰서 조각을 놓아 주세요.');cells.forEach(([a,b])=>p.board[b*4+a]=piece);p.placed.push(piece);p.moves++;message='선물을 포장했어요!';}
- }else if(kind==='forest'){
+ }else if(kind==='park'){
+  const {column}=cmd;if(p.round>=3||!int(column,0,2)||!p.stacks[column].length)fail('인형이 있는 칸을 골라 주세요.');
+  const grabbed=p.stacks[column].pop();p.last=grabbed;p.moves++;
+  if(grabbed===p.target){p.round++;message=CLAW_NAMES[grabbed]+' 뽑기 성공! ✨';if(p.round<3){const q=p.rounds[p.round];p.stacks=clone(q.stacks);p.target=q.target;}}
+  else message=CLAW_NAMES[grabbed]+'를 꺼냈어요. 목표 인형까지 조금 더!';
+ }else if(kind==='parkBalloon'){
+  const {index}=cmd;if(p.popped>=5||!int(index,0,8)||p.board[index]<0)fail('아직 터지지 않은 풍선을 골라 주세요.');
+  p.moves++;p.last=-1;
+  if(p.board[index]===p.order[p.popped]){p.board[index]=-1;p.popped++;p.last=index;message='팡! 풍선을 터뜨렸어요! 🎈';}
+  else message='순서표에서 다음 색을 확인해 봐요.';
+ }else if(kind==='bakery'){
+  const {choice}=cmd;if(p.cake>=2||!int(choice,0,CAKE_ICONS[p.parts.length].length-1))fail('재료를 골라 주세요.');
+  p.moves++;
+  if(choice!==p.orders[p.cake][p.parts.length])message='주문표에 맞는 재료를 다시 골라 봐요.';
+  else {p.parts.push(choice);message='케이크가 예쁘게 쌓였어요!';if(p.parts.length===4){p.cake++;p.parts=[];message='주문 케이크 완성! 🎂';}}
+ }else if(kind==='forest'||kind==='beach'){
   const i=cmd.index;if(!int(i,0,11)||p.matched.includes(i))fail('뒤집히지 않은 카드를 골라 주세요.');if(p.open.length===2)p.open=[];if(p.open.includes(i))fail('다른 카드를 골라 주세요.');p.open.push(i);
   if(p.open.length===2){p.moves++;if(p.board[p.open[0]]===p.board[p.open[1]]){p.matched.push(...p.open);message='짝을 찾았어요! ✨';p.open=[];}else message='다른 그림이에요. 다음 카드에서 다시 도전해요.';}
  }else if(kind==='cherry'){
