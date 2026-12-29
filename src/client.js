@@ -5,7 +5,7 @@ import {safeCollected} from './treasure.js';
 import {AREAS,AREA_INFO,JOBS,CROPS,FISH,SHELLS,shellCount,FISH_REEL,reelPhase,SHOP,SHOP_CATEGORIES,shopCategory,LOOK_SHOP_KEYS,saleItems,safeLife,owns,shopItem,actLife,FARM_EXPANSION_PRICE,HOME_EXPANSION_PRICE,JOB_DURATION,dailyTasks,dailyOffers,itemPrice,skillLevel,skillNames,villageWeather,lifeDay,jobPay} from './life.js';
 import {T,makeSocialWorld,placeNames} from './world.js';
 import {avatar,safeLook,hairNames,hairColors,clothesColors,bottomColors,defaultLook,outfitNames,hatNames,expressionNames,hairChoices,maleHairNames,shoeNames,shoeColors,shoeColorNames,accessoryNames,glassesNames} from './avatar.js';
-import {safeRoom,roomKey,rugColors,bedColors,decorNames,rugNames,bedNames,towerNames,tower2Names,bowlNames,plantNames,treeNames,wallColors,floorColors,wallNames,floorNames,petNames,petTypes,sofaColors,sofaNames,tableNames,extraNames,gardenNames,ROOM_LAYOUT,defaultLayout,roomLayoutKeys,availableRoomLayoutKeys,hideRoomItem,restoreRoomItem,moveRoomItem,validateRoomLayout,sinkSidePosition,obstacleBlocks,restSlots,kitchenNames,roomFloor,homeBase,homeFloor,homeOwner,STAIRS} from './decor.js';
+import {safeRoom,roomKey,rugColors,bedColors,decorNames,rugNames,bedNames,towerNames,tower2Names,bowlNames,plantNames,treeNames,wallColors,floorColors,wallNames,floorNames,petNames,petTypes,sofaColors,sofaNames,tableNames,extraNames,gardenNames,ROOM_LAYOUT,defaultLayout,roomLayoutKeys,availableRoomLayoutKeys,hideRoomItem,restoreRoomItem,moveRoomItem,validateRoomLayout,obstacleBlocks,restSlots,kitchenNames,roomFloor,homeBase,homeFloor,homeOwner,STAIRS} from './decor.js';
 import {softwareRenderer} from './soft3d.js';
 import {petModel} from './pet-cat.js';
 (()=>{
@@ -534,10 +534,6 @@ function roomPanel(initialTab=0,floor=homeBase(place)===ownHome()?homeFloor(plac
   const arrows=document.createElement('div');arrows.className='layout-arrows';fields.append(arrows);
   const step=layoutFine?.1:.5;
   for(const [label,dx,dz] of [['←',-step,0],['↑',0,-step],['↓',0,step],['→',step,0]]){const e=button(arrows,label,()=>{const a=draft.layout[layoutSelected];moveTo(a.x+dx,a.z+dz);});e.disabled=selectedHidden;}
-  if(['fridge','coffee'].includes(layoutSelected)&&keys.includes('sink')){
-   const beside=safeText(fields,'div','','layout-kitchen-snap');
-   for(const [label,side] of [['싱크대 왼쪽에 붙이기',-1],['싱크대 오른쪽에 붙이기',1]])button(beside,label,()=>{const to=sinkSidePosition(draft,layoutSelected,side);if(to)moveTo(to.x,to.z);},'full');
-  }
   const actions=safeText(fields,'div','','layout-storage-actions');
   if(selectedHidden)button(actions,'선택한 가구 다시 놓기',()=>{const restored=restoreRoomItem(draft,layoutSelected);if(!restored){toast('빈 곳을 먼저 만들어 주세요.');return;}Object.assign(draft,restored);previewDecor();layoutEditor();},'full primary');
   else button(actions,'선택한 가구 없애기',()=>{draft.hiddenFurniture=hideRoomItem(draft,layoutSelected);previewDecor();layoutEditor();},'full');

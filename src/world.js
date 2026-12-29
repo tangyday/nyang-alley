@@ -1309,7 +1309,6 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
   for(const x of [-4.4,3.7]){bend(scene,0xb18070,[x-1.49,3.02,-6.47],[x+1.49,3.02,-6.47],.052);for(const d of [-1,1])for(let j=0;j<4;j++)cushion(scene,0xc49baf,x+d*(.91+j*.12),2.20,-6.40,.19,1.60,.17);}
   if(room.expanded){
    homeStaircase(scene,floor);spot('stairs',floor===1?'2층 계단':'1층 계단',STAIRS.x,STAIRS.z,STAIRS.h,STAIRS.range,floor===1?'올라가기':'내려가기');
-   const sign=group(scene,7.45,.08,4.50);cushion(sign,0xd7b99b,0,.55,0,.70,.20,.12);
   }else if(!preview){spot('expand-home','2층 집 확장',6.8,4.0,.65,2.05,'확장하기');}
   for(const key of Object.keys(kitchenNames))if(shown(key)){const loc=at[key];homeFurniture(scene,key,room[key],loc.x,loc.z);obstacles.push(roomObstacle(key,loc,room));
    spot(key,kitchenNames[key][room[key]],loc.x,loc.z,key==='fridge'?1.9:key==='desk'?1.8:key==='coffee'?1.72:1.3,ROOM_LAYOUT[key].r+.72,{desk:'앉기',dining:'앉기',sink:'요리하기',fridge:'열어 보기',coffee:'커피 만들기'}[key]);}

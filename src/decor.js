@@ -93,11 +93,6 @@ function layoutOverlap(a,b,strict=false){
  const rect=a.box?a:b,circ=a.box?b:a;
  return rectDistance(rect,circ.x,circ.z)<circ.r+gap;
 }
-export function sinkSidePosition(room,key,side){
- if(!['fridge','coffee'].includes(key)||![-1,1].includes(side)||!roomItemVisible(room,'sink'))return null;
- const sink=room.layout.sink,box=roomFootprint(key,room),sb=roomFootprint('sink',room),gap=.04;
- return {x:Math.round((side<0?sink.x+sb[0]-box[1]-gap:sink.x+sb[1]-box[0]+gap)*100)/100,z:sink.z};
-}
 export const defaultLayout=()=>Object.fromEntries(Object.entries(ROOM_LAYOUT).map(([k,{x,z}])=>[k,{x,z}]));
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 export function layoutBounds(key){const o=ROOM_LAYOUT[key];if(!o)return null;
@@ -112,7 +107,12 @@ export function validateRoomLayout(layout,room,strictKey=null){
  for(const [k,o] of Object.entries(ROOM_LAYOUT)){const p=layout[k],b=layoutBounds(k);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z)||p.x<b.minX-.01||p.x>b.maxX+.01||p.z<b.minZ-.01||p.z>b.maxZ+.01)return false;}
  for(let i=0;i<keys.length;i++){const a=keys[i],p=layout[a],r=ROOM_LAYOUT[a].r;
   if(layoutPointBlocked(ob(a),0,3.55,.54,a===strictKey)||layoutPointBlocked(ob(a),1.15,3.85,.52,a===strictKey)||layoutPointBlocked(ob(a),-1.55,4.62,.64,a===strictKey))return false;
-  for(let j=i+1;j<keys.length;j++){const k=keys[j],q=layout[k];if(layoutOverlap(ob(a),ob(k),a===strictKey||k===strictKey))return false;}
+  for(let j=i+1;j<keys.length;j++){const k=keys[j],q=layout[k];
+   // Both dishes have a .59-unit diameter. Allow a true side-by-side .60
+   // spacing while preserving the per-dish pet approach checks below.
+   if((a==='foodBowl'&&k==='waterBowl')||(a==='waterBowl'&&k==='foodBowl')){if(Math.hypot(p.x-q.x,p.z-q.z)<.60-1e-6)return false;continue;}
+   if(layoutOverlap(ob(a),ob(k),a===strictKey||k===strictKey))return false;
+  }
  }
  // Check each seat exit and the tower approach against every other obstacle.
  for(const [k,offsets] of [['sofa',[[-.70,1.59],[.70,1.59]]],['bed',[[-.62,1.78],[.62,1.78]]],['tower',[[.35,1.16]]],['tower2',[[.35,1.16]]],['desk',[[0,1.35]]],['dining',[[-1.20,.95],[1.20,.95]]]]){
