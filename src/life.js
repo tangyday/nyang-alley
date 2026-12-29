@@ -12,7 +12,7 @@ export const AREA_INFO={
  farm:{name:'햇살 농장',icon:'🍓',desc:'씨앗 심기·열매 수확·판매',tip:'밭에 씨앗을 심고 자란 열매를 수확해요.'},
  lake:{name:'물빛 낚시터',icon:'🎣',desc:'낚시하고 물고기 판매',tip:'낚시터에서 입질을 기다리고 물고기를 낚아요.'},
  shop:{name:'냥냥 아이템샵',icon:'🛍️',desc:'옷과 가구 쇼핑·진열 정리',tip:'진열대를 구경하고 코인으로 아이템을 사요.'},
- beach:{name:'파도빛 바닷가',icon:'🐚',desc:'자유 조개 줍기·조개 찾기 미니게임',tip:'모래사장에서 조개를 줍고 조개 교환소에서 특별한 가구를 받아요.'},
+ beach:{name:'파도빛 바닷가',icon:'🐚',desc:'아기 게 조개 배달·조개 찾기',tip:'아기 게를 도와 조개를 모아 특별한 가구로 교환해요.'},
  park:{name:'냥냥 놀이공원',icon:'🎡',desc:'대관람차·회전목마·미니게임',tip:'대관람차와 회전목마를 타거나 인형 뽑기와 풍선 놀이를 즐겨요.'},
  bakery:{name:'달콤한 베이커리',icon:'🍰',desc:'케이크 꾸미기·요리·판매',tip:'케이크 주문을 만들고 수확한 재료로 요리도 해 봐요.'}
 };
@@ -23,6 +23,7 @@ export const JOBS={
  cafe:{title:'카페 아르바이트',icon:'☕',x:0,z:-3.65,range:2.0,pay:30,steps:[['음료 만들기',['아메리카노','카페라테','딸기라테']],['컵 고르기',['분홍 컵','초록 컵','크림 컵']],['디저트 담기',['쿠키','케이크','크루아상']]]},
  shop:{title:'진열 정리',icon:'🛍️',x:0,z:-3.6,range:2.0,pay:24,steps:[['모자 진열',['비니','베레모','벚꽃핀']],['가구 진열',['소파','탁자','책장']],['화분 진열',['꽃 화분','버섯 화분','딸기 화분']]]},
  beach:{title:'조개 찾기',icon:'🐚',x:2.5,z:-2.8,range:1.7,pay:24},
+ beachCrab:{area:'beach',title:'아기 게의 조개 배달',icon:'🦀',x:-3.1,z:0,range:1.7,pay:22,bonusOnly:true},
  park:{title:'인형 뽑기',icon:'🧸',x:-3.6,z:-1.5,range:1.85,pay:28},
  parkBalloon:{area:'park',title:'풍선 터뜨리기',icon:'🎈',x:3.6,z:-1.5,range:1.85,pay:26},
  bakery:{title:'케이크 꾸미기',icon:'🍰',x:0,z:-3.65,range:2,pay:30}
@@ -123,7 +124,7 @@ function legacyIds(ids){return SHOP.filter(item=>item.legacy&&legacyUnlocked(REW
 export const lifeDay=(now=Date.now())=>new Date(now+9*3600000).toISOString().slice(0,10);
 const dayIndex=day=>Math.floor(Date.parse(day+'T00:00:00Z')/86400000);
 export function dailyTasks(day=lifeDay()){
- const d=dayIndex(day),jobs=Object.keys(JOBS).filter(id=>day>='2026-12-30'||JOBS[id].steps),job=jobs[((d%jobs.length)+jobs.length)%jobs.length],area=JOBS[job].area||job;
+ const d=dayIndex(day),jobs=Object.keys(JOBS).filter(id=>!JOBS[id].bonusOnly&&(day>='2026-12-30'||JOBS[id].steps)),job=jobs[((d%jobs.length)+jobs.length)%jobs.length],area=JOBS[job].area||job;
  const residents=['코코','나나','모모','루루','별이'];
  return [
   {id:'job',area,job,icon:JOBS[job].icon,resident:residents[d%5],label:AREA_INFO[area].name+'에서 '+JOBS[job].title+' '+(1+d%2)+'회',target:1+d%2,reward:35+10*(d%2)},
@@ -180,7 +181,7 @@ export function actLife(input,ids,action,d={},now=Date.now(),rand=Math.random){
  const add=(type,area)=>{const q=dailyTasks(s.daily.day).find(q=>q.id===type&&(q.job||q.area)===area);if(q)s.daily.progress[q.id]=Math.min(q.target,s.daily.progress[q.id]+1);};
  const xp=key=>{s.skills[key]=Math.min(99999,s.skills[key]+1);};
  const addShell=()=>{const v=rand(),item=SHELLS[v<.58?0:v<.88?1:2];if(s.shells[item.id]>=999)return null;s.shells[item.id]++;s.shellCollection[item.id]=Math.min(99999,s.shellCollection[item.id]+1);return item;};
- const finish=(j,area,n=1)=>{s.job=null;s.jobAt=now;const key=area==='cafe'?'cafe':'work',bonus=area==='cafe'&&d.friendShift===true?8:0;stars=n;s.jobStars[area]=Math.max(s.jobStars[area],n);credit(jobPay(j,s.skills[key],s.daily.day)+bonus+([0,0,5,10][n]||0));xp(key);add('job',area);message='일을 마쳤어요! '+('★'.repeat(n))+' +'+earned+' 코인'+(bonus?' · 친구와 함께 일하기 보너스!':'');if(area==='beach'){const a=addShell(),b=addShell(),count=Number(!!a)+Number(!!b);if(count)message+=' · 조개 '+count+'개!';}};
+ const finish=(j,area,n=1)=>{s.job=null;s.jobAt=now;const key=area==='cafe'?'cafe':'work',bonus=area==='cafe'&&d.friendShift===true?8:0;stars=n;s.jobStars[area]=Math.max(s.jobStars[area],n);credit(jobPay(j,s.skills[key],s.daily.day)+bonus+([0,0,5,10][n]||0));xp(key);add('job',area);message='일을 마쳤어요! '+('★'.repeat(n))+' +'+earned+' 코인'+(bonus?' · 친구와 함께 일하기 보너스!':'');if(area==='beach'||area==='beachCrab'){let count=0;for(let i=0;i<(area==='beachCrab'?3:2);i++)count+=Number(!!addShell());if(count)message+=' · 조개 '+count+'개!';}};
  const collect=(id,n)=>{s.collection[id]=Math.min(99999,s.collection[id]+n);};
  if(action==='job-start'){
   const j=JOBS[d.area];if(!j)error('일거리를 확인해 주세요.');if(now-s.jobAt<1800)error('잠깐 쉬었다 다시 해 주세요.',429);

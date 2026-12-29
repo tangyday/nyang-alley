@@ -5,6 +5,7 @@ export const PUZZLE_INFO={
  snow:{title:'반짝반짝 선물 포장',desc:'같은 선물 두 개를 연결해요. 빈 칸이나 바깥 테두리로 두 번까지 꺾을 수 있어요. 8쌍을 포장하면 완료!',icon:'🎁'},
  forest:{title:'버섯 카드 짝맞추기',desc:'버섯 카드를 두 장씩 뒤집어 같은 그림 6쌍을 찾아요.',icon:'🍄'},
  cherry:{title:'꽃다발 디자인 퍼즐',desc:'주문받은 꽃 모양을 보고 아래 칸에 같은 꽃을 심어 주세요.',icon:'🌸'},
+ beachCrab:{title:'아기 게의 조개 배달',desc:'아기 게 옆에 반짝이는 칸을 눌러 이동해요. 돌을 피해 조개 3개를 모은 뒤 바구니까지 도착하면 성공! 시간 제한은 없어요.',icon:'🦀'},
  beach:{title:'바닷가 조개 찾기',desc:'위에 표시된 보물과 똑같은 그림을 모래사장에서 한 번 눌러요. 5개를 찾으면 조개 2개와 코인을 얻어요!',icon:'🐚'},
  park:{title:'두근두근 인형 뽑기',desc:'목표 인형이 있는 칸을 골라요. 위에 있는 인형부터 꺼내 3개의 목표 인형을 찾으면 성공!',icon:'🧸'},
  parkBalloon:{title:'알록달록 풍선 터뜨리기',desc:'위에 표시된 색 순서대로 풍선 5개를 터뜨려요. 시간 제한 없이 천천히 해도 돼요!',icon:'🎈'},
@@ -28,6 +29,27 @@ export function switchBeachMode(p,legacy,rand=Math.random){
  if(legacy){const n=Math.min(5,prev),types=[...new Set(q.board)].slice(0,n);q.matched=q.board.flatMap((v,i)=>types.includes(v)?[i]:[]);q.moves=Math.max(p.moves,n);}
  else{q.found=Math.min(4,prev);q.target=q.order[q.found];q.board=beachBoard(q.target,rand);q.moves=Math.max(p.moves,q.found);}
  return q;
+}
+// A tiny route puzzle: explore the 4×4 shore, collect all three shells, deliver to the basket.
+export const CRAB_SHELL_COUNT=3;
+export function crabNeighbors(i){return [i%4>0?i-1:-1,i%4<3?i+1:-1,i>=4?i-4:-1,i<12?i+4:-1].filter(x=>x>=0);}
+const crabMask=(p,i,m)=>{const n=p.shells.indexOf(i);return n<0?m:m|(1<<n);};
+const crabCount=m=>Number(!!(m&1))+Number(!!(m&2))+Number(!!(m&4));
+export function crabRoute(p,from=p.crab,mask=p.mask){
+ const q=[{i:from,m:mask,path:[]}],seen=new Set([from+':'+mask]);
+ for(let k=0;k<q.length;k++){const u=q[k];if(u.i===p.basket&&u.m===7)return u.path;
+  for(const i of crabNeighbors(u.i)){if(p.rocks.includes(i))continue;const m=crabMask(p,i,u.m),key=i+':'+m;if(seen.has(key))continue;seen.add(key);q.push({i,m,path:[...u.path,i]});}
+ }return null;
+}
+function crabBoard(rand){
+ for(let tries=0;tries<80;tries++){
+  const corners=[0,3,12,15],start=corners[pick(4,rand)],basket=15-start;
+  const free=shuffle(Array.from({length:16},(_,i)=>i).filter(i=>i!==start&&i!==basket),rand);
+  const p={kind:'beachCrab',start,crab:start,basket,rocks:free.slice(0,3),shells:free.slice(3,6),mask:0,moves:0};
+  const route=crabRoute(p);if(route&&route.length>=7&&route.length<=15)return {...p,best:route.length};
+ }
+ const p={kind:'beachCrab',start:12,crab:12,basket:3,rocks:[5,6,10],shells:[8,1,14],mask:0,moves:0};
+ return {...p,best:crabRoute(p).length};
 }
 function clawRounds(rand){
  return shuffle([0,1,2,3,4,5],rand).slice(0,3).map((target,round)=>{
@@ -114,6 +136,7 @@ export function puzzleStart(area,rand=Math.random,legacySnow=false,legacyBeach=f
  if(area==='park'){const rounds=clawRounds(rand);return {kind:area,rounds,round:0,stacks:clone(rounds[0].stacks),target:rounds[0].target,last:-1,moves:0};}
  if(area==='parkBalloon'){const data=balloonBoard(rand);return {kind:area,...data,popped:0,moves:0,last:-1};}
  if(area==='bakery')return {kind:area,orders:cakeOrders(rand),cake:0,parts:[],moves:0};
+ if(area==='beachCrab')return crabBoard(rand);
  if(area==='beach'&&!legacyBeach)return beachHunt(rand);
  if(area==='forest'||area==='beach')return {kind:area,board:shuffle([0,0,1,1,2,2,3,3,4,4,5,5],rand),matched:[],open:[],moves:0};
  if(area==='cherry'){const seed=Array.from({length:9},()=>pick(4,rand));return {kind:area,target:seed,board:Array(9).fill(-1),moves:0};}
@@ -151,6 +174,11 @@ export function safePuzzle(v,area){if(!v||v.kind!==area||!int(v.moves,0,5000))re
   if(!Array.isArray(v.orders)||v.orders.length!==2||!v.orders.every(recipe)||!int(v.cake,0,2)||!Array.isArray(v.parts)||v.parts.length>3||v.moves<4*v.cake+v.parts.length)return null;
   if(v.cake===2?v.parts.length!==0:!v.parts.every((x,i)=>x===v.orders[v.cake][i]))return null;return clone(v);
  }
+ if(area==='beachCrab'){
+  if(![0,3,12,15].includes(v.start)||v.basket!==15-v.start||!int(v.crab,0,15)||!arr(v.rocks,3,0,15)||!arr(v.shells,3,0,15)||new Set([v.start,v.basket,...v.rocks,...v.shells]).size!==8||v.rocks.includes(v.crab)||!int(v.mask,0,7)||v.moves<crabCount(v.mask)||!int(v.best,7,15))return null;
+  const shell=v.shells.indexOf(v.crab);if(shell>=0&&!(v.mask&(1<<shell)))return null;
+  return clone(v);
+ }
  if(area==='beach'&&v.mode==='hunt'){
   if(!arr(v.order,5,0,5)||new Set(v.order).size!==5||!int(v.found,0,5)||v.moves<v.found||v.target!==v.order[Math.min(v.found,4)]||!arr(v.board,9,0,5)||v.board.filter(x=>x===v.target).length!==1||!int(v.lastMiss,-1,8))return null;
   return {...clone(v),matched:[],open:[]};
@@ -160,8 +188,8 @@ export function safePuzzle(v,area){if(!v||v.kind!==area||!int(v.moves,0,5000))re
  if(area==='shop'&&Array.isArray(v.stacks)&&v.stacks.length===5&&v.stacks.every(x=>Array.isArray(x)&&x.length<=3&&x.every(y=>int(y,0,2)))&&v.stacks.flat().length===9)return clone(v);
  return null;
 }
-export function puzzleProgress(p){if(p.kind==='cafe')return [Math.min(15,p.cleared),15];if(p.kind==='snow'&&p.mode==='link')return [p.board.filter(x=>x<0).length/2,GIFT_PAIRS];if(p.kind==='snow')return p.mode==='wrap'?[p.wrapped,GIFT_COUNT]:[p.board.filter(x=>x>=0).length,16];if(p.kind==='beach'&&p.mode==='hunt')return [p.found,5];if(p.kind==='forest'||p.kind==='beach')return [p.matched.length/2,6];if(p.kind==='park')return [p.round,3];if(p.kind==='parkBalloon')return [p.popped,5];if(p.kind==='bakery')return [4*p.cake+p.parts.length,8];if(p.kind==='cherry')return [p.board.filter((x,i)=>x===p.target[i]).length,9];return [p.stacks.filter(s=>s.length===3&&s.every(x=>x===s[0])).length,3];}
-export function puzzleStars(p){if(p.kind==='beach'&&p.mode==='hunt')return p.moves<=7?3:p.moves<=12?2:1;if(p.kind==='snow'&&p.mode==='link')return p.moves<=10?3:p.moves<=15?2:1;if(p.kind==='snow'&&p.mode==='wrap')return p.moves<=7?3:p.moves<=11?2:1;const limits={cafe:[6,10],snow:[5,8],forest:[8,13],beach:[8,13],park:[7,11],parkBalloon:[6,10],bakery:[10,14],cherry:[9,13],shop:[10,17]},[a,b]=limits[p.kind];return p.moves<=a?3:p.moves<=b?2:1;}
+export function puzzleProgress(p){if(p.kind==='beachCrab')return [crabCount(p.mask)+Number(p.mask===7&&p.crab===p.basket),4];if(p.kind==='cafe')return [Math.min(15,p.cleared),15];if(p.kind==='snow'&&p.mode==='link')return [p.board.filter(x=>x<0).length/2,GIFT_PAIRS];if(p.kind==='snow')return p.mode==='wrap'?[p.wrapped,GIFT_COUNT]:[p.board.filter(x=>x>=0).length,16];if(p.kind==='beach'&&p.mode==='hunt')return [p.found,5];if(p.kind==='forest'||p.kind==='beach')return [p.matched.length/2,6];if(p.kind==='park')return [p.round,3];if(p.kind==='parkBalloon')return [p.popped,5];if(p.kind==='bakery')return [4*p.cake+p.parts.length,8];if(p.kind==='cherry')return [p.board.filter((x,i)=>x===p.target[i]).length,9];return [p.stacks.filter(s=>s.length===3&&s.every(x=>x===s[0])).length,3];}
+export function puzzleStars(p){if(p.kind==='beachCrab')return p.moves<=p.best+2?3:p.moves<=p.best+6?2:1;if(p.kind==='beach'&&p.mode==='hunt')return p.moves<=7?3:p.moves<=12?2:1;if(p.kind==='snow'&&p.mode==='link')return p.moves<=10?3:p.moves<=15?2:1;if(p.kind==='snow'&&p.mode==='wrap')return p.moves<=7?3:p.moves<=11?2:1;const limits={cafe:[6,10],snow:[5,8],forest:[8,13],beach:[8,13],park:[7,11],parkBalloon:[6,10],bakery:[10,14],cherry:[9,13],shop:[10,17]},[a,b]=limits[p.kind];return p.moves<=a?3:p.moves<=b?2:1;}
 export function puzzleMove(input,cmd,rand=Math.random){
  const p=clone(input),{kind}=p;let message='',changed=true;
  if(kind==='cafe'){
@@ -199,6 +227,15 @@ export function puzzleMove(input,cmd,rand=Math.random){
   p.moves++;
   if(choice!==p.orders[p.cake][p.parts.length])message='주문표에 맞는 재료를 다시 골라 봐요.';
   else {p.parts.push(choice);message='케이크가 예쁘게 쌓였어요!';if(p.parts.length===4){p.cake++;p.parts=[];message='주문 케이크 완성! 🎂';}}
+ }else if(kind==='beachCrab'){
+  const {index}=cmd;if(p.mask===7&&p.crab===p.basket)fail('조개 배달을 이미 마쳤어요.');
+  if(!int(index,0,15)||!crabNeighbors(p.crab).includes(index))fail('아기 게 바로 옆 칸을 눌러 주세요.');
+  if(p.rocks.includes(index))fail('돌이 있는 칸은 지나갈 수 없어요.');
+  const oldMask=p.mask;p.crab=index;p.mask=crabMask(p,index,p.mask);p.moves++;
+  if(p.mask===7&&index===p.basket)message='배달 성공! 아기 게가 기뻐해요! 🦀';
+  else if(p.mask!==oldMask)message=p.mask===7?'조개를 모두 모았어요! 바구니로 가요. 🧺':'조개를 주웠어요! ('+crabCount(p.mask)+'/3) 🐚';
+  else if(index===p.basket)message='아직 조개 '+(3-crabCount(p.mask))+'개가 더 필요해요.';
+  else message=p.mask===7?'바구니까지 총총총!':'나머지 조개를 찾으러 가요!';
  }else if(kind==='beach'&&p.mode==='hunt'){
   const {index}=cmd;if(p.found>=5||!int(index,0,8))fail('모래사장에 있는 그림을 골라 주세요.');
   p.moves++;p.lastMiss=-1;

@@ -54,7 +54,12 @@ export function buildBeach(scene,h){
  for(let j=0;j<11;j++){const a=j*2.399,r=.15+(j%4)*.26;shell(scene,h,sx+Math.sin(a)*r,.043,sz+Math.cos(a)*r,[PINK,0xe9bc91,0xaabfd0][j%3],.75+(j%3)*.15,a);}
  starfish(scene,h,sx-.87,.045,sz+.42,1.15);
  starfish(scene,h,sx+.72,.045,sz-.42,.8,0xe4ba8f);
- spot('shell-collect','자유 조개 줍기',sx,sz,.90,1.7,'줍기');
+ // Little pink crab and woven shell basket mark the new route game, without blocking the path.
+ const crab=group(scene,sx+.12,.06,sz+.05);ball(crab,0xea9b8c,0,.23,0,.61,.31,.48);
+ for(const sign of [-1,1]){bend(crab,0xd98c7c,[sign*.21,.24,.0],[sign*.43,.21,.08],.045);ball(crab,0xe68e83,sign*.46,.23,.09,.22,.18,.19);round(crab,0xe0a091,sign*.13,.38,.02,.05,.14,.05);ball(crab,0xfff3df,sign*.13,.46,.03,.13,.14,.13);ball(crab,0x4b4038,sign*.13,.47,.086,.055,.065,.035);}
+ round(scene,0xc7a17c,sx+.88,.20,sz+.20,.50,.37,.40);round(scene,0xf2d7af,sx+.88,.40,sz+.20,.54,.07,.44);bend(scene,WOOD,[sx+.66,.40,sz+.20],[sx+.88,.63,sz+.20],.035);bend(scene,WOOD,[sx+.88,.63,sz+.20],[sx+1.10,.40,sz+.20],.035);
+ shell(scene,h,sx+.85,.44,sz+.18,PINK,.9,.3);
+ const crabSpot=spot('shell-collect','아기 게의 조개 배달',sx,sz,.98,1.7,'게임하기');crabSpot.job='beachCrab';
  // Driftwood stepping path towards the sea and pastel striped beach towels.
  for(let j=0;j<9;j++){const z=4.1-j*.92,x=.38+.28*Math.sin(j*.6);ball(scene,j%2?0xcba37c:0xe7c39a,x,.045,z,.83,.08,.51);}
  const xx=JOBS?.beach?.x??2.5,zz=JOBS?.beach?.z??-2.8;

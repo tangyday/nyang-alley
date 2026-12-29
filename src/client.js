@@ -1,8 +1,8 @@
-import {PUZZLE_INFO,CAFE_ICONS,BEACH_ICONS,BEACH_NAMES,CLAW_ICONS,CLAW_NAMES,BALLOON_ICONS,BALLOON_NAMES,CAKE_STEPS,CAKE_ICONS,CAKE_NAMES,MUSHROOM_ICONS,FLOWER_ICONS,SHOP_ICONS,GIFT_ICONS,GIFT_NAMES,giftMoves,cafeAdjacent,puzzleProgress} from './puzzles.js';
+import {PUZZLE_INFO,CAFE_ICONS,BEACH_ICONS,BEACH_NAMES,CLAW_ICONS,CLAW_NAMES,BALLOON_ICONS,BALLOON_NAMES,CAKE_STEPS,CAKE_ICONS,CAKE_NAMES,MUSHROOM_ICONS,FLOWER_ICONS,SHOP_ICONS,GIFT_ICONS,GIFT_NAMES,giftMoves,cafeAdjacent,puzzleProgress,crabNeighbors,crabRoute} from './puzzles.js';
 import {RECIPES} from './recipes.js';
 import {CARD_ENTRIES,CARD_COLS,CARD_ROWS} from './cards.js';
 import {safeCollected} from './treasure.js';
-import {AREAS,AREA_INFO,JOBS,CROPS,FISH,SHELLS,SHELL_COOLDOWN,shellCount,FISH_REEL,reelPhase,SHOP,SHOP_CATEGORIES,shopCategory,LOOK_SHOP_KEYS,saleItems,safeLife,owns,shopItem,actLife,FARM_EXPANSION_PRICE,HOME_EXPANSION_PRICE,JOB_DURATION,dailyTasks,dailyOffers,itemPrice,skillLevel,skillNames,villageWeather,lifeDay,jobPay} from './life.js';
+import {AREAS,AREA_INFO,JOBS,CROPS,FISH,SHELLS,shellCount,FISH_REEL,reelPhase,SHOP,SHOP_CATEGORIES,shopCategory,LOOK_SHOP_KEYS,saleItems,safeLife,owns,shopItem,actLife,FARM_EXPANSION_PRICE,HOME_EXPANSION_PRICE,JOB_DURATION,dailyTasks,dailyOffers,itemPrice,skillLevel,skillNames,villageWeather,lifeDay,jobPay} from './life.js';
 import {T,makeSocialWorld,placeNames} from './world.js';
 import {avatar,safeLook,hairNames,hairColors,clothesColors,bottomColors,defaultLook,outfitNames,hatNames,expressionNames,hairChoices,maleHairNames,shoeNames,shoeColors,shoeColorNames,accessoryNames,glassesNames} from './avatar.js';
 import {safeRoom,roomKey,rugColors,bedColors,decorNames,rugNames,bedNames,towerNames,tower2Names,bowlNames,plantNames,treeNames,wallColors,floorColors,wallNames,floorNames,petNames,petTypes,sofaColors,sofaNames,tableNames,extraNames,gardenNames,ROOM_LAYOUT,defaultLayout,roomLayoutKeys,availableRoomLayoutKeys,hideRoomItem,restoreRoomItem,moveRoomItem,validateRoomLayout,restSlots,kitchenNames,roomFloor,homeBase,homeFloor,homeOwner,STAIRS} from './decor.js';
@@ -45,7 +45,7 @@ function optionHeading(parent,title,label){
  const heading=safeText(parent,'strong',title,'item-heading');const selected=safeText(heading,'small',label||'','chosen-item');return selected;
 }
 function clearInput(){hidePetCare();key.clear();joy.x=joy.z=0;joy.id=null;$('knob').style.transform='';walk=null;drag=null}
-function overlay(kind,title){clearInput();$('cover').inert=true;$('cover').setAttribute('aria-hidden','true');openKind=kind;$('overlay').dataset.kind=kind;panel.replaceChildren();panel.scrollTop=0;$('panel').scrollTop=0;$('overlay').classList.remove('layout-expanded');$('overlay').classList.toggle('friends-long',kind==='friends'&&!!account);$('modal-title').textContent=title;$('overlay').hidden=false;$('overlay').classList.toggle('custom',['avatar','room'].includes(kind));return panel;}
+function overlay(kind,title){clearInput();$('cover').inert=true;$('cover').setAttribute('aria-hidden','true');openKind=kind;$('overlay').dataset.kind=kind;panel.replaceChildren();panel.scrollTop=0;$('panel').scrollTop=0;$('overlay').classList.remove('layout-expanded','crab-active');$('overlay').classList.toggle('friends-long',kind==='friends'&&!!account);$('modal-title').textContent=title;$('overlay').hidden=false;$('overlay').classList.toggle('custom',['avatar','room'].includes(kind));return panel;}
 function close(){let previous=openKind;if(previous==='ended'&&!active){openKind='';start(account?ownHome():undefined);return;}if(previous==='auth')authEpoch++;$('cover').inert=false;$('cover').removeAttribute('aria-hidden');openKind='';$('overlay').hidden=true;preview=false;game.classList.remove('customizing');$('preview-tools').hidden=true;previewScene=null;previewHero=null;disposeRoomPreview();previewRoomFocus=false;game.classList.remove('room-customizing','layout-customizing');$('overlay').classList.remove('layout-expanded');clearInput();resize();if(world)cameraPose(true);if(previous==='avatar'&&!active)$('cover').hidden=false;if(previous==='exit'&&active)installBackGuard();}
 $('close').onclick=close;
 function locationName(){if(area!=='home')return placeNames[area];if(place==='home:demo')return '친구 다락방 · 체험';const base=homeBase(place),floor=homeFloor(place),own=base===ownHome(),f=friends.find(x=>'home:'+x.id===base),expanded=roomFor(place).expanded;return (own?'내 다락방':(f?.name||'친구')+'의 다락방')+(expanded?' · '+floor+'층':'');}
@@ -582,16 +582,17 @@ function jobPanel(id,result=null,keepScroll=false){
  skillBadge(b,skillKey);const q=life.job?.area===id&&life.job.puzzle&&Date.now()-life.job.started<JOB_DURATION?life.job:null;
  const oldBeach=!!q&&id==='beach'&&q.puzzle.mode!=='hunt';
  if(!q||(id==='snow'&&q.puzzle.mode!=='link')||oldBeach){
-  if(result?.earned){const win=document.createElement('section');win.className='puzzle-win';b.append(win);safeText(win,'div','✧ '+'★'.repeat(result.stars||1)+'☆'.repeat(3-(result.stars||1))+' ✧','puzzle-stars');safeText(win,'strong','일거리 완료!');safeText(win,'p','+'+result.earned+' 코인 · 오늘도 수고했어요.');if(id==='beach'&&result.message)safeText(win,'small',result.message);}
-  safeText(b,'p',info.desc,'puzzle-instructions');safeText(b,'small','기본 '+pay+' 코인 · 별 2개 +5, 별 3개 +10 코인','muted');
+  if(result?.earned){const win=document.createElement('section');win.className='puzzle-win';b.append(win);safeText(win,'div','✧ '+'★'.repeat(result.stars||1)+'☆'.repeat(3-(result.stars||1))+' ✧','puzzle-stars');safeText(win,'strong','일거리 완료!');safeText(win,'p','+'+result.earned+' 코인 · 오늘도 수고했어요.');if((id==='beach'||id==='beachCrab')&&result.message)safeText(win,'small',result.message);}
+  safeText(b,'p',info.desc,'puzzle-instructions');safeText(b,'small','기본 '+pay+' 코인 · 별 2개 +5, 별 3개 +10 코인'+(id==='beachCrab'?' · 조개 3개':''),'muted');
   if(life.jobStars?.[id])safeText(b,'small','내 최고 기록 '+('★'.repeat(life.jobStars[id])),'puzzle-record');
   if(id==='cafe')safeText(b,'p',friends.some(f=>f.online&&f.scene==='cafe')?'친구랑 같이 일하면 보너스!':'친구와 같은 카페에서 함께 일하면 추가 보상이 있어요.','muted');
+  if(id==='beachCrab'){const preview=safeText(b,'div','','crab-intro');safeText(preview,'span','🦀');safeText(preview,'strong','아기 게를 도와줘요!');safeText(preview,'small','🐚 🐚 🐚  →  🧺');}
   if(oldBeach)safeText(b,'p','새로운 조개 찾기 방식으로 이어서 할 수 있어요. 지금까지의 진행을 남겨 둬요.','life-success');
   const start=button(b,oldBeach?'이어서 하기':'미니게임 시작',async()=>{const r=await lifeAction('job-start',{area:id,puzzle:true,puzzleVersion:id==='beach'?61:55});if(r&&openKind==='life-job')jobPanel(id);},'primary full');return;
  }
  const pz=q.puzzle,key=id+':'+q.started;if(puzzleUi.key!==key)puzzleUi={key,selected:-1,piece:0,rot:0,palette:0,feedback:''};
  const [n,max]=puzzleProgress(pz);const stat=document.createElement('div');stat.className='puzzle-status';b.append(stat);
- safeText(stat,'strong','진행 '+n+' / '+max);safeText(stat,'small','도전 '+pz.moves+'회');
+ safeText(stat,'strong','진행 '+n+' / '+max);safeText(stat,'small',id==='beachCrab'?'이동 '+pz.moves+'칸':'도전 '+pz.moves+'회');
  const meter=document.createElement('progress');meter.max=max;meter.value=n;stat.append(meter);
  safeText(b,'p',info.desc,'puzzle-instructions');const feedback=safeText(b,'p',puzzleUi.feedback||'천천히 해도 괜찮아요.','puzzle-feedback');
  async function play(cmd,minDisplay=0){if(busy)return;const started=performance.now(),r=await lifeAction('job-puzzle',{...cmd,area:id});if(minDisplay&&performance.now()-started<minDisplay)await new Promise(resolve=>setTimeout(resolve,Math.ceil(minDisplay-(performance.now()-started))));if(r&&openKind==='life-job'&&puzzleUi.key===key){puzzleUi.feedback=r.message||'';puzzleUi.selected=-1;jobPanel(id,r,!r.earned);}return r;}
@@ -640,6 +641,23 @@ function jobPanel(id,result=null,keepScroll=false){
   const order=safeText(b,'div','','cake-order');safeText(order,'small',(pz.cake+1)+'번째 주문서');const row=safeText(order,'div','','cake-order-row');target.forEach((v,i)=>{const e=safeText(row,'span',CAKE_ICONS[i][v]+' '+CAKE_NAMES[i][v],i<step?'cake-done':i===step?'cake-next':'');e.title=CAKE_STEPS[i];});
   const plate=safeText(b,'div','','cake-plate');const stack=safeText(plate,'div','','cake-stack');const layers=pz.parts.slice();if(layers.length>=3)safeText(stack,'div','', 'cake-frost cake-frost-'+layers[2]);if(layers.length>=2)safeText(stack,'div','', 'cake-layer cake-layer-'+layers[1]);if(layers.length>=1)safeText(stack,'div','', 'cake-layer cake-layer-'+layers[0]);if(!layers.length)safeText(stack,'div','케이크를 만들어 볼까요?','cake-placeholder');safeText(plate,'div','','cake-dish');
   safeText(b,'strong',CAKE_STEPS[step]+' 고르기','puzzle-section-label');const g=board(3,'cake-choices');CAKE_ICONS[step].forEach((v,i)=>{const e=tile(g,'',()=>play({choice:i}),'cake-option',CAKE_NAMES[step][i]);safeText(e,'span',v,'cake-symbol');safeText(e,'small',CAKE_NAMES[step][i]);});
+ }else if(id==='beachCrab'){
+  $('overlay').classList.add('crab-active');
+  const count=pz.shells.filter((_,i)=>pz.mask&(1<<i)).length;
+  const goal=safeText(b,'div','','crab-goal');safeText(goal,'strong',count===3?'바구니로 출발! 🧺':'조개 '+count+' / 3');const bag=safeText(goal,'div','','crab-bag');for(let i=0;i<3;i++)safeText(bag,'span',pz.mask&(1<<i)?'🐚':'·',pz.mask&(1<<i)?'crab-collected':'');
+  const g=board(4,'crab-grid'),reachable=crabNeighbors(pz.crab).filter(i=>!pz.rocks.includes(i));
+  feedback.setAttribute('aria-live','polite');
+  for(let i=0;i<16;i++){
+   const rock=pz.rocks.includes(i),shellIndex=pz.shells.indexOf(i),hasShell=shellIndex>=0&&!(pz.mask&(1<<shellIndex)),basket=i===pz.basket,crab=i===pz.crab,canGo=reachable.includes(i);
+   let label=crab?'아기 게':rock?'돌':hasShell?'조개':basket?'조개 바구니':'모래';
+   const e=tile(g,'',()=>{if(!canGo){feedback.textContent=rock?'돌은 피해서 가요!':'아기 게 바로 옆의 반짝이는 칸을 눌러요.';return;}return play({index:i});},'crab-tile'+(crab?' crab-current':rock?' crab-rock':basket?' crab-basket':hasShell?' crab-shell':'')+(canGo?' crab-step':''),label+(canGo?' 이동 가능':''));
+   if(crab){const art=safeText(e,'span','','crab-art');safeText(art,'i','','crab-eye one');safeText(art,'i','','crab-eye two');safeText(art,'i','','crab-claw one');safeText(art,'i','','crab-claw two');safeText(art,'i','','crab-smile');}
+   else safeText(e,'span',rock?'🪨':hasShell?'🐚':basket?'🧺':canGo?'·':'','crab-tile-icon');
+   if(basket&&!crab)safeText(e,'small','도착','crab-tile-label');
+   if(rock)safeText(e,'small','돌','crab-tile-label');
+  }
+  const tools=safeText(b,'div','','crab-tools');button(tools,'💡 다음 길 힌트',()=>{const next=crabRoute(pz)?.[0];if(next===undefined)return;[...g.children].forEach(e=>e.classList.remove('crab-hint'));g.children[next].classList.add('crab-hint');feedback.textContent='반짝이는 칸으로 가 보세요!';},'full');
+  safeText(tools,'small','시간 제한 없음 · 이동할 수 있는 칸만 초록색으로 보여요.','muted');
  }else if(id==='beach'&&pz.mode==='hunt'){
   const target=safeText(b,'div','','beach-hunt-target');safeText(target,'small','지금 찾을 보물');const targetIcon=safeText(target,'span',BEACH_ICONS[pz.target],'beach-target-icon');targetIcon.setAttribute('aria-hidden','true');safeText(target,'strong',BEACH_NAMES[pz.target]);
   safeText(b,'p','아래 모래사장에서 위와 똑같은 그림을 한 번 눌러요!','beach-hunt-instruction');feedback.setAttribute('aria-live','polite');
@@ -699,18 +717,7 @@ function fishPanel(result=null){
   else{note.textContent=warm?'좋아요! 다음 감기 준비 중…':green?'지금이에요! 낚싯줄 감기!':'표시가 초록색에 들어오면 눌러요.';art.textContent=green?'✨  🐟  ✨':'🌊  🐟  🌊';}
   track.classList.toggle('in-zone',!wait&&!warm&&green);return true;};update();const t=setInterval(()=>{if(!update())clearInterval(t)},45);if(result)scrollBox.scrollTop=previousScroll;
 }
-function shellPanel(last=''){
- const b=overlay('shell-collect','🐚 자유 조개 줍기');lifeBalance(b);
- safeText(b,'p','파도가 조개를 가져오면 아래 조개를 눌러요. 무료로 조개 1개를 주울 수 있어요!','muted');if(last)safeText(b,'p',last,'life-success');
- const sand=safeText(b,'div','','shell-pick-sand');safeText(sand,'span','🌊  ·  🌊  ·  🌊','shell-pick-wave');
- const collect=button(sand,'',async()=>{const r=await lifeAction('shell-collect');if(r&&openKind==='shell-collect'){const spot=world?.spots.find(s=>s.id==='shell-collect');if(spot)world.react(spot);shellPanel(r.message);}},'shell-pick-button');
- safeText(collect,'span','🐚','shell-pick-icon');safeText(collect,'strong','조개 줍기');collect.setAttribute('aria-label','조개 한 개 줍기');
- const msg=safeText(b,'p','','life-timer');timedStatus(msg,life.shellAt+SHELL_COOLDOWN,collect,'새 조개가 왔어요! 위 조개를 눌러 주세요.','다음 파도까지 ·');
- safeText(b,'strong','내 조개 가방 · 총 '+shellCount(life)+'개','puzzle-section-label');
- const grid=safeText(b,'div','','shell-bag');for(const sh of SHELLS){const card=safeText(grid,'div','','shell-card');safeText(card,'span',sh.icon);safeText(card,'strong',sh.name);safeText(card,'small',(life.shells[sh.id]||0)+'개');}
- safeText(b,'p','조개 교환소에서 특별한 가구로 바꿀 수 있어요. 별도의 조개 찾기 미니게임은 조개 작업대에서 즐겨요.','muted');
- button(b,'조개 도감 보기',()=>collectionPanel('shell'),'full');
-}
+function shellPanel(){jobPanel('beachCrab');}
 function shellExchangePanel(){
  const b=overlay('shell-exchange','🐚 조개 교환소');safeText(b,'p','내 조개 '+shellCount(life)+'개 · 종류는 상관없어요.','life-success');
  const grid=safeText(b,'div','','life-shop-grid');for(const item of SHOP.filter(i=>i.shellPrice)){const card=safeText(grid,'div','','life-shop-card');const visual=safeText(card,'div','','shop-visual'),dummy=safeText(visual,'span','');pictureOption(dummy,item.key,item.value,item.name);if(!dummy.childElementCount)dummy.textContent=item.icon;safeText(card,'strong',item.name);const has=life.owned.includes(item.id);safeText(card,'small',has?'보유 중':'조개 '+item.shellPrice+'개');const e=button(card,has?'보유 중':shellCount(life)<item.shellPrice?'조개 부족':'교환하기',async()=>{if(await lifeAction('shell-exchange',{id:item.id})&&openKind==='shell-exchange')shellExchangePanel();},'primary');e.disabled=has||shellCount(life)<item.shellPrice;}
