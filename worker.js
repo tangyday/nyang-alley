@@ -1,8 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
+import {PARK_RIDE_SLOTS,parkRideAnchor} from './src/park-scene.js';
+import {RECIPES} from './src/recipes.js';
 import {safeLook} from './src/look.js';
-import {safeRoom,roomSeats,cafeRestSlots,roomFloor,homeBase,homeFloor,homeOwner} from './src/decor.js';
+import {safeRoom,roomSeats,cafeRestSlots,roomFloor,homeBase,homeFloor,homeOwner,roomItemVisible,ROOM_LAYOUT,expansionRestSlots} from './src/decor.js';
 import {safeCollected} from './src/treasure.js';
-import {AREAS,safeLife,owns,actLife,taskLocation,LOOK_SHOP_KEYS,ROOM_SHOP_KEYS} from './src/life.js';
+import {AREAS,BAKERY_SELL,safeLife,owns,actLife,taskLocation,LOOK_SHOP_KEYS,ROOM_SHOP_KEYS} from './src/life.js';
 import {appendBookNote,setBookArchived} from './src/guestbook.js';
 
 const TERMS='2026-12-22-v1', RETENTION=30*86400000, SESSION_AGE=30*86400000;
@@ -202,9 +204,11 @@ export class AlleyWorld extends DurableObject {
     if(!this.limit('life:'+a.id,70))return err(429,'잠시 후 다시 시도해 주세요.');
     try{
      const action=d.action,loc=taskLocation(action,d);if(action==='home-expand'&&s.scene!=='home:'+a.id)return err(409,'내 집 1층에서 확장해 주세요.');
+     if(action==='cook'&&d.station==='home'){if(homeOwner(s.scene)!==a.id)return err(409,'내 집의 미니 주방에서 요리해 주세요.');const floor=roomFloor(allowedRoom(a.room,accountLife(a)),homeFloor(s.scene)),at=floor.layout.sink;if(!roomItemVisible(floor,'sink')||Math.hypot(s.x-at.x,s.z-at.z)>ROOM_LAYOUT.sink.r+1.02)return err(409,'내 집 미니 주방 가까이 다가가 주세요.');}
      if(loc&&(s.scene!==loc.area||Math.hypot(s.x-loc.x,s.z-loc.z)>loc.range+.30))return err(409,'일거리나 진열대 가까이 다가가 주세요.');
      if(action==='sell'){
-      const stalls={farm:{x:0,z:-4.65,range:2.0},lake:{x:5.8,z:3.55,range:2.0}};
+      const stalls={farm:{x:0,z:-4.65,range:2.0},lake:{x:5.8,z:3.55,range:2.0},bakery:BAKERY_SELL};
+      if(RECIPES.some(r=>r.id===d.id)!==(s.scene==='bakery'))return err(409,'요리는 베이커리 판매대에서 판매해 주세요.');
       const st=stalls[s.scene];if(!st||Math.hypot(s.x-st.x,s.z-st.z)>st.range+.30)return err(409,'판매대 가까이 다가가 주세요.');
      }
      const friendShift=['job-step','job-puzzle'].includes(action)&&d.area==='cafe'&&s.scene==='cafe'&&a.friends.some(id=>{const b=this.accounts[id],t=this.online(id);return b&&t&&this.visible(a,s,b,t)&&Math.hypot(t.x,t.z+3.65)<=2.3&&b.life?.job?.area==='cafe'&&Date.now()-b.life.job.started<1800000;});
@@ -306,13 +310,13 @@ export class AlleyWorld extends DurableObject {
     // Older clients may send only the sitting flag, so retain their legacy pose.
     const requested=d.rest;
     if(requested!==null&&requested!==undefined){
-     const id=requested.id,host=this.accounts[homeOwner(s.scene)],allSlots=host?roomSeats(roomFloor(allowedRoom(host.room,accountLife(host)),homeFloor(s.scene))):cafeRestSlots,slots=Object.prototype.hasOwnProperty.call(allSlots,id)?allSlots[id]:null;
+     const id=requested.id,host=this.accounts[homeOwner(s.scene)],allSlots=host?roomSeats(roomFloor(allowedRoom(host.room,accountLife(host)),homeFloor(s.scene))):s.scene==='cafe'?cafeRestSlots:expansionRestSlots[s.scene]||{},ride=s.scene==='park'&&Object.hasOwn(PARK_RIDE_SLOTS,id),slots=ride?Array.from({length:PARK_RIDE_SLOTS[id]},(_,i)=>parkRideAnchor(id,i)):Object.prototype.hasOwnProperty.call(allSlots,id)?allSlots[id]:null;
      s.sitting=false;
-     if(d.sitting===true&&(s.scene.startsWith('home:')&&['sofa','bed','desk','dining'].includes(id)||s.scene==='cafe'&&id.startsWith('cafe-seat-'))&&slots&&Number.isInteger(requested.slot)&&requested.slot>=0&&requested.slot<slots.length){
+     if(d.sitting===true&&(s.scene.startsWith('home:')&&['sofa','bed','desk','dining'].includes(id)||s.scene==='cafe'&&id.startsWith('cafe-seat-')||ride||!!expansionRestSlots[s.scene]?.[id])&&slots&&Number.isInteger(requested.slot)&&requested.slot>=0&&requested.slot<slots.length){
       const taken=new Set();
-      for(const other of this.sessions.values())if(other!==s&&other.id!==a.id&&other.scene===s.scene&&other.rest?.id===id&&Date.now()-other.last<15000)taken.add(other.rest.slot);
+      for(const other of this.sessions.values())if(other!==s&&other.id!==a.id&&other.scene===s.scene&&other.rest?.id===id&&Date.now()-other.last<15000&&(!ride||this.visible(a,s,this.accounts[other.id],other)))taken.add(other.rest.slot);
       const slot=[requested.slot,...slots.map((_,i)=>i)].find(i=>!taken.has(i));
-      if(slot!==undefined){const anchor=slots[slot];s.rest={id,slot};s.sitting=true;s.drinking=d.drinking===true&&id!=='bed';s.x=anchor.x;s.z=anchor.z;s.yaw=anchor.yaw;}
+      if(slot!==undefined){const anchor=slots[slot];s.rest={id,slot};s.sitting=true;s.drinking=d.drinking===true&&id!=='bed'&&!ride;s.x=anchor.x;s.z=anchor.z;s.yaw=anchor.yaw;}
      }
     }
     return reply(200,this.snapshot(a,s));
