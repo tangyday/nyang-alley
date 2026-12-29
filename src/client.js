@@ -580,12 +580,14 @@ function jobPanel(id,result=null,keepScroll=false){
  const scrollBox=$('panel'),prevScroll=keepScroll?(scrollBox.scrollTop||0):0;const b=overlay('life-job',info.icon+' '+info.title);lifeBalance(b);
  const skillKey=id==='cafe'?'cafe':'work',pay=jobPay(j,life.skills[skillKey],life.daily.day);
  skillBadge(b,skillKey);const q=life.job?.area===id&&life.job.puzzle&&Date.now()-life.job.started<JOB_DURATION?life.job:null;
- if(!q||(id==='snow'&&q.puzzle.mode!=='link')){
+ const oldBeach=!!q&&id==='beach'&&q.puzzle.mode!=='hunt';
+ if(!q||(id==='snow'&&q.puzzle.mode!=='link')||oldBeach){
   if(result?.earned){const win=document.createElement('section');win.className='puzzle-win';b.append(win);safeText(win,'div','✧ '+'★'.repeat(result.stars||1)+'☆'.repeat(3-(result.stars||1))+' ✧','puzzle-stars');safeText(win,'strong','일거리 완료!');safeText(win,'p','+'+result.earned+' 코인 · 오늘도 수고했어요.');if(id==='beach'&&result.message)safeText(win,'small',result.message);}
   safeText(b,'p',info.desc,'puzzle-instructions');safeText(b,'small','기본 '+pay+' 코인 · 별 2개 +5, 별 3개 +10 코인','muted');
   if(life.jobStars?.[id])safeText(b,'small','내 최고 기록 '+('★'.repeat(life.jobStars[id])),'puzzle-record');
   if(id==='cafe')safeText(b,'p',friends.some(f=>f.online&&f.scene==='cafe')?'친구랑 같이 일하면 보너스!':'친구와 같은 카페에서 함께 일하면 추가 보상이 있어요.','muted');
-  const start=button(b,'미니게임 시작',async()=>{const r=await lifeAction('job-start',{area:id,puzzle:true,puzzleVersion:55});if(r&&openKind==='life-job')jobPanel(id);},'primary full');return;
+  if(oldBeach)safeText(b,'p','새로운 조개 찾기 방식으로 이어서 할 수 있어요. 지금까지의 진행을 남겨 둬요.','life-success');
+  const start=button(b,oldBeach?'이어서 하기':'미니게임 시작',async()=>{const r=await lifeAction('job-start',{area:id,puzzle:true,puzzleVersion:id==='beach'?61:55});if(r&&openKind==='life-job')jobPanel(id);},'primary full');return;
  }
  const pz=q.puzzle,key=id+':'+q.started;if(puzzleUi.key!==key)puzzleUi={key,selected:-1,piece:0,rot:0,palette:0,feedback:''};
  const [n,max]=puzzleProgress(pz);const stat=document.createElement('div');stat.className='puzzle-status';b.append(stat);
@@ -638,8 +640,13 @@ function jobPanel(id,result=null,keepScroll=false){
   const order=safeText(b,'div','','cake-order');safeText(order,'small',(pz.cake+1)+'번째 주문서');const row=safeText(order,'div','','cake-order-row');target.forEach((v,i)=>{const e=safeText(row,'span',CAKE_ICONS[i][v]+' '+CAKE_NAMES[i][v],i<step?'cake-done':i===step?'cake-next':'');e.title=CAKE_STEPS[i];});
   const plate=safeText(b,'div','','cake-plate');const stack=safeText(plate,'div','','cake-stack');const layers=pz.parts.slice();if(layers.length>=3)safeText(stack,'div','', 'cake-frost cake-frost-'+layers[2]);if(layers.length>=2)safeText(stack,'div','', 'cake-layer cake-layer-'+layers[1]);if(layers.length>=1)safeText(stack,'div','', 'cake-layer cake-layer-'+layers[0]);if(!layers.length)safeText(stack,'div','케이크를 만들어 볼까요?','cake-placeholder');safeText(plate,'div','','cake-dish');
   safeText(b,'strong',CAKE_STEPS[step]+' 고르기','puzzle-section-label');const g=board(3,'cake-choices');CAKE_ICONS[step].forEach((v,i)=>{const e=tile(g,'',()=>play({choice:i}),'cake-option',CAKE_NAMES[step][i]);safeText(e,'span',v,'cake-symbol');safeText(e,'small',CAKE_NAMES[step][i]);});
- }else if(id==='forest'||id==='beach'){
-  const icons=id==='beach'?BEACH_ICONS:MUSHROOM_ICONS,g=board(4,id==='beach'?'memory-grid shell-memory':'memory-grid');pz.board.forEach((v,i)=>{const matched=pz.matched.includes(i),show=matched||pz.open.includes(i);const e=tile(g,show?icons[v]:id==='beach'?'🐚':'✿',()=>play({index:i}),matched?'matched':show?'revealed':'face-down',(i+1)+'번 카드 '+(show?icons[v]:'뒤집기'));e.disabled=matched||(pz.open.length===1&&pz.open.includes(i));});
+ }else if(id==='beach'&&pz.mode==='hunt'){
+  const target=safeText(b,'div','','beach-hunt-target');safeText(target,'small','지금 찾을 보물');const targetIcon=safeText(target,'span',BEACH_ICONS[pz.target],'beach-target-icon');targetIcon.setAttribute('aria-hidden','true');safeText(target,'strong',BEACH_NAMES[pz.target]);
+  safeText(b,'p','아래 모래사장에서 위와 똑같은 그림을 한 번 눌러요!','beach-hunt-instruction');feedback.setAttribute('aria-live','polite');
+  const g=board(3,'beach-hunt-grid');pz.board.forEach((v,i)=>{const e=tile(g,'',()=>play({index:i,puzzleVersion:61}),'beach-hunt-tile'+(pz.lastMiss===i?' beach-miss':''),(i+1)+'번 '+BEACH_NAMES[v]);safeText(e,'span',BEACH_ICONS[v],'beach-tile-symbol');safeText(e,'small',BEACH_NAMES[v]);});
+  const bag=safeText(b,'div','','beach-hunt-bag');safeText(bag,'strong','찾은 보물 '+pz.found+' / 5');const row=safeText(bag,'div','','beach-hunt-found');for(let i=0;i<5;i++)safeText(row,'span',i<pz.found?BEACH_ICONS[pz.order[i]]+' ✓':'·',i<pz.found?'found':'');
+ }else if(id==='forest'){
+  const g=board(4,'memory-grid');pz.board.forEach((v,i)=>{const matched=pz.matched.includes(i),show=matched||pz.open.includes(i);const e=tile(g,show?MUSHROOM_ICONS[v]:'✿',()=>play({index:i}),matched?'matched':show?'revealed':'face-down',(i+1)+'번 카드 '+(show?MUSHROOM_ICONS[v]:'뒤집기'));e.disabled=matched||(pz.open.length===1&&pz.open.includes(i));});
  }else if(id==='cherry'){
   const workbench=safeText(b,'div','','flower-workbench'),reference=safeText(workbench,'section','','flower-reference-side'),editing=safeText(workbench,'section','','flower-edit-side');
   safeText(reference,'small','주문받은 꽃다발 모양','puzzle-section-label');const target=board(3,'flower-target',reference);pz.target.forEach(v=>safeText(target,'span',FLOWER_ICONS[v],'flower-reference flower-'+v));
@@ -650,7 +657,7 @@ function jobPanel(id,result=null,keepScroll=false){
   const g=board(5,'shelf-grid');pz.stacks.forEach((stack,i)=>{const e=button(g,'',()=>{if(puzzleUi.selected<0){if(stack.length)select(i);return;}if(puzzleUi.selected===i){select(i);return;}play({a:puzzleUi.selected,b:i});},'shelf-column'+(puzzleUi.selected===i?' selected':''));e.setAttribute('aria-label',(i+1)+'번 진열대');for(let k=2;k>=0;k--)safeText(e,'span',stack[k]===undefined?'·':SHOP_ICONS[stack[k]],stack[k]===undefined?'shelf-blank':'shelf-cell sweet-'+stack[k]);safeText(e,'small',i+1+'번');});
  }
  const footer=document.createElement('div');footer.className='puzzle-footer';b.append(footer);
- button(footer,'다시 시작',async()=>{const r=await lifeAction('job-start',{area:id,puzzle:true,restart:true,puzzleVersion:55});if(r&&openKind==='life-job'){puzzleUi.key='';jobPanel(id);}},'full');safeText(footer,'small','중간에 닫아도 게임을 이어서 할 수 있어요.','muted');
+ button(footer,'다시 시작',async()=>{const r=await lifeAction('job-start',{area:id,puzzle:true,restart:true,puzzleVersion:id==='beach'?61:55});if(r&&openKind==='life-job'){puzzleUi.key='';jobPanel(id);}},'full');safeText(footer,'small','중간에 닫아도 게임을 이어서 할 수 있어요.','muted');
  if(keepScroll)scrollBox.scrollTop=prevScroll;
 }
 function timedStatus(node,readyAt,btn,readyLabel,waitLabel,onReady){
@@ -693,10 +700,15 @@ function fishPanel(result=null){
   track.classList.toggle('in-zone',!wait&&!warm&&green);return true;};update();const t=setInterval(()=>{if(!update())clearInterval(t)},45);if(result)scrollBox.scrollTop=previousScroll;
 }
 function shellPanel(last=''){
- const b=overlay('shell-collect','🐚 파도빛 조개 줍기');lifeBalance(b);
- safeText(b,'div','🌊  🐚  🦀  🐚  🌊','shell-hero');safeText(b,'p','파도가 밀려오면 새로운 조개가 나타나요. 조개는 교환소에서 특별한 가구로 바꿀 수 있어요.','muted');if(last)safeText(b,'p',last,'life-success');
+ const b=overlay('shell-collect','🐚 자유 조개 줍기');lifeBalance(b);
+ safeText(b,'p','파도가 조개를 가져오면 아래 조개를 눌러요. 무료로 조개 1개를 주울 수 있어요!','muted');if(last)safeText(b,'p',last,'life-success');
+ const sand=safeText(b,'div','','shell-pick-sand');safeText(sand,'span','🌊  ·  🌊  ·  🌊','shell-pick-wave');
+ const collect=button(sand,'',async()=>{const r=await lifeAction('shell-collect');if(r&&openKind==='shell-collect'){const spot=world?.spots.find(s=>s.id==='shell-collect');if(spot)world.react(spot);shellPanel(r.message);}},'shell-pick-button');
+ safeText(collect,'span','🐚','shell-pick-icon');safeText(collect,'strong','조개 줍기');collect.setAttribute('aria-label','조개 한 개 줍기');
+ const msg=safeText(b,'p','','life-timer');timedStatus(msg,life.shellAt+SHELL_COOLDOWN,collect,'새 조개가 왔어요! 위 조개를 눌러 주세요.','다음 파도까지 ·');
+ safeText(b,'strong','내 조개 가방 · 총 '+shellCount(life)+'개','puzzle-section-label');
  const grid=safeText(b,'div','','shell-bag');for(const sh of SHELLS){const card=safeText(grid,'div','','shell-card');safeText(card,'span',sh.icon);safeText(card,'strong',sh.name);safeText(card,'small',(life.shells[sh.id]||0)+'개');}
- const msg=safeText(b,'p','','life-timer');const collect=button(b,'조개 줍기',async()=>{const r=await lifeAction('shell-collect');if(r&&openKind==='shell-collect'){const spot=world?.spots.find(s=>s.id==='shell-collect');if(spot)world.react(spot);shellPanel(r.message);}},'primary full');timedStatus(msg,life.shellAt+SHELL_COOLDOWN,collect,'모래사장에 조개가 있어요!','새 조개가 밀려오는 중 ·');
+ safeText(b,'p','조개 교환소에서 특별한 가구로 바꿀 수 있어요. 별도의 조개 찾기 미니게임은 조개 작업대에서 즐겨요.','muted');
  button(b,'조개 도감 보기',()=>collectionPanel('shell'),'full');
 }
 function shellExchangePanel(){

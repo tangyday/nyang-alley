@@ -47,25 +47,30 @@ export function buildBeach(scene,h){
  for(let i=0;i<18;i++){const x=-12+i*1.41;ball(scene,0xa6d5d7,x,.143,-8.6+(i%4)*.22,1.08,.019,.15);}
  // Block water, not dry sand; walking spans the entire sandy front.
  for(let x=-8;x<=8;x+=.95)obstacle(x,-5.36,.93);
- for(const [x,z,s] of [[-6.35,-2.05,1.13],[6.35,-1.6,1.0],[-7.1,4.9,.91],[7.4,4.8,.88]]){beachPalm(scene,h,x,z,s);if(Math.abs(x)<7.25)obstacle(x,z,.33);}
+ for(const [x,z,s] of [[-6.35,-2.05,1.13],[6.35,-1.6,1.0],[-8.4,5.8,.91],[7.4,4.8,.88]]){beachPalm(scene,h,x,z,s);if(Math.abs(x)<7.25)obstacle(x,z,.33);}
  // Shell patch, laid out as collectible motifs rather than an obstructive high prop.
  const sx=-3.1,sz=0;
  ball(scene,0xe7c89e,sx,.025,sz,2.5,.03,1.88);
  for(let j=0;j<11;j++){const a=j*2.399,r=.15+(j%4)*.26;shell(scene,h,sx+Math.sin(a)*r,.043,sz+Math.cos(a)*r,[PINK,0xe9bc91,0xaabfd0][j%3],.75+(j%3)*.15,a);}
  starfish(scene,h,sx-.87,.045,sz+.42,1.15);
  starfish(scene,h,sx+.72,.045,sz-.42,.8,0xe4ba8f);
- spot('shell-collect','조개 줍기',sx,sz,.90,1.7,'줍기');
+ spot('shell-collect','자유 조개 줍기',sx,sz,.90,1.7,'줍기');
  // Driftwood stepping path towards the sea and pastel striped beach towels.
  for(let j=0;j<9;j++){const z=4.1-j*.92,x=.38+.28*Math.sin(j*.6);ball(scene,j%2?0xcba37c:0xe7c39a,x,.045,z,.83,.08,.51);}
  const xx=JOBS?.beach?.x??2.5,zz=JOBS?.beach?.z??-2.8;
  const work=h.table(scene,xx,zz,1.98);
  for(let j=0;j<3;j++){const a=(j-1)*.55;round(work,[0xb6d7c1,0xe4bac4,0xedd1a6][j],a,1.02,0,.49,.11,.52);shell(work,h,a,1.10,0,[PINK,CREAM,0xadc8d0][j],.93,j);}
- obstacle(xx,zz,.88);const sp=spot('job:beach','조개 놀이 작업대',xx,zz,1.38,JOBS?.beach?.range??1.65,'일하기');sp.job='beach';
+ obstacle(xx,zz,.88);const sp=spot('job:beach','조개 찾기 미니게임',xx,zz,1.38,JOBS?.beach?.range??1.65,'일하기');sp.job='beach';
  const booth=kiosk(scene,h,4,2.4,TEAL);for(let j=0;j<3;j++)shell(booth,h,(j-1)*.51,1.42,.04,[PINK,CREAM,0xadc8d0][j],.9,j);
  obstacle(4,2.4,.93);spot('shell-exchange','조개 교환소',4,2.4,1.65,1.8,'교환하기');
- // A shaded resting bench tucked against the far left, without crossing the path.
- parasol(scene,h,-5.1,2.78,PINK,CREAM);bench(scene,h,-5.1,2.05,0xd9b3a0);obstacle(-5.1,2.05,.65);
- spot('beach-bench','바닷가 그늘 벤치',-5.1,2.05,1.35,1.55,'앉기');
+ // Open-front seaside bench: the parasol is a separate little beach
+ // lounge beside it, instead of occupying the camera ray in front of a rider.
+ // Keep the same seat, exit, interaction and obstacle coordinates.
+ bench(scene,h,-5.1,2.05,0xd9b3a0);obstacle(-5.1,2.05,.65);
+ spot('beach-bench','바닷가 벤치',-5.1,2.05,1.35,1.55,'앉기');
+ h.runner(scene,-3.65,-2.90,1.18,1.43,0xd5a9b0,CREAM);
+ parasol(scene,h,-3.65,-3.12,PINK,CREAM);
+ shell(scene,h,-3.34,.07,-2.44,0xeebdb2,.76,.25);starfish(scene,h,-3.84,.06,-2.40,.60,0xe2a68b);
  h.runner(scene,5.33,-.1,1.76,2.26,0xcba5ac,CREAM);
  parasol(scene,h,5.33,-.55,0xa0bbd4,CREAM);
  // Picnic basket, towel and little summer drinks under the right parasol.

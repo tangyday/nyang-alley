@@ -1,6 +1,6 @@
 // Shared virtual economy. Currency is fictional, non-transferable, never real money.
 // Worker applies these transitions to saved account state; guests use the same rules locally.
-import {puzzleStart,safePuzzle,puzzleMove} from './puzzles.js';
+import {puzzleStart,safePuzzle,puzzleMove,switchBeachMode} from './puzzles.js';
 import {RECIPES,safeRecipeCollection,cookRecipe} from './recipes.js';
 import {REWARDS,unlocked as legacyUnlocked} from './treasure.js';
 export const AREAS=['snow','forest','cherry','cafe','farm','lake','shop','beach','park','bakery'];
@@ -12,7 +12,7 @@ export const AREA_INFO={
  farm:{name:'햇살 농장',icon:'🍓',desc:'씨앗 심기·열매 수확·판매',tip:'밭에 씨앗을 심고 자란 열매를 수확해요.'},
  lake:{name:'물빛 낚시터',icon:'🎣',desc:'낚시하고 물고기 판매',tip:'낚시터에서 입질을 기다리고 물고기를 낚아요.'},
  shop:{name:'냥냥 아이템샵',icon:'🛍️',desc:'옷과 가구 쇼핑·진열 정리',tip:'진열대를 구경하고 코인으로 아이템을 사요.'},
- beach:{name:'파도빛 바닷가',icon:'🐚',desc:'조개 줍기·조개 짝맞추기',tip:'모래사장에서 조개를 줍고 조개 교환소에서 특별한 가구를 받아요.'},
+ beach:{name:'파도빛 바닷가',icon:'🐚',desc:'자유 조개 줍기·조개 찾기 미니게임',tip:'모래사장에서 조개를 줍고 조개 교환소에서 특별한 가구를 받아요.'},
  park:{name:'냥냥 놀이공원',icon:'🎡',desc:'대관람차·회전목마·미니게임',tip:'대관람차와 회전목마를 타거나 인형 뽑기와 풍선 놀이를 즐겨요.'},
  bakery:{name:'달콤한 베이커리',icon:'🍰',desc:'케이크 꾸미기·요리·판매',tip:'케이크 주문을 만들고 수확한 재료로 요리도 해 봐요.'}
 };
@@ -22,7 +22,7 @@ export const JOBS={
  cherry:{title:'꽃다발 만들기',icon:'💐',x:-3.45,z:2.65,range:1.7,pay:22,steps:[['꽃 고르기',['벚꽃','장미','데이지']],['포장지 고르기',['분홍 종이','크림 종이','하늘색 종이']],['리본 묶기',['민트 리본','노란 리본','흰 리본']]]},
  cafe:{title:'카페 아르바이트',icon:'☕',x:0,z:-3.65,range:2.0,pay:30,steps:[['음료 만들기',['아메리카노','카페라테','딸기라테']],['컵 고르기',['분홍 컵','초록 컵','크림 컵']],['디저트 담기',['쿠키','케이크','크루아상']]]},
  shop:{title:'진열 정리',icon:'🛍️',x:0,z:-3.6,range:2.0,pay:24,steps:[['모자 진열',['비니','베레모','벚꽃핀']],['가구 진열',['소파','탁자','책장']],['화분 진열',['꽃 화분','버섯 화분','딸기 화분']]]},
- beach:{title:'조개 짝맞추기',icon:'🐚',x:2.5,z:-2.8,range:1.7,pay:24},
+ beach:{title:'조개 찾기',icon:'🐚',x:2.5,z:-2.8,range:1.7,pay:24},
  park:{title:'인형 뽑기',icon:'🧸',x:-3.6,z:-1.5,range:1.85,pay:28},
  parkBalloon:{area:'park',title:'풍선 터뜨리기',icon:'🎈',x:3.6,z:-1.5,range:1.85,pay:26},
  bakery:{title:'케이크 꾸미기',icon:'🍰',x:0,z:-3.65,range:2,pay:30}
@@ -184,12 +184,18 @@ export function actLife(input,ids,action,d={},now=Date.now(),rand=Math.random){
  const collect=(id,n)=>{s.collection[id]=Math.min(99999,s.collection[id]+n);};
  if(action==='job-start'){
   const j=JOBS[d.area];if(!j)error('일거리를 확인해 주세요.');if(now-s.jobAt<1800)error('잠깐 쉬었다 다시 해 주세요.',429);
-  if(d.puzzle===true||!j.steps){const snowMode=d.puzzleVersion===55?'link':d.puzzleVersion===54?'wrap':undefined;if(!s.job||s.job.area!==d.area||!s.job.puzzle||now-s.job.started>JOB_DURATION||d.restart===true||(d.area==='snow'&&s.job.puzzle.mode!==snowMode))s.job={area:d.area,puzzle:puzzleStart(d.area,rand,d.area==='snow'?(snowMode==='link'?false:snowMode==='wrap'?'wrap':true):false),started:now,nextAt:now+130};message='미니게임을 시작해요!';}
+  if(d.puzzle===true||!j.steps){
+   const snowMode=d.puzzleVersion===55?'link':d.puzzleVersion===54?'wrap':undefined,beachLegacy=d.puzzleVersion!==61;
+   const fresh=!s.job||s.job.area!==d.area||!s.job.puzzle||now-s.job.started>JOB_DURATION||d.restart===true;
+   if(!fresh&&d.area==='beach'&&((s.job.puzzle.mode==='hunt')===beachLegacy))s.job={area:d.area,puzzle:switchBeachMode(s.job.puzzle,beachLegacy,rand),started:now,nextAt:now+130};
+   else if(fresh||(d.area==='snow'&&s.job.puzzle.mode!==snowMode))s.job={area:d.area,puzzle:puzzleStart(d.area,rand,d.area==='snow'?(snowMode==='link'?false:snowMode==='wrap'?'wrap':true):false,d.area==='beach'&&beachLegacy),started:now,nextAt:now+130};
+   message='미니게임을 시작해요!';
+  }
   else if(!s.job||s.job.area!==d.area||s.job.puzzle||now-s.job.started>300000)s.job={area:d.area,order:j.steps.map(a=>Math.floor(rand()*a[1].length)),step:0,started:now,nextAt:now+250};
   if(!message)message='주문서를 확인해 주세요.';
  }else if(action==='job-puzzle'){
   const j=JOBS[d.area],q=s.job;if(!j||!q?.puzzle||q.area!==d.area||now-q.started>JOB_DURATION)error('새 일거리를 시작해 주세요.');if(now<q.nextAt)error('잠시 기다려 주세요.',429);
-  const result=puzzleMove(q.puzzle,d,rand);q.puzzle=result.puzzle;q.nextAt=now+100;if(result.done)finish(j,d.area,result.stars);else message=result.message;
+  if(d.area==='beach'&&((q.puzzle.mode==='hunt')===(d.puzzleVersion!==61))){q.puzzle=switchBeachMode(q.puzzle,d.puzzleVersion!==61,rand);q.started=now;q.nextAt=now+100;message='조개 찾기 게임을 이어서 할 수 있어요.';}else{const result=puzzleMove(q.puzzle,d,rand);q.puzzle=result.puzzle;q.nextAt=now+100;if(result.done)finish(j,d.area,result.stars);else message=result.message;}
  }else if(action==='job-step'){
   const j=JOBS[d.area],q=s.job;if(!j||!q||q.puzzle||q.area!==d.area||now-q.started>300000)error('새 일거리를 시작해 주세요.');
   if(now<q.nextAt)error('잠깐 기다려 주세요.',429);

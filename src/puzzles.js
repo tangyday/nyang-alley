@@ -5,7 +5,7 @@ export const PUZZLE_INFO={
  snow:{title:'반짝반짝 선물 포장',desc:'같은 선물 두 개를 연결해요. 빈 칸이나 바깥 테두리로 두 번까지 꺾을 수 있어요. 8쌍을 포장하면 완료!',icon:'🎁'},
  forest:{title:'버섯 카드 짝맞추기',desc:'버섯 카드를 두 장씩 뒤집어 같은 그림 6쌍을 찾아요.',icon:'🍄'},
  cherry:{title:'꽃다발 디자인 퍼즐',desc:'주문받은 꽃 모양을 보고 아래 칸에 같은 꽃을 심어 주세요.',icon:'🌸'},
- beach:{title:'바닷가 조개 짝맞추기',desc:'모래 속 바다 보물을 두 장씩 뒤집어 6쌍을 찾아요.',icon:'🐚'},
+ beach:{title:'바닷가 조개 찾기',desc:'위에 표시된 보물과 똑같은 그림을 모래사장에서 한 번 눌러요. 5개를 찾으면 조개 2개와 코인을 얻어요!',icon:'🐚'},
  park:{title:'두근두근 인형 뽑기',desc:'목표 인형이 있는 칸을 골라요. 위에 있는 인형부터 꺼내 3개의 목표 인형을 찾으면 성공!',icon:'🧸'},
  parkBalloon:{title:'알록달록 풍선 터뜨리기',desc:'위에 표시된 색 순서대로 풍선 5개를 터뜨려요. 시간 제한 없이 천천히 해도 돼요!',icon:'🎈'},
  bakery:{title:'달콤한 케이크 주문',desc:'주문표에 맞춰 시트 두 장과 크림, 장식을 차례로 골라 케이크 2개를 완성해요.',icon:'🎂'},
@@ -19,6 +19,16 @@ export const BALLOON_ICONS=['🔴','🟡','🟢','🔵','🟣'],BALLOON_NAMES=['
 export const CAKE_STEPS=['아랫 시트','윗 시트','프로스팅','장식'];
 export const CAKE_ICONS=[['🍦','🍫','🍓'],['🍦','🍫','🍓'],['🤍','💗','🤎'],['🍒','🫐','🍪']];
 export const CAKE_NAMES=[['바닐라','초콜릿','딸기'],['바닐라','초콜릿','딸기'],['생크림','딸기 크림','초코 크림'],['체리','블루베리','쿠키']];
+function beachBoard(target,rand){const others=[0,1,2,3,4,5].filter(v=>v!==target);return shuffle([target,...others,...Array.from({length:3},()=>others[pick(others.length,rand)])],rand);}
+function beachHunt(rand){const order=shuffle([0,1,2,3,4,5],rand).slice(0,5),target=order[0];return {kind:'beach',mode:'hunt',order,target,board:beachBoard(target,rand),found:0,lastMiss:-1,moves:0,matched:[],open:[]};}
+// Keep progress during upgrade; never grant a completed reward merely from migration.
+export function switchBeachMode(p,legacy,rand=Math.random){
+ const prev=Math.max(0,Math.floor(p.mode==='hunt'?p.found:p.matched.length/2));
+ const q=puzzleStart('beach',rand,false,legacy);
+ if(legacy){const n=Math.min(5,prev),types=[...new Set(q.board)].slice(0,n);q.matched=q.board.flatMap((v,i)=>types.includes(v)?[i]:[]);q.moves=Math.max(p.moves,n);}
+ else{q.found=Math.min(4,prev);q.target=q.order[q.found];q.board=beachBoard(q.target,rand);q.moves=Math.max(p.moves,q.found);}
+ return q;
+}
 function clawRounds(rand){
  return shuffle([0,1,2,3,4,5],rand).slice(0,3).map((target,round)=>{
   const others=[0,1,2,3,4,5].filter(v=>v!==target);
@@ -93,7 +103,7 @@ const layouts=[
 function normalize(cells){const x=Math.min(...cells.map(c=>c[0])),y=Math.min(...cells.map(c=>c[1]));return cells.map(([a,b])=>[a-x,b-y]).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);}
 export function rotatePiece(piece,k){let cells=piece.map(c=>[...c]);for(let i=0;i<(k%4+4)%4;i++)cells=cells.map(([x,y])=>[-y,x]);return normalize(cells);}
 function piecesFor(rows){return [...new Set(rows.join(''))].map(a=>normalize(rows.flatMap((r,y)=>[...r].flatMap((c,x)=>c===a?[[x,y]]:[]))));}
-export function puzzleStart(area,rand=Math.random,legacySnow=false){
+export function puzzleStart(area,rand=Math.random,legacySnow=false,legacyBeach=false){
  if(area==='cafe')return {kind:area,board:freshCafe(rand),moves:0,cleared:0,last:[],lastCount:0};
  if(area==='snow'&&legacySnow!=='wrap'&&legacySnow!==true){return {kind:area,mode:'link',board:freshGift(rand),moves:0,last:[]};}
  if(area==='snow'&&legacySnow==='wrap'){
@@ -104,6 +114,7 @@ export function puzzleStart(area,rand=Math.random,legacySnow=false){
  if(area==='park'){const rounds=clawRounds(rand);return {kind:area,rounds,round:0,stacks:clone(rounds[0].stacks),target:rounds[0].target,last:-1,moves:0};}
  if(area==='parkBalloon'){const data=balloonBoard(rand);return {kind:area,...data,popped:0,moves:0,last:-1};}
  if(area==='bakery')return {kind:area,orders:cakeOrders(rand),cake:0,parts:[],moves:0};
+ if(area==='beach'&&!legacyBeach)return beachHunt(rand);
  if(area==='forest'||area==='beach')return {kind:area,board:shuffle([0,0,1,1,2,2,3,3,4,4,5,5],rand),matched:[],open:[],moves:0};
  if(area==='cherry'){const seed=Array.from({length:9},()=>pick(4,rand));return {kind:area,target:seed,board:Array(9).fill(-1),moves:0};}
  if(area==='shop'){const sets=[[[0,1,2],[1,2,0],[2,0,1],[],[]],[[1,0,1],[2,0,2],[0,1,2],[],[]],[[0,2,0],[1,2,1],[2,0,1],[],[]]];const map=shuffle([0,1,2],rand);return {kind:area,stacks:sets[pick(sets.length,rand)].map(s=>s.map(x=>map[x])),moves:0};}
@@ -140,13 +151,17 @@ export function safePuzzle(v,area){if(!v||v.kind!==area||!int(v.moves,0,5000))re
   if(!Array.isArray(v.orders)||v.orders.length!==2||!v.orders.every(recipe)||!int(v.cake,0,2)||!Array.isArray(v.parts)||v.parts.length>3||v.moves<4*v.cake+v.parts.length)return null;
   if(v.cake===2?v.parts.length!==0:!v.parts.every((x,i)=>x===v.orders[v.cake][i]))return null;return clone(v);
  }
+ if(area==='beach'&&v.mode==='hunt'){
+  if(!arr(v.order,5,0,5)||new Set(v.order).size!==5||!int(v.found,0,5)||v.moves<v.found||v.target!==v.order[Math.min(v.found,4)]||!arr(v.board,9,0,5)||v.board.filter(x=>x===v.target).length!==1||!int(v.lastMiss,-1,8))return null;
+  return {...clone(v),matched:[],open:[]};
+ }
  if((area==='forest'||area==='beach')&&arr(v.board,12,0,5)&&Array.isArray(v.matched)&&v.matched.every(x=>int(x,0,11))&&Array.isArray(v.open)&&v.open.length<=2&&v.open.every(x=>int(x,0,11)))return clone(v);
  if(area==='cherry'&&arr(v.target,9,0,3)&&arr(v.board,9,-1,3))return clone(v);
  if(area==='shop'&&Array.isArray(v.stacks)&&v.stacks.length===5&&v.stacks.every(x=>Array.isArray(x)&&x.length<=3&&x.every(y=>int(y,0,2)))&&v.stacks.flat().length===9)return clone(v);
  return null;
 }
-export function puzzleProgress(p){if(p.kind==='cafe')return [Math.min(15,p.cleared),15];if(p.kind==='snow'&&p.mode==='link')return [p.board.filter(x=>x<0).length/2,GIFT_PAIRS];if(p.kind==='snow')return p.mode==='wrap'?[p.wrapped,GIFT_COUNT]:[p.board.filter(x=>x>=0).length,16];if(p.kind==='forest'||p.kind==='beach')return [p.matched.length/2,6];if(p.kind==='park')return [p.round,3];if(p.kind==='parkBalloon')return [p.popped,5];if(p.kind==='bakery')return [4*p.cake+p.parts.length,8];if(p.kind==='cherry')return [p.board.filter((x,i)=>x===p.target[i]).length,9];return [p.stacks.filter(s=>s.length===3&&s.every(x=>x===s[0])).length,3];}
-export function puzzleStars(p){if(p.kind==='snow'&&p.mode==='link')return p.moves<=10?3:p.moves<=15?2:1;if(p.kind==='snow'&&p.mode==='wrap')return p.moves<=7?3:p.moves<=11?2:1;const limits={cafe:[6,10],snow:[5,8],forest:[8,13],beach:[8,13],park:[7,11],parkBalloon:[6,10],bakery:[10,14],cherry:[9,13],shop:[10,17]},[a,b]=limits[p.kind];return p.moves<=a?3:p.moves<=b?2:1;}
+export function puzzleProgress(p){if(p.kind==='cafe')return [Math.min(15,p.cleared),15];if(p.kind==='snow'&&p.mode==='link')return [p.board.filter(x=>x<0).length/2,GIFT_PAIRS];if(p.kind==='snow')return p.mode==='wrap'?[p.wrapped,GIFT_COUNT]:[p.board.filter(x=>x>=0).length,16];if(p.kind==='beach'&&p.mode==='hunt')return [p.found,5];if(p.kind==='forest'||p.kind==='beach')return [p.matched.length/2,6];if(p.kind==='park')return [p.round,3];if(p.kind==='parkBalloon')return [p.popped,5];if(p.kind==='bakery')return [4*p.cake+p.parts.length,8];if(p.kind==='cherry')return [p.board.filter((x,i)=>x===p.target[i]).length,9];return [p.stacks.filter(s=>s.length===3&&s.every(x=>x===s[0])).length,3];}
+export function puzzleStars(p){if(p.kind==='beach'&&p.mode==='hunt')return p.moves<=7?3:p.moves<=12?2:1;if(p.kind==='snow'&&p.mode==='link')return p.moves<=10?3:p.moves<=15?2:1;if(p.kind==='snow'&&p.mode==='wrap')return p.moves<=7?3:p.moves<=11?2:1;const limits={cafe:[6,10],snow:[5,8],forest:[8,13],beach:[8,13],park:[7,11],parkBalloon:[6,10],bakery:[10,14],cherry:[9,13],shop:[10,17]},[a,b]=limits[p.kind];return p.moves<=a?3:p.moves<=b?2:1;}
 export function puzzleMove(input,cmd,rand=Math.random){
  const p=clone(input),{kind}=p;let message='',changed=true;
  if(kind==='cafe'){
@@ -184,6 +199,11 @@ export function puzzleMove(input,cmd,rand=Math.random){
   p.moves++;
   if(choice!==p.orders[p.cake][p.parts.length])message='주문표에 맞는 재료를 다시 골라 봐요.';
   else {p.parts.push(choice);message='케이크가 예쁘게 쌓였어요!';if(p.parts.length===4){p.cake++;p.parts=[];message='주문 케이크 완성! 🎂';}}
+ }else if(kind==='beach'&&p.mode==='hunt'){
+  const {index}=cmd;if(p.found>=5||!int(index,0,8))fail('모래사장에 있는 그림을 골라 주세요.');
+  p.moves++;p.lastMiss=-1;
+  if(p.board[index]!==p.target){p.lastMiss=index;message='찾을 보물은 '+BEACH_ICONS[p.target]+' '+BEACH_NAMES[p.target]+'이에요. 똑같은 그림을 눌러 봐요!';}
+  else{const got=p.target;p.found++;message=BEACH_ICONS[got]+' '+BEACH_NAMES[got]+' 발견! ('+p.found+'/5)';if(p.found<5){p.target=p.order[p.found];p.board=beachBoard(p.target,rand);}}
  }else if(kind==='forest'||kind==='beach'){
   const i=cmd.index;if(!int(i,0,11)||p.matched.includes(i))fail('뒤집히지 않은 카드를 골라 주세요.');if(p.open.length===2)p.open=[];if(p.open.includes(i))fail('다른 카드를 골라 주세요.');p.open.push(i);
   if(p.open.length===2){p.moves++;if(p.board[p.open[0]]===p.board[p.open[1]]){p.matched.push(...p.open);message='짝을 찾았어요! ✨';p.open=[];}else message='다른 그림이에요. 다음 카드에서 다시 도전해요.';}
