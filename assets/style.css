@@ -646,7 +646,7 @@ html.nyang-standalone #controls{left:14px;right:14px;bottom:15px}
 .gift-link-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:300px;margin:auto;}
 #panel-body .gift-link-tools .full{margin:0;width:auto;flex:0 0 auto;}
 @media(orientation:landscape) and (max-height:520px){.gift-link-grid{max-width:218px;gap:4px}.gift-symbol{font-size:1.3rem}.gift-caption{font-size:.61rem}#panel-body .gift-link-grid .gift-wrap{padding:3px 1px}.gift-link-tools{max-width:218px}}
-#overlay.layout-expanded .layout-furniture.layout-small-item{width:19px;height:19px;font-size:.75rem;border-radius:6px}
+#overlay.layout-expanded .layout-furniture.layout-small-item{width:14px;height:14px;font-size:.62rem;border-radius:5px}
 /* Nearby friend actions and mutual consent prompt. */
 .name-tag.friend-gesture-tag{min-height:0;padding:3px 7px;font-size:.7rem;line-height:1.3;pointer-events:none}
 .name-tag.friend-gesture-tag.gesture-ready{pointer-events:auto;border-color:#7aab86;box-shadow:0 0 0 2px #bce2bd7a}
@@ -740,9 +740,8 @@ html.nyang-standalone #controls{left:14px;right:14px;bottom:15px}
  #overlay.crab-active .puzzle-footer{grid-column:1/-1;grid-row:7}
 }
 
-/* v0.63: choose a finer nudge and attach narrow kitchen pieces side by side. */
-.layout-precision,.layout-kitchen-snap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:4px 0}
-#overlay.layout-expanded .layout-precision button,#overlay.layout-expanded .layout-kitchen-snap button{font-size:.73rem;min-height:29px;margin:0;padding:4px 3px;line-height:1.25;white-space:normal}
+/* Fine furniture positioning. */
+.layout-precision{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:4px 0}
+#overlay.layout-expanded .layout-precision button{font-size:.73rem;min-height:29px;margin:0;padding:4px 3px;line-height:1.25;white-space:normal}
 #overlay.layout-expanded .layout-precision button[aria-pressed=true]{background:#dcebd3;border:1px solid #84a78a;color:#53725b;font-weight:bold}
-#overlay.layout-expanded .layout-kitchen-snap button{background:#f5e9d8;border-color:#d4bda2;color:#96775d}
-@media(orientation:landscape) and (max-height:520px){#overlay.layout-expanded .layout-precision,#overlay.layout-expanded .layout-kitchen-snap{grid-column:2;margin:2px 0}}
+@media(orientation:landscape) and (max-height:520px){#overlay.layout-expanded .layout-precision{grid-column:2;margin:2px 0}}
