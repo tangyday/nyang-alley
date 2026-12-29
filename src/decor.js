@@ -62,6 +62,42 @@ export const ROOM_LAYOUT={
  coffee:{x:-5.75,z:-.3,r:.65,icon:'☕',name:'커피 머신',optional:true},
  rug:{x:0,z:.5,r:0,icon:'🌼',name:'카펫',decor:true}
 };
+// Rectangular cabinet dimensions measured from the actual room models.
+// Other furniture keeps its previous safety radius; these shallow furniture
+// pieces can sit next to one another without wasting a circular buffer.
+export function roomFootprint(key,room={}){
+ const boxes={
+  sink:[-1.01,1.01,-.46,.51],fridge:[-.56,.56,-.50,.63],
+  coffee:[-.61,.65,-.42,.47],desk:[-.825,.825,-.50,.94]
+ };
+ if(key==='extra')return [[-1.52,1.52,-.39,.39],[-1.25,1.25,-.36,.43],[-1.25,1.25,-.33,.34],[-1.30,1.30,-.34,.34],[-1.34,1.34,-.36,.37],[-1.31,1.31,-.39,.51]][room.extra||0];
+ return boxes[key]||null;
+}
+export function roomObstacle(key,at,room={}){
+ const r=ROOM_LAYOUT[key].r,box=roomFootprint(key,room);
+ return {x:at.x,z:at.z,r,...(box?{box}: {})};
+}
+const rectDistance=(o,x,z)=>Math.hypot(Math.max(0,o.x+o.box[0]-x,x-o.x-o.box[1]),Math.max(0,o.z+o.box[2]-z,z-o.z-o.box[3]));
+export function obstacleBlocks(o,x,z,margin=0){
+ return o.box?rectDistance(o,x,z)<=margin:Math.hypot(x-o.x,z-o.z)<o.r+margin;
+}
+// Keep every previously accepted arrangement valid: only relax the old
+// circle rule where the measured footprint confirms extra usable space.
+function layoutPointBlocked(o,x,z,margin,strict=false){return (strict||Math.hypot(x-o.x,z-o.z)<o.r+margin)&&obstacleBlocks(o,x,z,margin);}
+function layoutOverlap(a,b,strict=false){
+ const legacyOverlap=Math.hypot(a.x-b.x,a.z-b.z)<a.r+b.r+.08;
+ if(!strict&&!legacyOverlap)return false;
+ if(!a.box&&!b.box)return legacyOverlap;
+ const gap=.03;
+ if(a.box&&b.box)return a.x+a.box[0]<b.x+b.box[1]+gap&&b.x+b.box[0]<a.x+a.box[1]+gap&&a.z+a.box[2]<b.z+b.box[3]+gap&&b.z+b.box[2]<a.z+a.box[3]+gap;
+ const rect=a.box?a:b,circ=a.box?b:a;
+ return rectDistance(rect,circ.x,circ.z)<circ.r+gap;
+}
+export function sinkSidePosition(room,key,side){
+ if(!['fridge','coffee'].includes(key)||![-1,1].includes(side)||!roomItemVisible(room,'sink'))return null;
+ const sink=room.layout.sink,box=roomFootprint(key,room),sb=roomFootprint('sink',room),gap=.04;
+ return {x:Math.round((side<0?sink.x+sb[0]-box[1]-gap:sink.x+sb[1]-box[0]+gap)*100)/100,z:sink.z};
+}
 export const defaultLayout=()=>Object.fromEntries(Object.entries(ROOM_LAYOUT).map(([k,{x,z}])=>[k,{x,z}]));
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 export function layoutBounds(key){const o=ROOM_LAYOUT[key];if(!o)return null;
@@ -71,20 +107,20 @@ export const safeHiddenFurniture=value=>Object.keys(ROOM_LAYOUT).filter(k=>Array
 export function availableRoomLayoutKeys(room){return Object.keys(ROOM_LAYOUT).filter(k=>!ROOM_LAYOUT[k].optional||room[k]>0);}
 export function roomLayoutKeys(room){const hidden=safeHiddenFurniture(room.hiddenFurniture);return availableRoomLayoutKeys(room).filter(k=>!hidden.includes(k));}
 export const roomItemVisible=(room,key)=>roomLayoutKeys(room).includes(key);
-export function validateRoomLayout(layout,room){
- const keys=roomLayoutKeys(room).filter(k=>!ROOM_LAYOUT[k].decor);
+export function validateRoomLayout(layout,room,strictKey=null){
+ const keys=roomLayoutKeys(room).filter(k=>!ROOM_LAYOUT[k].decor),ob=k=>roomObstacle(k,layout[k],room);
  for(const [k,o] of Object.entries(ROOM_LAYOUT)){const p=layout[k],b=layoutBounds(k);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z)||p.x<b.minX-.01||p.x>b.maxX+.01||p.z<b.minZ-.01||p.z>b.maxZ+.01)return false;}
  for(let i=0;i<keys.length;i++){const a=keys[i],p=layout[a],r=ROOM_LAYOUT[a].r;
-  if(Math.hypot(p.x,p.z-3.55)<r+.54||Math.hypot(p.x-1.15,p.z-3.85)<r+.52||Math.hypot(p.x+1.55,p.z-4.62)<r+.64)return false;
-  for(let j=i+1;j<keys.length;j++){const k=keys[j],q=layout[k];if(Math.hypot(p.x-q.x,p.z-q.z)<r+ROOM_LAYOUT[k].r+.08)return false;}
+  if(layoutPointBlocked(ob(a),0,3.55,.54,a===strictKey)||layoutPointBlocked(ob(a),1.15,3.85,.52,a===strictKey)||layoutPointBlocked(ob(a),-1.55,4.62,.64,a===strictKey))return false;
+  for(let j=i+1;j<keys.length;j++){const k=keys[j],q=layout[k];if(layoutOverlap(ob(a),ob(k),a===strictKey||k===strictKey))return false;}
  }
  // Check each seat exit and the tower approach against every other obstacle.
  for(const [k,offsets] of [['sofa',[[-.70,1.59],[.70,1.59]]],['bed',[[-.62,1.78],[.62,1.78]]],['tower',[[.35,1.16]]],['tower2',[[.35,1.16]]],['desk',[[0,1.35]]],['dining',[[-1.20,.95],[1.20,.95]]]]){
   if(!keys.includes(k))continue;const p=layout[k];for(const [dx,dz] of offsets){const x=p.x+dx,z=p.z+dz;if(x<-7.05||x>7.05||z>5.65||z< -5.85)return false;
-   if(keys.some(j=>j!==k&&Math.hypot(x-layout[j].x,z-layout[j].z)<ROOM_LAYOUT[j].r+.24))return false;
+   if(keys.some(j=>j!==k&&layoutPointBlocked(ob(j),x,z,.24,k===strictKey||j===strictKey)))return false;
   }
  }
- for(const k of ['foodBowl','waterBowl'])if(keys.includes(k)){const p=layout[k];if(!Array.from({length:8},(_,i)=>i*Math.PI/4).some(a=>{const x=p.x+.67*Math.cos(a),z=p.z+.67*Math.sin(a);return Math.abs(x)<6.81&&z>-5.7&&z<5.5&&!keys.some(j=>j!==k&&Math.hypot(x-layout[j].x,z-layout[j].z)<ROOM_LAYOUT[j].r+.20);}))return false;}
+ for(const k of ['foodBowl','waterBowl'])if(keys.includes(k)){const p=layout[k];if(!Array.from({length:8},(_,i)=>i*Math.PI/4).some(a=>{const x=p.x+.67*Math.cos(a),z=p.z+.67*Math.sin(a);return Math.abs(x)<6.81&&z>-5.7&&z<5.5&&!keys.some(j=>j!==k&&layoutPointBlocked(ob(j),x,z,.20,k===strictKey||j===strictKey));}))return false;}
  return true;
 }
 export function safeLayout(input,room){
@@ -92,7 +128,7 @@ export function safeLayout(input,room){
  return validateRoomLayout(layout,room)?layout:defaultLayout();
 }
 export function moveRoomItem(room,key,x,z){if(!ROOM_LAYOUT[key]||!roomLayoutKeys(room).includes(key))return null;const layout=JSON.parse(JSON.stringify(room.layout||defaultLayout())),b=layoutBounds(key);
- layout[key]={x:Math.round(clamp(x,b.minX,b.maxX)*100)/100,z:Math.round(clamp(z,b.minZ,b.maxZ)*100)/100};return validateRoomLayout(layout,room)?layout:null;
+ layout[key]={x:Math.round(clamp(x,b.minX,b.maxX)*100)/100,z:Math.round(clamp(z,b.minZ,b.maxZ)*100)/100};return validateRoomLayout(layout,room,key)?layout:null;
 }
 // Removing furniture puts it in storage, never removes its style or purchase.
 export function hideRoomItem(room,key){return safeHiddenFurniture([...safeHiddenFurniture(room.hiddenFurniture),key]);}

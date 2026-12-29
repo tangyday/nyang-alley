@@ -4,7 +4,7 @@ import {AREA_INFO,AREAS,JOBS,PLOTS,CROPS,FISH_SPOT} from './life.js';
 import * as T from './vendor/three.module.min.js';
 import {makeHero} from './classic-hero.js';
 import {petModel} from './pet-cat.js';
-import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomSeats,cafeRestSlots,roomItemVisible,bowlColors,roomFloor,kitchenNames,ROOM_LAYOUT,STAIRS,expansionRestSlots} from './decor.js';
+import {safeRoom,rugColors,bedColors,wallColors,floorColors,petNames,petTypes,sofaColors,extraNames,gardenNames,roomSeats,cafeRestSlots,roomItemVisible,bowlColors,roomFloor,kitchenNames,ROOM_LAYOUT,roomObstacle,obstacleBlocks,STAIRS,expansionRestSlots} from './decor.js';
 
 export {T};
 const gBox=new T.BoxGeometry(1,1,1), gBall=new T.SphereGeometry(.5,16,10), gCone=new T.ConeGeometry(.5,1,12), gRound=new T.CylinderGeometry(.5,.5,1,12), gRing=new T.TorusGeometry(.5,.082,6,20);
@@ -1311,7 +1311,7 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
    homeStaircase(scene,floor);spot('stairs',floor===1?'2층 계단':'1층 계단',STAIRS.x,STAIRS.z,STAIRS.h,STAIRS.range,floor===1?'올라가기':'내려가기');
    const sign=group(scene,7.45,.08,4.50);cushion(sign,0xd7b99b,0,.55,0,.70,.20,.12);
   }else if(!preview){spot('expand-home','2층 집 확장',6.8,4.0,.65,2.05,'확장하기');}
-  for(const key of Object.keys(kitchenNames))if(shown(key)){const loc=at[key];homeFurniture(scene,key,room[key],loc.x,loc.z);obstacle(loc.x,loc.z,ROOM_LAYOUT[key].r);
+  for(const key of Object.keys(kitchenNames))if(shown(key)){const loc=at[key];homeFurniture(scene,key,room[key],loc.x,loc.z);obstacles.push(roomObstacle(key,loc,room));
    spot(key,kitchenNames[key][room[key]],loc.x,loc.z,key==='fridge'?1.9:key==='desk'?1.8:key==='coffee'?1.72:1.3,ROOM_LAYOUT[key].r+.72,{desk:'앉기',dining:'앉기',sink:'요리하기',fridge:'열어 보기',coffee:'커피 만들기'}[key]);}
   if(shown('rug'))roomRug(scene,at.rug.x,at.rug.z,4.8,6.1,room.rug);
   if(shown('sofa')){sofaSocial(scene,at.sofa.x,at.sofa.z,room.sofa);obstacle(at.sofa.x,at.sofa.z,1.37);spot('sofa','소파',at.sofa.x,at.sofa.z,1.56,2.02,'앉기');}
@@ -1339,7 +1339,7 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
    catTower(scene,loc.x,loc.z,style);obstacle(loc.x,loc.z,.70);spot(id,shown('tower2')?(id==='tower'?'캣타워 1':'캣타워 2'):'캣타워',loc.x,loc.z,2.75,1.55,'살펴보기');towerPositions[id]={landing:{x:loc.x+.38,z:loc.z+.32,y:.68},approach:{x:loc.x+.35,z:loc.z+1.16}};}
   for(const id of ['foodBowl','waterBowl'])if(shown(id)){const loc=at[id],water=id==='waterBowl';dishProps[id]=roomPetDish(scene,loc.x,loc.z,room[id],water);obstacle(loc.x,loc.z,.29);spot(id,water?'물그릇':'밥그릇',loc.x,loc.z,.52,1.25,water?'물 주기':'밥 주기');}
   // The extra-furniture choice replaces the left-side bookshelf in place.
-  if(shown('extra')){obstacle(at.extra.x,at.extra.z,1.25);
+  if(shown('extra')){obstacles.push(roomObstacle('extra',at.extra,room));
   if(room.extra){const item=roomExtra(scene,room.extra,at.extra.x,at.extra.z);item.scale.set(1.80,1.08,.94);spot('extra',extraNames[room.extra],at.extra.x,at.extra.z,room.extra===2?2.19:room.extra===1?1.88:room.extra>=4?2.48:1.92,1.68,'살펴보기');}
   else{parcelShelf(scene,at.extra.x,at.extra.z,false);spot('books','책장',at.extra.x,at.extra.z,2.45,1.68,'책 보기');}
   }
@@ -1354,7 +1354,7 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
   if(shown('garden')){gardenNook(scene,at.garden.x,at.garden.z,room.garden);obstacle(at.garden.x,at.garden.z,1.0);spot('garden',gardenNames[room.garden],at.garden.x,at.garden.z,1.08,1.65,'구경하기');}
   // Slot IDs remain stable for older interaction handlers even when the models change.
   for(const [id,index,sx,sz] of [['coco',room.pet1,-1.6,-.85],['nana',room.pet2,2.0,1.2]]){
-   const free=(x,z)=>!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.24)&&!pets.some(p=>Math.hypot(x-p.x,z-p.z)<.6);
+   const free=(x,z)=>!obstacles.some(o=>obstacleBlocks(o,x,z,.24))&&!pets.some(p=>Math.hypot(x-p.x,z-p.z)<.6);
    let x=sx,z=sz;if(!free(x,z)){const candidates=[];for(let u=-6;u<=6;u+=.5)for(let v=-5;v<=5;v+=.5)if(free(u,v))candidates.push([u,v]);candidates.sort((a,b)=>Math.hypot(a[0]-sx,a[1]-sz)-Math.hypot(b[0]-sx,b[1]-sz));if(candidates.length)[x,z]=candidates[0];}
    const type=petTypes[index],isDog=index>=4,name=petNames[index]+(room.pet1===room.pet2?(id==='coco'?' 1':' 2'):'');
    const actor=petModel(type);actor.root.scale.setScalar(1.05);actor.root.traverse(o=>o.userData.animated=true);scene.add(actor.root);
@@ -1633,7 +1633,7 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
   return best;
  }
  const wanderPoints=[[[-1.45,1.12],[-.60,1.74],[-.45,-1.54],[-1.6,-.85]],[[1.36,-.65],[.72,1.88],[2.40,.04],[2.0,1.2]]];
- const petBlocked=(x,z)=>Math.abs(x)>6.8||z<-5.7||z>5.5||obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+.12)**2);
+ const petBlocked=(x,z)=>Math.abs(x)>6.8||z<-5.7||z>5.5||obstacles.some(o=>obstacleBlocks(o,x,z,.12));
  function alongClear(a,b){
   const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(d/.16));for(let i=1;i<=n;i++){const t=i/n;if(petBlocked(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false;}return true;
  }
@@ -1683,7 +1683,7 @@ export function makeSocialWorld(kind,roomInput,{floor=1,preview=false}={}){
   // Try the pet's current heading first. Leave space around the prop so no
   // bowl or rolling ball intersects a shelf, bed, tower or another pet.
   const distance=kind==='play'?(p.isDog?.64:.57):(p.isDog?.56:.48),steps=[0,.5,-.5,1,-1,1.5,-1.5,2];
-  const clear=(x,z)=>Math.abs(x)<6.66&&z>-5.55&&z<5.42&&!obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+(kind==='feed'?.23:.20))**2)&&pets.every(q=>q===p||(Math.hypot(x-q.px,z-q.pz)>.58&&(!q.care||Math.hypot(x-q.care.x,z-q.care.z)>.42)));
+  const clear=(x,z)=>Math.abs(x)<6.66&&z>-5.55&&z<5.42&&!obstacles.some(o=>obstacleBlocks(o,x,z,kind==='feed'?.23:.20))&&pets.every(q=>q===p||(Math.hypot(x-q.px,z-q.pz)>.58&&(!q.care||Math.hypot(x-q.care.x,z-q.care.z)>.42)));
   for(const offset of steps){
    const yaw=p.yaw+offset*Math.PI/2,fx=Math.sin(yaw),fz=-Math.cos(yaw),x=p.px+fx*distance,z=p.pz+fz*distance,sw=kind==='play'?.13:.01;
    if(clear(x,z)&&clear(x+fz*sw,z-fx*sw)&&clear(x-fz*sw,z+fx*sw))return {x,z,yaw,fx,fz};

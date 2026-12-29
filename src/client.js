@@ -5,7 +5,7 @@ import {safeCollected} from './treasure.js';
 import {AREAS,AREA_INFO,JOBS,CROPS,FISH,SHELLS,shellCount,FISH_REEL,reelPhase,SHOP,SHOP_CATEGORIES,shopCategory,LOOK_SHOP_KEYS,saleItems,safeLife,owns,shopItem,actLife,FARM_EXPANSION_PRICE,HOME_EXPANSION_PRICE,JOB_DURATION,dailyTasks,dailyOffers,itemPrice,skillLevel,skillNames,villageWeather,lifeDay,jobPay} from './life.js';
 import {T,makeSocialWorld,placeNames} from './world.js';
 import {avatar,safeLook,hairNames,hairColors,clothesColors,bottomColors,defaultLook,outfitNames,hatNames,expressionNames,hairChoices,maleHairNames,shoeNames,shoeColors,shoeColorNames,accessoryNames,glassesNames} from './avatar.js';
-import {safeRoom,roomKey,rugColors,bedColors,decorNames,rugNames,bedNames,towerNames,tower2Names,bowlNames,plantNames,treeNames,wallColors,floorColors,wallNames,floorNames,petNames,petTypes,sofaColors,sofaNames,tableNames,extraNames,gardenNames,ROOM_LAYOUT,defaultLayout,roomLayoutKeys,availableRoomLayoutKeys,hideRoomItem,restoreRoomItem,moveRoomItem,validateRoomLayout,restSlots,kitchenNames,roomFloor,homeBase,homeFloor,homeOwner,STAIRS} from './decor.js';
+import {safeRoom,roomKey,rugColors,bedColors,decorNames,rugNames,bedNames,towerNames,tower2Names,bowlNames,plantNames,treeNames,wallColors,floorColors,wallNames,floorNames,petNames,petTypes,sofaColors,sofaNames,tableNames,extraNames,gardenNames,ROOM_LAYOUT,defaultLayout,roomLayoutKeys,availableRoomLayoutKeys,hideRoomItem,restoreRoomItem,moveRoomItem,validateRoomLayout,sinkSidePosition,obstacleBlocks,restSlots,kitchenNames,roomFloor,homeBase,homeFloor,homeOwner,STAIRS} from './decor.js';
 import {softwareRenderer} from './soft3d.js';
 import {petModel} from './pet-cat.js';
 (()=>{
@@ -114,7 +114,7 @@ function cameraPose(force=false){
  else{if(petCareCamera&&performance.now()>petCareCamera.until)petCareCamera=null;const v=petCareCamera?.angle??view,rideY=world?.rideSlots?.[restSeat?.id]?seatHeight:0,d=(narrow?(area==='home'?8.1:7.6):7.65)+zoom;cam.set(p.x+Math.sin(v)*d, 1.05+d*.48+rideY,p.z+Math.cos(v)*d);aim.set(p.x-Math.sin(v)*1.1,(area==='home'?1.30:1.48)+rideY,p.z-Math.cos(v)*1.18);}
  if(force)camera.position.copy(cam);else camera.position.lerp(cam,.20);camera.lookAt(aim);camera.updateMatrixWorld();
 }
-function hit(x,z){return Math.abs(x)>7.25||z<-6.05||z>5.85||world.obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+.20)**2)}
+function hit(x,z){return Math.abs(x)>7.25||z<-6.05||z>5.85||world.obstacles.some(o=>obstacleBlocks(o,x,z,.20))}
 const cell=.4;
 function route(tx,tz,r){
  const key=(i,j)=>i+','+j,dist=(i,j)=>Math.hypot(i*cell-tx,j*cell-tz),start=[Math.round(p.x/cell),Math.round(p.z/cell)];
@@ -511,25 +511,33 @@ function roomPanel(initialTab=0,floor=homeBase(place)===ownHome()?homeFloor(plac
    if(ROOM_LAYOUT[k]&&availableRoomLayoutKeys(draft).includes(k)&&(draft.hiddenFurniture.includes(k)||(ROOM_LAYOUT[k].optional&&!before))){const restored=restoreRoomItem(draft,k);if(!restored){draft[k]=before;toast('가구 배치에서 먼저 빈 공간을 만들어 주세요.');return;}Object.assign(draft,restored);}
    if(!validateRoomLayout(draft.layout,draft)){draft[k]=before;draft.hiddenFurniture=wasHidden;draft.layout=wasLayout;toast('가구 배치에서 먼저 빈 공간을 만들어 주세요.');return;}selected.textContent=name;[...wrap.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));previewDecor();});pictureOption(e,k,i,name,locked);e.setAttribute('aria-pressed',String(draft[k]===i));if(req){e.classList.add('reward-option');e.disabled=locked;e.title=locked?name+(req.shellPrice?' · 바닷가 조개 '+req.shellPrice+'개':' · 아이템샵 '+itemPrice(req)+' 코인'):name+' · 보유 아이템';}});
  }
- let layoutSelected='sofa';
+ let layoutSelected='sofa',layoutFine=false;
  function layoutEditor(){
-  const previousScroll=fields.scrollTop||0;fields.replaceChildren();safeText(fields,'p','가구를 골라 이동하거나 보관해요. 보관 중인 가구를 선택하고 빈 곳을 눌러 다시 놓을 수 있어요.','muted');
+  const previousScroll=fields.scrollTop||0;fields.replaceChildren();safeText(fields,'p','가구를 골라 이동하거나 보관해요. 세밀 이동으로 가구를 더 가까이 붙일 수 있어요.','muted');
   const available=availableRoomLayoutKeys(draft),keys=roomLayoutKeys(draft);if(!available.includes(layoutSelected))layoutSelected=available[0];const selectedHidden=!keys.includes(layoutSelected);
   const choices=document.createElement('div');choices.className='layout-options';fields.append(choices);
   available.forEach(k=>{const desc=ROOM_LAYOUT[k],stored=!keys.includes(k),e=button(choices,desc.icon+' '+desc.name+(stored?' · 보관':''),()=>{layoutSelected=k;layoutEditor();},stored?'stored-furniture':'');e.setAttribute('aria-pressed',String(layoutSelected===k));});
   const map=document.createElement('div');map.className='layout-map';fields.append(map);map.setAttribute('aria-label','가구 배치 평면도');
   const marker=(x,z)=>({left:((x+7.1)/14.2*100)+'%',top:((z+5.9)/11.6*100)+'%'});
   function moveTo(x,z){const next=selectedHidden?restoreRoomItem(draft,layoutSelected,x,z):null,layout=selectedHidden?next?.layout:moveRoomItem(draft,layoutSelected,x,z);if(!layout){toast('가구가 겹치거나 지나갈 길이 막혀요. 다른 자리를 골라 주세요.');return;}draft.layout=layout;if(next)draft.hiddenFurniture=next.hiddenFurniture;previewDecor();layoutEditor();}
-  map.onclick=e=>{if(e.target!==map)return;const r=map.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*14.2-7.1,z=(e.clientY-r.top)/r.height*11.6-5.9;moveTo(Math.round(x*2)/2,Math.round(z*2)/2);};
+  const snap=v=>Math.round(v*(layoutFine?10:2))/(layoutFine?10:2);
+  map.onclick=e=>{if(e.target!==map)return;const r=map.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*14.2-7.1,z=(e.clientY-r.top)/r.height*11.6-5.9;moveTo(snap(x),snap(z));};
   for(const [x,z,icon,label] of [[-1.55,4.62,'✧','이동 포털'],[0,3.55,'•','입구'],...(life.homeExpanded?[[STAIRS.x,STAIRS.z,'↗','계단']]:[])]){const e=safeText(map,'span',icon,'layout-fixed');Object.assign(e.style,marker(x,z));e.title=label;}
   if(keys.includes('rug')){const rug=draft.layout.rug,rugMarker=safeText(map,'span','카펫','layout-rug');Object.assign(rugMarker.style,marker(rug.x,rug.z));rugMarker.onclick=e=>{e.stopPropagation();layoutSelected='rug';layoutEditor();};}
   keys.filter(k=>k!=='rug').forEach(k=>{const at=draft.layout[k],o=ROOM_LAYOUT[k],e=button(map,o.icon,()=>{layoutSelected=k;layoutEditor();},'layout-furniture'+(layoutSelected===k?' selected':''));Object.assign(e.style,marker(at.x,at.z));e.setAttribute('aria-label',o.name+' 선택');e.title=o.name;if(k==='foodBowl'||k==='waterBowl')e.classList.add('layout-small-item');let start=null;
    e.onpointerdown=ev=>{start={x:ev.clientX,y:ev.clientY};e.setPointerCapture?.(ev.pointerId);};
-   e.onpointerup=ev=>{if(!start||Math.hypot(ev.clientX-start.x,ev.clientY-start.y)<5){start=null;return;}start=null;ev.preventDefault();ev.stopPropagation();layoutSelected=k;const r=map.getBoundingClientRect();moveTo(Math.round(((ev.clientX-r.left)/r.width*14.2-7.1)*2)/2,Math.round(((ev.clientY-r.top)/r.height*11.6-5.9)*2)/2);};
+   e.onpointerup=ev=>{if(!start||Math.hypot(ev.clientX-start.x,ev.clientY-start.y)<5){start=null;return;}start=null;ev.preventDefault();ev.stopPropagation();layoutSelected=k;const r=map.getBoundingClientRect();moveTo(snap((ev.clientX-r.left)/r.width*14.2-7.1),snap((ev.clientY-r.top)/r.height*11.6-5.9));};
   });
   safeText(fields,'strong',ROOM_LAYOUT[layoutSelected].icon+' '+ROOM_LAYOUT[layoutSelected].name+(selectedHidden?' · 보관 중':' 위치'),'layout-current');
+  const precision=safeText(fields,'div','','layout-precision');
+  for(const [label,fine] of [['일반 이동',false],['세밀 이동',true]]){const e=button(precision,label,()=>{layoutFine=fine;layoutEditor();});e.setAttribute('aria-pressed',String(layoutFine===fine));}
   const arrows=document.createElement('div');arrows.className='layout-arrows';fields.append(arrows);
-  for(const [label,dx,dz] of [['←',-.5,0],['↑',0,-.5],['↓',0,.5],['→',.5,0]]){const e=button(arrows,label,()=>{const a=draft.layout[layoutSelected];moveTo(a.x+dx,a.z+dz);});e.disabled=selectedHidden;}
+  const step=layoutFine?.1:.5;
+  for(const [label,dx,dz] of [['←',-step,0],['↑',0,-step],['↓',0,step],['→',step,0]]){const e=button(arrows,label,()=>{const a=draft.layout[layoutSelected];moveTo(a.x+dx,a.z+dz);});e.disabled=selectedHidden;}
+  if(['fridge','coffee'].includes(layoutSelected)&&keys.includes('sink')){
+   const beside=safeText(fields,'div','','layout-kitchen-snap');
+   for(const [label,side] of [['싱크대 왼쪽에 붙이기',-1],['싱크대 오른쪽에 붙이기',1]])button(beside,label,()=>{const to=sinkSidePosition(draft,layoutSelected,side);if(to)moveTo(to.x,to.z);},'full');
+  }
   const actions=safeText(fields,'div','','layout-storage-actions');
   if(selectedHidden)button(actions,'선택한 가구 다시 놓기',()=>{const restored=restoreRoomItem(draft,layoutSelected);if(!restored){toast('빈 곳을 먼저 만들어 주세요.');return;}Object.assign(draft,restored);previewDecor();layoutEditor();},'full primary');
   else button(actions,'선택한 가구 없애기',()=>{draft.hiddenFurniture=hideRoomItem(draft,layoutSelected);previewDecor();layoutEditor();},'full');
