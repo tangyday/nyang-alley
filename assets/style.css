@@ -700,3 +700,42 @@ html.nyang-standalone #controls{left:14px;right:14px;bottom:15px}
 .shell-pick-sand{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:8px;background:linear-gradient(180deg,#b8deda 0 33%,#e6f1e6 36%,#f5dfb8 40% 100%);border:1px solid #d4bc8b;border-radius:18px;padding:8px 8px 12px;margin:4px auto 8px}.shell-pick-wave{color:#83b6bb;letter-spacing:.14em;font-size:1.3rem;line-height:1.2}
 #panel-body .shell-pick-button{display:grid;place-items:center;gap:3px;border:2px solid #dcb7a3;background:#fff7e4;border-radius:16px;padding:8px 14px;min-width:128px;box-shadow:0 3px 0 #c9a78c;color:#aa8067}.shell-pick-icon{font-size:2.7rem;line-height:1.1}.shell-pick-button strong{font-size:.85rem}.shell-pick-button:disabled{opacity:.5;box-shadow:none}
 @media(orientation:landscape) and (max-height:520px){.beach-hunt-grid{max-width:210px;padding:5px;gap:4px}.beach-tile-symbol{font-size:1.45rem}.beach-hunt-tile small{font-size:.59rem}.beach-hunt-target{padding:5px;gap:3px 8px}.beach-target-icon{font-size:1.8rem}.shell-pick-sand{padding:5px}.shell-pick-icon{font-size:2rem}}
+
+/* v0.62: the crab's little seaside delivery maze. */
+.crab-intro{text-align:center;background:linear-gradient(180deg,#d1ece7,#fae6c8);border:1px solid #c3d9cb;border-radius:18px;padding:10px;margin:10px auto;max-width:290px;color:#8d7260}
+.crab-intro span,.crab-intro strong,.crab-intro small{display:block}.crab-intro span{font-size:3.1rem;line-height:1.2;animation:crab-bob 2s ease-in-out infinite}.crab-intro small{margin:6px;font-size:1.25rem;letter-spacing:.08em}
+.crab-goal{display:flex;justify-content:space-between;align-items:center;background:#def0e3;border:1px solid #b7d4bc;border-radius:12px;padding:6px 10px;color:#5f8975;max-width:290px;margin:4px auto}
+.crab-bag{display:flex;gap:5px}.crab-bag span{display:grid;place-items:center;border:1px dashed #b9c2a9;border-radius:8px;background:#fdf7e9;min-width:29px;min-height:28px;color:#a9b99b;font-size:1.1rem}.crab-bag .crab-collected{border-style:solid;border-color:#e3b49c;background:#fff2dd}
+.crab-grid{max-width:278px;gap:5px;padding:7px;background:linear-gradient(165deg,#bde1dc 0 8%,#eed6ad 8% 100%);border:1px solid #d0b990;border-radius:17px;margin:6px auto;box-shadow:inset 0 2px 8px #a9976b26;}
+#panel-body .crab-grid .crab-tile{position:relative;background:radial-gradient(circle at 28% 28%,#fff5d8,#f3dfb5);border:1px solid #dbbf8e;box-shadow:0 2px 0 #c2a77666;overflow:visible;grid-template-rows:1fr;min-width:0;padding:2px;}
+#panel-body .crab-grid .crab-step{background:linear-gradient(145deg,#f6f8d0,#d7ebcd);border:2px solid #83b69a;box-shadow:0 2px 0 #80a58a66;}
+#panel-body .crab-grid .crab-step:active{transform:scale(.92)}
+#panel-body .crab-grid .crab-current{background:#ffe5d6;border:2px solid #df9f90;box-shadow:0 2px 0 #d5ad96}
+#panel-body .crab-grid .crab-rock{background:#e5d9c0;border-color:#cbbfa7;color:#928773}
+#panel-body .crab-grid .crab-basket{background:linear-gradient(145deg,#fff2cb,#edcfa3)}
+#panel-body .crab-grid .crab-basket.crab-step{border-color:#83b69a;background:#ecf5d1}
+.crab-tile-icon{font-size:1.68rem;line-height:1}.crab-step .crab-tile-icon{color:#6eab83}.crab-tile-label{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:.58rem;color:#947657;line-height:1}
+.crab-hint{animation:crab-hint .8s ease-in-out alternate infinite!important;}@keyframes crab-hint{to{box-shadow:0 0 0 4px #f7cf65,0 0 16px #f5d98a}}
+.crab-art{position:relative;display:block;width:64%;height:45%;background:linear-gradient(#f4a899,#df8078);border-radius:50%;box-shadow:inset 0 -3px 0 #ca796e;animation:crab-bob 1s ease-in-out infinite;margin-top:8px}
+.crab-art::before,.crab-art::after{content:'';position:absolute;width:32%;height:29%;border-bottom:3px solid #d6897a;bottom:-3px;border-radius:50%}.crab-art::before{left:-6%;transform:rotate(20deg)}.crab-art::after{right:-6%;transform:rotate(-20deg)}
+.crab-eye{position:absolute;width:26%;aspect-ratio:1;top:-25%;background:#fff5dd;border-radius:50%;border:2px solid #e9a295;box-shadow:inset 0 -1px 0 #e2c8b2}.crab-eye:after{content:'';position:absolute;width:42%;height:48%;background:#59483e;left:29%;top:24%;border-radius:50%}.crab-eye.one{left:18%}.crab-eye.two{right:18%}
+.crab-claw{position:absolute;width:35%;height:54%;top:-4%;border-radius:55% 48% 48% 45%;background:#ed9787;box-shadow:inset 0 -2px #d88476}.crab-claw.one{left:-25%;transform:rotate(-32deg)}.crab-claw.two{right:-25%;transform:rotate(32deg)}.crab-smile{position:absolute;width:24%;height:30%;left:38%;top:32%;border-bottom:2px solid #a45b53;border-radius:0 0 50% 50%}
+@keyframes crab-bob{50%{transform:translateY(-2px)}}.crab-tools{display:grid;gap:4px;max-width:290px;margin:4px auto;text-align:center}
+@media(orientation:landscape) and (max-height:520px){.crab-grid{max-width:216px;padding:4px;gap:4px}.crab-tile-icon{font-size:1.3rem}.crab-goal{padding:4px 8px}.crab-intro{padding:4px}.crab-intro span{font-size:2.2rem}}
+
+/* Wide phone screens show the board and its guide side by side. */
+@media(orientation:landscape) and (max-height:520px){
+ #overlay.crab-active #panel{width:min(610px,100%)}
+ #overlay.crab-active #panel-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;align-items:center}
+ #overlay.crab-active .crab-grid{grid-column:1;grid-row:1/span 6;margin:auto;max-width:min(246px,calc(100vh - 100px));align-self:start}
+ #overlay.crab-active .skill-badge{display:none}
+ #overlay.crab-active .life-wallet{grid-column:2;grid-row:1;font-size:.78rem;margin:0;padding:4px 8px}
+ #overlay.crab-active .crab-goal{grid-column:2;grid-row:2;width:100%;max-width:none;margin:0}
+ #overlay.crab-active .puzzle-status{grid-column:2;grid-row:3;font-size:.72rem;padding:4px 8px;gap:3px}
+ #overlay.crab-active .puzzle-instructions{grid-column:2;grid-row:4;font-size:.74rem;margin:0}
+ #overlay.crab-active .puzzle-feedback{grid-column:2;grid-row:5;font-size:.74rem;margin:0}
+ #overlay.crab-active .crab-tools{grid-column:2;grid-row:6;width:100%;max-width:none;margin:0}
+ #overlay.crab-active .crab-tools button{min-height:32px;padding:4px 6px}
+ #overlay.crab-active .crab-tools small{display:none}
+ #overlay.crab-active .puzzle-footer{grid-column:1/-1;grid-row:7}
+}
